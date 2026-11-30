@@ -14,6 +14,7 @@ import {
   Sparkles,
   Truck,
   Wallet,
+  type LucideIcon,
 } from 'lucide-react';
 import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
@@ -33,7 +34,7 @@ import { CashFlowArea, DispatchMap, DottedArcDonut } from '../charts';
 import { cx, dayGreeting, dueLabel, inrCompact, longDate } from '../format';
 import type { Tone } from '../types';
 
-const TONE_ICON: Record<Tone, React.ComponentType<{ size?: number; className?: string }>> = {
+const TONE_ICON: Record<Tone, LucideIcon> = {
   cyan: ShieldCheck,
   violet: Sparkles,
   amber: CircleAlert,

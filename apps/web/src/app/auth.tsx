@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, readToken, writeToken, type Organization } from './api';
 import type { SourceMode } from './types';
+import { googleSignIn, googleSignOut } from '../lib/firebase';
+import { dbWorkspace } from '../lib/google-workspace';
 
 type AuthStatus = 'booting' | 'anonymous' | 'authenticated';
 
@@ -11,6 +13,7 @@ interface AuthContextValue {
   error: string | null;
   busy: boolean;
   login: (setupCode: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   enterDemo: () => void;
   exitDemo: () => void;
   signOut: () => Promise<void>;
@@ -91,6 +94,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const loginWithGoogle = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { user } = await googleSignIn();
+      try {
+        await dbWorkspace.syncMe();
+      } catch {
+        /* Proceed even if DB profile sync runs later */
+      }
+      try {
+        localStorage.removeItem(DEMO_KEY);
+      } catch {
+        /* ignore */
+      }
+      setMode('practice');
+      setOrganization({
+        name: user.displayName ? `${user.displayName} · KARM` : 'Karm Enterprises',
+        mode: 'practice',
+      });
+      setStatus('authenticated');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Google sign-in failed.';
+      setError(message);
+      throw err;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   const enterDemo = useCallback(() => {
     try {
       localStorage.setItem(DEMO_KEY, '1');
@@ -116,6 +149,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = useCallback(async () => {
     await api.logout();
+    await googleSignOut().catch(() => {});
     try {
       localStorage.removeItem(DEMO_KEY);
     } catch {
@@ -136,12 +170,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       error,
       busy,
       login,
+      loginWithGoogle,
       enterDemo,
       exitDemo,
       signOut,
       clearError,
     }),
-    [status, mode, organization, error, busy, login, enterDemo, exitDemo, signOut, clearError],
+    [status, mode, organization, error, busy, login, loginWithGoogle, enterDemo, exitDemo, signOut, clearError],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

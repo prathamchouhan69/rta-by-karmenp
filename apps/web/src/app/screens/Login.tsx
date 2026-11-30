@@ -15,9 +15,10 @@ import { useAuth } from '../auth';
 import { useRouter } from '../router';
 import { useApp } from '../../context/AppContext';
 import { cx } from '../format';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
 
 export const LoginScreen: React.FC = () => {
-  const { login, enterDemo, error, busy, clearError, status } = useAuth();
+  const { login, loginWithGoogle, enterDemo, error, busy, clearError, status } = useAuth();
   const { navigate } = useRouter();
   const { themeMode, setThemeMode } = useApp();
   const studio = themeMode === 'studio' || themeMode === 'day';
@@ -314,10 +315,22 @@ export const LoginScreen: React.FC = () => {
                 </button>
               </form>
 
-              <div className="my-6 flex items-center gap-3">
+              <div className="my-5 flex items-center gap-3">
                 <span className={cx('h-px flex-1', studio ? 'bg-[#2b1c44]/10' : 'bg-white/[0.08]')} />
                 <span className={cx('k-mono text-[8.5px] uppercase tracking-[0.22em]', studio ? 'text-[#a79db8]' : 'text-[#5d5a6b]')}>or</span>
                 <span className={cx('h-px flex-1', studio ? 'bg-[#2b1c44]/10' : 'bg-white/[0.08]')} />
+              </div>
+
+              <div className="mb-3">
+                <GoogleSignInButton
+                  busy={busy}
+                  className="w-full"
+                  onClick={() => {
+                    void loginWithGoogle()
+                      .then(() => navigate('workspace'))
+                      .catch(() => {});
+                  }}
+                />
               </div>
 
               <button

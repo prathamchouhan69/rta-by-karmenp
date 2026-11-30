@@ -17,6 +17,7 @@ import { GatesScreen } from './app/screens/Gates';
 import { PeopleScreen } from './app/screens/People';
 import { ClientsScreen } from './app/screens/Clients';
 import { DocumentsScreen } from './app/screens/Documents';
+import { WorkspaceScreen } from './app/screens/Workspace';
 import { FluxScreen } from './app/screens/Flux';
 import { SettingsScreen } from './app/screens/Settings';
 
@@ -99,6 +100,8 @@ const ScreenSwitch: React.FC = () => {
       return <ClientsScreen />;
     case 'documents':
       return <DocumentsScreen />;
+    case 'workspace':
+      return <WorkspaceScreen />;
     case 'flux':
       return <FluxScreen />;
     case 'settings':

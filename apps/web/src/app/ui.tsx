@@ -447,7 +447,7 @@ export const Modal: React.FC<{
 };
 
 export const Toast: React.FC<{ message: string; tone: 'success' | 'warning' | 'info' }> = ({ message, tone }) => (
-  <div className="pointer-events-none fixed bottom-24 left-1/2 z-[160] -translate-x-1/2 lg:bottom-8 lg:left-auto lg:right-8 lg:translate-x-0">
+  <div className="pointer-events-none fixed top-[112px] left-1/2 z-[160] -translate-x-1/2 lg:top-auto lg:bottom-6 lg:left-auto lg:right-[324px] lg:translate-x-0">
     <div
       className="k-glass k-fade flex max-w-[92vw] items-center gap-2.5 rounded-full px-4 py-2.5 text-[12px] shadow-xl"
       style={{

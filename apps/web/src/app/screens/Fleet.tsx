@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Truck,
   Wrench,
+  type LucideIcon,
 } from 'lucide-react';
 import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
@@ -40,7 +41,7 @@ const STATUS_LABEL: Record<FleetUnit['status'], string> = {
   maintenance: 'Workshop',
 };
 
-const KIND_ICON: Record<FleetUnit['kind'], React.ComponentType<{ size?: number; className?: string }>> = {
+const KIND_ICON: Record<FleetUnit['kind'], LucideIcon> = {
   tipper: Truck,
   excavator: Wrench,
   loader: Wrench,

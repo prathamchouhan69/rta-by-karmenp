@@ -20,6 +20,8 @@ import { useAuth } from '../auth';
 import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
 import { useApp } from '../../context/AppContext';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
+import { getAccessToken, getFirebaseUser, googleSignIn, googleSignOut } from '../../lib/firebase';
 import {
   Button,
   Chip,
@@ -61,6 +63,9 @@ export const SettingsScreen: React.FC = () => {
   const { source, refresh, loading, ledgerConnected, live, snapshot, notify } = useWorkspace();
   const { navigate } = useRouter();
   const [tab, setTab] = useState<SettingsTab>('appearance');
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleConnected, setGoogleConnected] = useState<boolean>(() => Boolean(getAccessToken()));
+  const googleUser = getFirebaseUser();
   const studio = themeMode === 'studio' || themeMode === 'day';
 
   const themeOptions = [
@@ -395,6 +400,7 @@ export const SettingsScreen: React.FC = () => {
                 <div className="mt-4 space-y-2">
                   {([
                     { name: 'Zoho Books', role: 'Invoices, bills, contacts, items', status: ledgerConnected ? 'connected' : mode === 'demo' ? 'demo adapter' : 'practice · sparse', tone: ledgerConnected ? 'cyan' : 'amber' },
+                    { name: 'Google Workspace', role: 'Drive, Sheets, Docs, Gmail, Calendar, Tasks, Forms, Chat, Contacts & Picker', status: googleConnected ? 'connected' : 'sign-in needed', tone: googleConnected ? 'cyan' : 'amber' },
                     { name: 'Flux operating layer', role: 'Briefing, health, source-grounded answers', status: 'available', tone: 'violet' },
                     { name: 'Dispatch telemetry', role: 'Fleet position and challan state', status: 'sample', tone: 'amber' },
                     { name: 'Gates register', role: 'Statutory permissions and evidence', status: 'workspace', tone: 'cyan' },
@@ -407,6 +413,53 @@ export const SettingsScreen: React.FC = () => {
                       <Chip tone={row.tone}>{row.status}</Chip>
                     </div>
                   ))}
+                </div>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5">
+                  <div>
+                    <div className="text-[11.5px] font-semibold text-[var(--k-t1)]">
+                      {googleConnected ? `Google connected (${googleUser?.email ?? 'active session'})` : 'Google Workspace account'}
+                    </div>
+                    <div className="mt-0.5 text-[9.5px] k-faint">
+                      Connect your Google account to open Drive, Sheets, Docs, Gmail, Calendar, Tasks, Forms, Chat, and Contacts.
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {googleConnected ? (
+                      <>
+                        <Button size="sm" variant="primary" onClick={() => navigate('workspace')}>
+                          Open Google Workspace <ArrowUpRight size={12} />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            void googleSignOut().then(() => {
+                              setGoogleConnected(false);
+                              notify('Disconnected Google Workspace.', 'info');
+                            });
+                          }}
+                        >
+                          Disconnect
+                        </Button>
+                      </>
+                    ) : (
+                      <GoogleSignInButton
+                        busy={googleBusy}
+                        onClick={() => {
+                          setGoogleBusy(true);
+                          void googleSignIn()
+                            .then(() => {
+                              setGoogleConnected(true);
+                              notify('Connected Google Workspace.', 'success');
+                            })
+                            .catch((err) => {
+                              notify(err instanceof Error ? err.message : 'Google sign-in failed.', 'warning');
+                            })
+                            .finally(() => setGoogleBusy(false));
+                        }}
+                      />
+                    )}
+                  </div>
                 </div>
               </Panel>
 

@@ -22,7 +22,9 @@ import {
   FileText,
   ShieldCheck,
   Boxes,
+  Globe,
   LayoutDashboard,
+  type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from './auth';
 import { useWorkspace } from './workspace';
@@ -31,8 +33,9 @@ import { NAV_GROUPS, MOBILE_ITEMS, ROUTE_LABELS, type RouteKey } from './nav';
 import { cx, dueLabel, inrCompact, timeStamp } from './format';
 import { Avatar, Button, Chip, IconButton, Ring, StatusChip, Toast, toneVar } from './ui';
 import { useApp } from '../context/AppContext';
+import { GlobalQuickAction } from './components/GlobalQuickAction';
 
-const ROUTE_ICONS: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
+const ROUTE_ICONS: Record<string, LucideIcon> = {
   today: LayoutDashboard,
   money: Wallet,
   projects: HardHat,
@@ -42,6 +45,7 @@ const ROUTE_ICONS: Record<string, React.ComponentType<{ size?: number; className
   people: UserRound,
   clients: Handshake,
   documents: FileText,
+  workspace: Globe,
   flux: Sparkles,
   settings: Settings,
 };
@@ -804,6 +808,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
       <MobileNav onMore={() => setMobileSheet(true)} />
       <MobileSheet open={mobileSheet} onClose={() => setMobileSheet(false)} />
       <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <GlobalQuickAction />
       {toast ? <Toast message={toast.message} tone={toast.tone} /> : null}
     </div>
   );

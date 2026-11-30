@@ -26,6 +26,7 @@ const VALID: RouteKey[] = [
   'people',
   'clients',
   'documents',
+  'workspace',
   'flux',
   'settings',
   'login',
