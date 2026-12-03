@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { cx } from '../format';
-import { IconArrowLeft, IconArrowRight, IconMoreVert } from '../../components/common/Icons';
+import { IconArrowLeft, IconArrowRight } from '../../components/common/Icons';
 
 interface DepthCarouselItem<T> {
   id: string;
@@ -41,7 +41,7 @@ export const DepthCarousel = <T,>({
     setActiveIndex(index);
     onNavigate?.(items[index], index);
     setTimeout(() => setIsAnimating(false), reducedMotion ? 0 : 400);
-  }, [isAnimating, items.length, onNavigate, reducedMotion]);
+  }, [isAnimating, items, onNavigate, reducedMotion]);
 
   const goNext = useCallback(() => goTo((activeIndex + 1) % items.length), [activeIndex, goTo, items.length]);
   const goPrev = useCallback(() => goTo((activeIndex - 1 + items.length) % items.length), [activeIndex, goTo, items.length]);

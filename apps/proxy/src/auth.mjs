@@ -24,6 +24,7 @@ export function createAuth({ setupCode, secret, required, appOrigin = 'https://l
   if (required && secret.startsWith('replace-')) throw new Error('Replace the example SESSION_SECRET before enabling authentication');
 
   const isSecureOrigin = appOrigin.startsWith('https://');
+  const cookieSameSite = isSecureOrigin ? 'None' : 'Lax';
 
   return {
     required,
@@ -39,11 +40,11 @@ export function createAuth({ setupCode, secret, required, appOrigin = 'https://l
       return { access_token: `${unsigned}.${signature}`, token_type: 'Bearer', expires_in: 43200 };
     },
     setSessionCookie(c, token) {
-      const cookieOptions = { ...COOKIE_OPTIONS, secure: isSecureOrigin };
+      const cookieOptions = { ...COOKIE_OPTIONS, secure: isSecureOrigin, sameSite: cookieSameSite };
       c.header('Set-Cookie', `${COOKIE_NAME}=${token}; HttpOnly; ${cookieOptions.secure ? 'Secure; ' : ''}SameSite=${cookieOptions.sameSite}; Max-Age=${cookieOptions.maxAge / 1000}; Path=${cookieOptions.path}`);
     },
     clearSessionCookie(c) {
-      c.header('Set-Cookie', `${COOKIE_NAME}=; HttpOnly; Secure; SameSite=Strict; Max-Age=0; Path=/`);
+      c.header('Set-Cookie', `${COOKIE_NAME}=; HttpOnly; ${isSecureOrigin ? 'Secure; ' : ''}SameSite=${cookieSameSite}; Max-Age=0; Path=${COOKIE_OPTIONS.path}`);
     },
     verifyToken(token) {
       if (!secret || typeof token !== 'string') return false;

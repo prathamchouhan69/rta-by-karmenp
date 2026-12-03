@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { cx } from '../format';
-import { Panel, Chip, IconButton } from '../ui';
-import { useWorkspace } from '../workspace';
-import { IconFile, IconFolder, IconDownload, IconMoreVert, IconArrowRight } from '../../components/common/Icons';
+import { IconButton } from '../ui';
+import { IconFile, IconFolder, IconDownload, IconArrowRight } from '../../components/common/Icons';
+
+type FolderCardDoc = unknown;
 
 interface GlassFolderCardProps {
   type: 'folder' | 'file';
@@ -10,10 +11,9 @@ interface GlassFolderCardProps {
   count?: number;
   size?: string;
   date?: string;
-  doc?: any;
-  onOpen?: (item: any) => void;
-  onDownload?: (item: any) => void;
-  onMore?: () => void;
+  doc?: FolderCardDoc;
+  onOpen?: (item: FolderCardDoc) => void;
+  onDownload?: (item: FolderCardDoc) => void;
   isSelected?: boolean;
   className?: string;
 }
@@ -27,7 +27,6 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
   doc,
   onOpen,
   onDownload,
-  onMore,
   isSelected,
   className,
 }) => {
@@ -96,49 +95,38 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
       <div className="absolute inset-0 bg-gradient-to-br from-[var(--k-cyan)]/5 via-transparent to-[var(--k-violet)]/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
       <div className="absolute inset-0 bg-[var(--k-panel)]/80 backdrop-blur-xl" />
       <div className="relative p-4 h-full flex flex-col" style={{ transform: 'translateZ(10px)' }}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <div
-              className={cx(
-                'flex items-center justify-center shrink-0 rounded-xl transition-transform duration-300 group-hover:scale-110',
-                'bg-[var(--k-inset)] border border-[var(--k-line)]'
-              )}
-              style={{
-                width: 48,
-                height: 48,
-                transformStyle: 'preserve-3d',
-              }}
-            >
-              {type === 'folder' ? (
-                <IconFolder size={22} className="text-[var(--k-amber)]" />
-              ) : (
-                <IconFile size={22} className="text-[var(--k-cyan)]" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <h4 className="k-title text-[13px] truncate text-[var(--k-t1)]">{name}</h4>
-              <div className="mt-1 flex items-center gap-3 text-[10px] text-[var(--k-t3)] k-mono">
-                {count !== undefined && <span>{count} items</span>}
-                {size && <span>{size}</span>}
-                {date && <span>{date}</span>}
-              </div>
-            </div>
+        <div className="flex items-start gap-3">
+          <div
+            className={cx(
+              'flex items-center justify-center shrink-0 rounded-xl transition-transform duration-300 group-hover:scale-105',
+              'bg-[var(--k-inset)] border border-[var(--k-line)]'
+            )}
+            style={{
+              width: 40,
+              height: 40,
+              transformStyle: 'preserve-3d',
+            }}
+          >
+            {type === 'folder' ? (
+              <IconFolder size={19} className="text-[var(--k-amber)]" />
+            ) : (
+              <IconFile size={19} className="text-[var(--k-cyan)]" />
+            )}
           </div>
-          <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-            <IconButton
-              onClick={e => { e.stopPropagation(); onDownload?.(doc); }}
-              aria-label="Download"
-              className="p-1.5 rounded-lg bg-[var(--k-inset)] border border-[var(--k-line)] hover:border-[var(--k-line-strong)] text-[var(--k-t3)] hover:text-[var(--k-cyan)]"
-            >
-              <IconDownload size={14} />
-            </IconButton>
+          <div className="min-w-0 flex-1">
+            <h4 className="k-title text-[12.5px] leading-snug line-clamp-2 text-[var(--k-t1)]">{name}</h4>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-[var(--k-t3)] k-mono">
+              {count !== undefined && <span>{count} items</span>}
+              {size && <span>{size}</span>}
+              {date && <span>{date}</span>}
+            </div>
           </div>
         </div>
 
         {type === 'folder' && (
-          <div className="mt-auto pt-4 border-t border-[var(--k-line)]/50">
+          <div className="mt-auto pt-3.5 border-t border-[var(--k-line)]/50">
             <div className="flex items-center justify-between">
-              <span className="k-label text-[10px] text-[var(--k-t3)]">Open to view contents</span>
+              <span className="k-label text-[10px] text-[var(--k-t3)]">Open folder</span>
               <IconButton
                 onClick={e => { e.stopPropagation(); onOpen?.(doc); }}
                 aria-label="Open folder"
@@ -151,11 +139,11 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
         )}
 
         {type === 'file' && (
-          <div className="mt-auto pt-4 border-t border-[var(--k-line)]/50">
+          <div className="mt-auto pt-3.5 border-t border-[var(--k-line)]/50">
             <div className="flex items-center justify-between">
-              <span className="k-label text-[10px] text-[var(--k-t3)]">Ready to open</span>
+              <span className="k-label text-[10px] text-[var(--k-t3)]">Open document</span>
               <IconButton
-onClick={e => { e.stopPropagation(); onDownload?.(doc); }}
+                onClick={e => { e.stopPropagation(); onDownload?.(doc); }}
                 aria-label="Download file"
                 className="p-1.5 rounded-lg bg-[var(--k-inset)] border border-[var(--k-line)] hover:border-[var(--k-cyan)] text-[var(--k-t3)] hover:text-[var(--k-cyan)]"
               >
@@ -170,11 +158,11 @@ onClick={e => { e.stopPropagation(); onDownload?.(doc); }}
 };
 
 interface GlassFolderCardsProps {
-  folders: Array<{ id: string; name: string; count: number; date: string; doc?: any }>;
-  files: Array<{ id: string; name: string; size: string; date: string; doc?: any }>;
-  onFolderOpen?: (item: any) => void;
-  onFileOpen?: (item: any) => void;
-  onFileDownload?: (item: any) => void;
+  folders: Array<{ id: string; name: string; count: number; date: string; doc?: FolderCardDoc }>;
+  files: Array<{ id: string; name: string; size: string; date: string; doc?: FolderCardDoc }>;
+  onFolderOpen?: (item: FolderCardDoc) => void;
+  onFileOpen?: (item: FolderCardDoc) => void;
+  onFileDownload?: (item: FolderCardDoc) => void;
   className?: string;
 }
 
@@ -189,7 +177,7 @@ export const GlassFolderCards: React.FC<GlassFolderCardsProps> = ({
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   return (
-    <div className={cx('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4', className)} role="list">
+    <div className={cx('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 2xl:grid-cols-3 gap-3.5', className)} role="list">
       {folders.map(folder => (
         <GlassFolderCard
           key={folder.id}

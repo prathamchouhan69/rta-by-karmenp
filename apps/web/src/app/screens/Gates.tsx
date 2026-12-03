@@ -17,6 +17,7 @@ import {
   Avatar,
   Button,
   Chip,
+  Modal,
   PageHeader,
   Panel,
   Progress,
@@ -25,8 +26,9 @@ import {
   Tabs,
   toneVar,
 } from '../ui';
-import { cx, longDate } from '../format';
+import { longDate } from '../format';
 import type { GateItem, Tone } from '../types';
+import { toCsv, triggerBrowserDownload } from '../../lib/export-helpers';
 
 type GateTab = 'all' | 'critical' | 'progress' | 'cleared';
 
@@ -45,13 +47,54 @@ const SEVERITY_LABEL: Record<GateItem['severity'], string> = {
 };
 
 export const GatesScreen: React.FC = () => {
-  const { snapshot, setGateStatus, notify } = useWorkspace();
+  const { snapshot, setGateStatus, addGate, notify } = useWorkspace();
   const [tab, setTab] = useState<GateTab>('all');
+  const [addOpen, setAddOpen] = useState(false);
+  const [gateTitle, setGateTitle] = useState('');
+  const [gateAuthority, setGateAuthority] = useState('');
+  const [gateOwner, setGateOwner] = useState('Farhan Sheikh');
+  const [gateDue, setGateDue] = useState('02 Dec 2026');
+  const [gateSeverity, setGateSeverity] = useState<GateItem['severity']>('warning');
+  const [gateDetail, setGateDetail] = useState('');
 
   const critical = snapshot.gates.filter((gate) => gate.severity === 'critical');
   const warnings = snapshot.gates.filter((gate) => gate.severity === 'warning');
   const cleared = snapshot.gates.filter((gate) => gate.status === 'cleared');
   const open = snapshot.gates.filter((gate) => gate.status !== 'cleared');
+  const dueSoon = snapshot.gates.filter(
+    (gate) => gate.status !== 'cleared' && (gate.severity === 'critical' || gate.severity === 'warning'),
+  );
+
+  const exportRegister = () => {
+    const csv = toCsv(
+      ['Reference', 'Title', 'Authority', 'Due', 'Severity', 'Status', 'Owner', 'Detail'],
+      snapshot.gates.map((g) => [g.reference, g.title, g.authority, g.due, g.severity, g.status, g.owner, g.detail]),
+    );
+    triggerBrowserDownload('karm-compliance-gates.csv', csv);
+    notify(`Exported ${snapshot.gates.length} compliance gates to CSV.`, 'success');
+  };
+
+  const handleAddGate = () => {
+    if (!gateTitle.trim()) {
+      notify('Enter a gate title first.', 'warning');
+      return;
+    }
+    addGate({
+      id: `gate-${Date.now()}`,
+      reference: `GATE-${String(snapshot.gates.length + 1).padStart(3, '0')}`,
+      title: gateTitle.trim(),
+      authority: gateAuthority.trim() || 'MP Regulatory',
+      owner: gateOwner.trim() || snapshot.operator,
+      due: gateDue.trim() || 'This week',
+      severity: gateSeverity,
+      status: gateSeverity === 'critical' ? 'action_required' : 'in_progress',
+      detail: gateDetail.trim() || 'Added manually from the operator compliance register.',
+    });
+    setAddOpen(false);
+    setGateTitle('');
+    setGateAuthority('');
+    setGateDetail('');
+  };
 
   const filtered = useMemo(
     () =>
@@ -83,10 +126,10 @@ export const GatesScreen: React.FC = () => {
         }
         actions={
           <>
-            <Button onClick={() => notify('Compliance register export queued.', 'info')}>
+            <Button onClick={exportRegister}>
               <FileCheck2 size={14} /> Export register
             </Button>
-            <Button variant="primary" onClick={() => notify('New compliance gate form opened.', 'info')}>
+            <Button variant="primary" onClick={() => setAddOpen(true)}>
               <Plus size={14} /> Add gate
             </Button>
           </>
@@ -96,7 +139,7 @@ export const GatesScreen: React.FC = () => {
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
           { label: 'Critical gates', value: String(critical.length), hint: 'Blocking work today', tone: 'rose' as const, icon: Siren },
-          { label: 'Due this week', value: '3', hint: '25 Nov – 02 Dec', tone: 'amber' as const, icon: CalendarDays },
+          { label: 'Attention due', value: String(dueSoon.length), hint: 'Critical & warning open', tone: 'amber' as const, icon: CalendarDays },
           { label: 'In progress', value: String(open.length), hint: 'Owner assigned', tone: 'violet' as const, icon: Clock3 },
           { label: 'Cleared', value: String(cleared.length), hint: 'With evidence archived', tone: 'cyan' as const, icon: ShieldCheck },
         ].map((stat) => (
@@ -318,6 +361,89 @@ export const GatesScreen: React.FC = () => {
           Sync calendar <ArrowUpRight size={11} />
         </button>
       </Panel>
+
+      <Modal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title="Add compliance gate"
+        eyebrow="Statutory or internal control"
+        width={520}
+      >
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="gate-title" className="mb-1.5 block text-[10.5px] font-semibold text-[var(--k-t2)]">Gate title</label>
+            <input
+              id="gate-title"
+              value={gateTitle}
+              onChange={(event) => setGateTitle(event.target.value)}
+              placeholder="e.g. Royalty clearance certificate · Kolar pit B"
+              className="k-input"
+              autoFocus
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="gate-authority" className="mb-1.5 block text-[10.5px] font-semibold text-[var(--k-t2)]">Authority</label>
+              <input
+                id="gate-authority"
+                value={gateAuthority}
+                onChange={(event) => setGateAuthority(event.target.value)}
+                placeholder="GSTN / Parivahan / MP Mining"
+                className="k-input"
+              />
+            </div>
+            <div>
+              <label htmlFor="gate-severity" className="mb-1.5 block text-[10.5px] font-semibold text-[var(--k-t2)]">Severity</label>
+              <select
+                id="gate-severity"
+                value={gateSeverity}
+                onChange={(event) => setGateSeverity(event.target.value as GateItem['severity'])}
+                className="k-select"
+              >
+                <option value="critical">Critical</option>
+                <option value="warning">Warning</option>
+                <option value="info">Info</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="gate-owner" className="mb-1.5 block text-[10.5px] font-semibold text-[var(--k-t2)]">Owner</label>
+              <input
+                id="gate-owner"
+                value={gateOwner}
+                onChange={(event) => setGateOwner(event.target.value)}
+                className="k-input"
+              />
+            </div>
+            <div>
+              <label htmlFor="gate-due" className="mb-1.5 block text-[10.5px] font-semibold text-[var(--k-t2)]">Due label</label>
+              <input
+                id="gate-due"
+                value={gateDue}
+                onChange={(event) => setGateDue(event.target.value)}
+                className="k-input"
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="gate-detail" className="mb-1.5 block text-[10.5px] font-semibold text-[var(--k-t2)]">Operational note</label>
+            <textarea
+              id="gate-detail"
+              value={gateDetail}
+              onChange={(event) => setGateDetail(event.target.value)}
+              placeholder="What stops if this gate is missed, and what evidence clears it."
+              className="k-input k-textarea !min-h-[80px]"
+            />
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="ghost" onClick={() => setAddOpen(false)}>Cancel</Button>
+            <Button variant="primary" onClick={handleAddGate}>
+              <Plus size={13} /> Add gate
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

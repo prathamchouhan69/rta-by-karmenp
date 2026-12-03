@@ -4,7 +4,6 @@ import {
   Handshake,
   HardHat,
   LayoutDashboard,
-  Leaf,
   Settings,
   ShieldCheck,
   Sparkles,

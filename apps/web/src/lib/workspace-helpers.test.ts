@@ -9,6 +9,11 @@ import {
   getDocAppendIndex,
   extractGmailHeader,
   buildConfirmationSummary,
+  hasOpenBalance,
+  isSafeHttpUrl,
+  assertValidChatSpaceName,
+  assertValidChatMessageName,
+  assertValidPersonResourceName,
 } from './workspace-helpers.ts';
 
 test('WORKSPACE_SCOPES excludes enterprise/app-only scopes rejected by OAuth brand', () => {
@@ -109,3 +114,33 @@ test('buildConfirmationSummary builds descriptive single and bulk confirmation m
   assert.equal(bulk.title, 'Delete 3 items in Google Drive?');
   assert.equal(bulk.affectedItems.length, 3);
 });
+
+test('hasOpenBalance parses varied zero and positive numeric formats', () => {
+  assert.equal(hasOpenBalance('0'), false);
+  assert.equal(hasOpenBalance('0.00'), false);
+  assert.equal(hasOpenBalance(' 0.0 '), false);
+  assert.equal(hasOpenBalance(0), false);
+  assert.equal(hasOpenBalance(null), false);
+  assert.equal(hasOpenBalance('0.01'), true);
+  assert.equal(hasOpenBalance('1,25,000.50'), true);
+  assert.equal(hasOpenBalance(4500), true);
+});
+
+test('isSafeHttpUrl permits only http and https URLs', () => {
+  assert.equal(isSafeHttpUrl('https://docs.google.com/document/d/123'), true);
+  assert.equal(isSafeHttpUrl('http://localhost:3000/test'), true);
+  assert.equal(isSafeHttpUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeHttpUrl('data:text/html,hi'), false);
+  assert.equal(isSafeHttpUrl('not a url'), false);
+  assert.equal(isSafeHttpUrl(null), false);
+});
+
+test('resource name assertions validate Google Chat and People resource paths', () => {
+  assert.equal(assertValidChatSpaceName('spaces/AAAABBBB123'), 'spaces/AAAABBBB123');
+  assert.throws(() => assertValidChatSpaceName('spaces/../users/me'));
+  assert.equal(assertValidChatMessageName('spaces/AAA123/messages/msg_45.6'), 'spaces/AAA123/messages/msg_45.6');
+  assert.throws(() => assertValidChatMessageName('spaces/AAA123/messages/../../x'));
+  assert.equal(assertValidPersonResourceName('people/c123456789'), 'people/c123456789');
+  assert.throws(() => assertValidPersonResourceName('people/me/connections?bad=1'));
+});
+

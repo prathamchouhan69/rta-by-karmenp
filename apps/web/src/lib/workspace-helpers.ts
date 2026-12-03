@@ -188,3 +188,44 @@ export function buildConfirmationSummary(input: {
     confirmButtonText: input.destructive ? input.verb : 'Confirm',
   };
 }
+
+export function hasOpenBalance(value: string | number | null | undefined): boolean {
+  if (value === null || value === undefined) return false;
+  const parsed = Number.parseFloat(String(value).replace(/,/g, '').trim());
+  return Number.isFinite(parsed) && parsed > 0;
+}
+
+export function isSafeHttpUrl(value: string | null | undefined): boolean {
+  if (!value || typeof value !== 'string') return false;
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function assertValidChatSpaceName(spaceName: string): string {
+  const trimmed = spaceName.trim();
+  if (!/^spaces\/[A-Za-z0-9_-]+$/.test(trimmed)) {
+    throw new Error('Invalid Google Chat space resource name.');
+  }
+  return trimmed;
+}
+
+export function assertValidChatMessageName(messageName: string): string {
+  const trimmed = messageName.trim();
+  if (!/^spaces\/[A-Za-z0-9_-]+\/messages\/[A-Za-z0-9_.-]+$/.test(trimmed)) {
+    throw new Error('Invalid Google Chat message resource name.');
+  }
+  return trimmed;
+}
+
+export function assertValidPersonResourceName(resourceName: string): string {
+  const trimmed = resourceName.trim();
+  if (!/^people\/[A-Za-z0-9_.-]+$/.test(trimmed)) {
+    throw new Error('Invalid Google Contacts person resource name.');
+  }
+  return trimmed;
+}
+

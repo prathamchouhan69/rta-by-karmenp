@@ -31,6 +31,7 @@ import { SCurve } from '../charts';
 import { cx, inrCompact, longDate, shortDate } from '../format';
 import type { ProjectSite } from '../types';
 import { ConnectedIntelligenceNode } from '../components/ConnectedIntelligenceNode';
+import { toCsv, triggerBrowserDownload } from '../../lib/export-helpers';
 
 type ProjectTab = 'portfolio' | 'milestones' | 'commercials';
 
@@ -70,6 +71,28 @@ export const ProjectsScreen: React.FC = () => {
       [`${project.id}:${milestoneId}`]: !(previous[`${project.id}:${milestoneId}`] ?? fallback),
     }));
     notify('Milestone progress updated in the local operating view.', 'success');
+  };
+
+  const exportPortfolioCsv = (filename: string) => {
+    const csv = toCsv(
+      ['Code', 'Site Name', 'Client', 'Location', 'Lead', 'Headcount', 'Progress %', 'Contracted (INR)', 'Budget (INR)', 'Earned (INR)', 'Spent (INR)', 'Status'],
+      snapshot.projects.map((p) => [
+        p.code,
+        p.name,
+        p.client,
+        p.location,
+        p.lead,
+        p.headcount,
+        p.progress,
+        p.contracted,
+        p.budget,
+        p.earned,
+        p.spent,
+        p.status,
+      ]),
+    );
+    triggerBrowserDownload(filename, csv);
+    notify(`Exported ${snapshot.projects.length} projects to CSV.`, 'success');
   };
 
   if (selected) {
@@ -261,7 +284,7 @@ export const ProjectsScreen: React.FC = () => {
         }
         actions={
           <>
-            <Button onClick={() => notify('Portfolio export queued.', 'info')}>
+            <Button onClick={() => exportPortfolioCsv('karm-projects-portfolio.csv')}>
               <ArrowUpRight size={14} /> Export portfolio
             </Button>
             <Button variant="primary" onClick={() => notify('New project canvas opened.', 'info')}>
@@ -323,9 +346,10 @@ export const ProjectsScreen: React.FC = () => {
             const next = project.milestones.find((milestone) => !isDone(project, milestone.id, milestone.done));
             const budgetUsed = (money(project.spent) / Math.max(1, money(project.budget))) * 100;
             return (
-              <Panel
+              <button
+                type="button"
                 key={project.id}
-                className="group cursor-pointer p-5 transition-transform hover:-translate-y-0.5"
+                className="k-panel group w-full cursor-pointer p-5 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)]"
                 onClick={() => navigate('projects', { id: project.id })}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -390,7 +414,7 @@ export const ProjectsScreen: React.FC = () => {
                     Open canvas <ArrowRight size={11} className="transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </div>
-              </Panel>
+              </button>
             );
           })}
         </div>
@@ -400,7 +424,7 @@ export const ProjectsScreen: React.FC = () => {
         <Panel className="overflow-hidden p-0">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--k-line)] p-4">
             <SectionHead eyebrow="Programme" title="Every gate, in date order." />
-            <Chip tone="neutral">15 milestones</Chip>
+            <Chip tone="neutral">{snapshot.projects.reduce((sum, project) => sum + project.milestones.length, 0)} milestones</Chip>
           </div>
           <div className="k-scroll-x">
             <table className="k-table">
@@ -461,7 +485,7 @@ export const ProjectsScreen: React.FC = () => {
               title="Value earned, cost consumed, margin held."
               subtitle="Figures are management estimates until the chartered accountant closes the quarter."
             />
-            <Button size="sm" onClick={() => notify('Project P&L export queued.', 'info')}>
+            <Button size="sm" onClick={() => exportPortfolioCsv('karm-projects-pnl.csv')}>
               <ArrowUpRight size={12} /> Export P&L
             </Button>
           </div>
@@ -504,7 +528,7 @@ export const ProjectsScreen: React.FC = () => {
             </table>
           </div>
           <div className="flex flex-wrap items-center gap-4 border-t border-[var(--k-line)] px-4 py-3 text-[9.5px] k-faint">
-            <span className="flex items-center gap-1.5"><HardHat size={11} /> 4 live sites</span>
+            <span className="flex items-center gap-1.5"><HardHat size={11} /> {snapshot.projects.length} live sites</span>
             <span className="flex items-center gap-1.5"><Users size={11} /> {totals.headcount} people</span>
             <span className="ml-auto k-mono">last measurement {longDate('2026-11-22')}</span>
           </div>

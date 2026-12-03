@@ -16,12 +16,12 @@ import {
   type LiveWorkspacePayload,
 } from './api';
 import { useAuth } from './auth';
+import { getFirebaseUser } from '../lib/firebase';
 import { timeStamp } from './format';
 import type {
   DocumentRecord,
   FluxMessage,
   GateItem,
-  LedgerInvoice,
   SourceMode,
   WorkspaceSnapshot,
 } from './types';
@@ -42,6 +42,7 @@ interface WorkspaceContextValue {
   refresh: () => Promise<void>;
   markInvoicePaid: (id: string) => void;
   setGateStatus: (id: string, status: GateItem['status']) => void;
+  addGate: (gate: GateItem) => void;
   addDocument: (document: DocumentRecord) => void;
   messages: FluxMessage[];
   asking: boolean;
@@ -77,7 +78,7 @@ function makeAssistantMessage(
 }
 
 export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { status, mode } = useAuth();
+  const { status, mode, authMethod, organization } = useAuth();
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>(cloneDemo);
   const [live, setLive] = useState<LiveWorkspacePayload | null>(null);
   const [loading, setLoading] = useState(false);
@@ -118,6 +119,24 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setLoading(false);
       setError(null);
       notify('Demo workspace refreshed — every record is sample data.', 'info');
+      return;
+    }
+
+    if (authMethod === 'google') {
+      const fbUser = getFirebaseUser();
+      const operatorName = fbUser?.displayName?.trim() || 'Karmen';
+      setSnapshot((previous) => ({
+        ...previous,
+        source: mode,
+        organization: organization?.name || previous.organization,
+        operator: operatorName,
+        syncedAt: nowLabel(),
+        references: REFERENCES,
+      }));
+      setLedgerConnected(false);
+      setLive(null);
+      setError(null);
+      setLoading(false);
       return;
     }
 
@@ -166,13 +185,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } finally {
       setLoading(false);
     }
-  }, [mode, notify, status]);
+  }, [authMethod, mode, notify, organization?.name, status]);
 
   useEffect(() => {
     if (status === 'authenticated') void refresh();
-    // refresh is intentionally triggered only when the workspace mode changes.
+    // refresh is intentionally triggered only when the workspace mode or authMethod changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, mode]);
+  }, [status, mode, authMethod]);
 
   useEffect(
     () => () => {
@@ -207,6 +226,17 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         gates: previous.gates.map((gate) => (gate.id === id ? { ...gate, status } : gate)),
       }));
       notify('Compliance gate updated in the local workspace.', 'success');
+    },
+    [notify],
+  );
+
+  const addGate = useCallback(
+    (gate: GateItem) => {
+      setSnapshot((previous) => ({
+        ...previous,
+        gates: [gate, ...previous.gates],
+      }));
+      notify(`Compliance gate "${gate.title}" added to the register.`, 'success');
     },
     [notify],
   );
@@ -293,7 +323,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         );
       }
     },
-    [asking, messages, mode],
+    [asking, messages, mode, snapshot.insights],
   );
 
   const clearConversation = useCallback(() => {
@@ -315,6 +345,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       refresh,
       markInvoicePaid,
       setGateStatus,
+      addGate,
       addDocument,
       messages,
       asking,
@@ -332,6 +363,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       refresh,
       markInvoicePaid,
       setGateStatus,
+      addGate,
       addDocument,
       messages,
       asking,

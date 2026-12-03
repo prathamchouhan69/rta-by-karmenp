@@ -185,7 +185,7 @@ export const KpiCard: React.FC<{ kpi: Kpi; index?: number; onClick?: () => void 
       type="button"
       onClick={onClick}
       className={cx(
-        'k-panel group relative overflow-hidden p-4 text-left transition-transform duration-300 hover:-translate-y-0.5',
+        'k-panel group relative flex h-full flex-col justify-between overflow-hidden px-4 pt-4 pb-8 text-left transition-transform duration-300 hover:-translate-y-0.5',
         `k-reveal k-reveal-${Math.min(index + 1, 5)}`,
         onClick ? 'cursor-pointer' : 'cursor-default',
       )}
@@ -195,25 +195,27 @@ export const KpiCard: React.FC<{ kpi: Kpi; index?: number; onClick?: () => void 
         className="absolute inset-x-0 top-0 h-px opacity-70"
         style={{ background: `linear-gradient(90deg, transparent, ${color}, transparent)` }}
       />
-      <div className="flex items-start justify-between gap-2">
-        <span className="k-label text-[11px]">{kpi.label}</span>
-        <span
-          className="k-mono rounded-full px-2 py-0.5 text-[9px] uppercase tracking-[0.12em]"
-          style={{ color, background: TONE_SOFT[kpi.tone] }}
-        >
-          {kpi.id === 'gst' ? 'due' : kpi.id === 'receivables' ? 'watch' : 'live'}
-        </span>
+      <div className="relative z-10 w-full">
+        <div className="flex items-start justify-between gap-2">
+          <span className="k-label text-[11px]">{kpi.label}</span>
+          <span
+            className="k-mono shrink-0 rounded-full px-2 py-0.5 text-[9px] uppercase tracking-[0.12em]"
+            style={{ color, background: TONE_SOFT[kpi.tone] }}
+          >
+            {kpi.id === 'gst' ? 'due' : kpi.id === 'receivables' ? 'watch' : 'live'}
+          </span>
+        </div>
+        <div className="mt-3 flex items-baseline gap-1.5">
+          <span className="k-number-hero text-[27px] md:text-[29px] text-[var(--k-t1)]">{kpi.value}</span>
+        </div>
+        <div className="mt-2 flex items-center gap-1.5 text-[11px]" style={{ color }}>
+          <TrendIcon size={12} strokeWidth={2.2} />
+          <span className="font-semibold">{kpi.delta}</span>
+        </div>
+        <div className="mt-1 text-[10.5px] k-faint truncate">{kpi.caption}</div>
       </div>
-      <div className="mt-3 flex items-baseline gap-1.5">
-        <span className="k-number-hero text-[27px] md:text-[29px] text-[var(--k-t1)]">{kpi.value}</span>
-      </div>
-      <div className="mt-2 flex items-center gap-1.5 text-[11px]" style={{ color }}>
-        <TrendIcon size={12} strokeWidth={2.2} />
-        <span className="font-semibold">{kpi.delta}</span>
-      </div>
-      <div className="mt-1 text-[10.5px] k-faint truncate">{kpi.caption}</div>
-      <div className="pointer-events-none absolute -bottom-1 -right-2 left-8 opacity-70 transition-opacity duration-300 group-hover:opacity-100">
-        <Sparkline values={kpi.spark} tone={kpi.tone} height={40} />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 opacity-65 transition-opacity duration-300 group-hover:opacity-100">
+        <Sparkline values={kpi.spark} tone={kpi.tone} height={24} />
       </div>
     </button>
   );

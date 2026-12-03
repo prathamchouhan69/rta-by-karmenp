@@ -31,6 +31,7 @@ import { DispatchMap } from '../charts';
 import { cx, inrCompact } from '../format';
 import type { FleetUnit, Tone } from '../types';
 import { ConnectedIntelligenceNode } from '../components/ConnectedIntelligenceNode';
+import { toCsv, triggerBrowserDownload } from '../../lib/export-helpers';
 
 type FleetTab = 'board' | 'vehicles' | 'maintenance';
 
@@ -117,7 +118,7 @@ export const FleetScreen: React.FC = () => {
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
-          { label: 'Active units', value: `${active.length}/${snapshot.fleet.length}`, hint: '2 in workshop', tone: 'cyan' as const, icon: Truck },
+          { label: 'Active units', value: `${active.length}/${snapshot.fleet.length}`, hint: `${workshop.length} in workshop`, tone: 'cyan' as const, icon: Truck },
           { label: 'Fleet utilisation', value: `${avgUtilisation}%`, hint: 'Weighted across plant', tone: 'violet' as const, icon: CircleGauge },
           { label: 'Average fuel', value: `${avgFuel}%`, hint: '₹1.86 L diesel this week', tone: 'amber' as const, icon: Fuel },
           { label: 'Open challans', value: String(snapshot.dispatches.filter((dispatch) => dispatch.status !== 'delivered').length), hint: `${inrCompact(148500)} freight exposure`, tone: 'rose' as const, icon: MapPin },
@@ -224,9 +225,16 @@ export const FleetScreen: React.FC = () => {
               <Button
                 className="mt-3 w-full"
                 size="sm"
-                onClick={() => notify('Dispatch challan PDF pack prepared.', 'info')}
+                onClick={() => {
+                  const csv = toCsv(
+                    ['Challan', 'Vehicle', 'Material', 'Quantity', 'From', 'To', 'Status', 'ETA'],
+                    snapshot.dispatches.map((d) => [d.challan, d.vehicle, d.material, d.quantity, d.from, d.to, d.status, d.eta]),
+                  );
+                  triggerBrowserDownload('karm-dispatch-challans.csv', csv);
+                  notify(`Downloaded ${snapshot.dispatches.length} dispatch challans as CSV.`, 'success');
+                }}
               >
-                Print all challans <ArrowUpRight size={12} />
+                Export all challans <ArrowUpRight size={12} />
               </Button>
             </Panel>
           </div>
@@ -291,7 +299,17 @@ export const FleetScreen: React.FC = () => {
         <Panel className="overflow-hidden p-0">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--k-line)] p-4">
             <SectionHead eyebrow="Register" title="The fleet, unit by unit." />
-            <Button size="sm" onClick={() => void notify('Fleet register exported.', 'info')}>
+            <Button
+              size="sm"
+              onClick={() => {
+                const csv = toCsv(
+                  ['Plate', 'Model', 'Kind', 'Driver', 'Status', 'Utilisation %', 'Fuel %', 'Odometer', 'Health %', 'Destination'],
+                  filtered.map((u) => [u.plate, u.model, u.kind, u.driver, u.status, u.utilisation, u.fuel, u.odometer, u.health, u.destination]),
+                );
+                triggerBrowserDownload('karm-fleet-register.csv', csv);
+                notify(`Exported ${filtered.length} fleet units to CSV.`, 'success');
+              }}
+            >
               Export register <ArrowUpRight size={12} />
             </Button>
           </div>
@@ -395,7 +413,7 @@ export const FleetScreen: React.FC = () => {
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <Button size="sm" onClick={() => notify(`Workshop job card for ${unit.plate} opened.`, 'info')}>
-                      Workspace order
+                      Work order
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => navigate('gates')}>
                       Fitness & permits <ArrowUpRight size={11} />
@@ -451,7 +469,7 @@ export const FleetScreen: React.FC = () => {
 
       <Panel className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <span className="flex items-center gap-2 text-[9.5px] k-faint">
-          <RefreshCw size={11} /> Dispatch telemetry updates every 30 seconds • GPS last seen 09:41 IST
+          <RefreshCw size={11} /> Dispatch telemetry updates every 30 seconds · synced {snapshot.syncedAt}
         </span>
         <span className="k-mono text-[8.5px] uppercase tracking-[0.12em] k-faint">
           {snapshot.fleet.length} units · {snapshot.dispatches.length} challans · ozone-safe routing

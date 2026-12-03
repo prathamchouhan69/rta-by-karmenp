@@ -15,7 +15,6 @@ import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
 import {
   Amount,
-  Avatar,
   Button,
   Chip,
   Modal,
@@ -28,8 +27,10 @@ import {
   toneVar,
 } from '../ui';
 import { DottedArcDonut } from '../charts';
-import { cx, inr, inrCompact, longDate } from '../format';
+import { inrCompact, longDate } from '../format';
+import { hasOpenBalance } from '../../lib/workspace-helpers';
 import type { ClientRecord } from '../types';
+import { toCsv, triggerBrowserDownload } from '../../lib/export-helpers';
 
 type ClientsTab = 'relationships' | 'receivables';
 
@@ -53,6 +54,15 @@ export const ClientsScreen: React.FC = () => {
     () => (selected ? snapshot.invoices.filter((invoice) => invoice.clientId === selected.id) : []),
     [selected, snapshot.invoices],
   );
+
+  const exportCollections = () => {
+    const csv = toCsv(
+      ['Client', 'GSTIN', 'Contact', 'City', 'Stage', 'Health', 'Outstanding', 'Lifetime', 'Next Step'],
+      snapshot.clients.map((c) => [c.name, c.gstin, c.contact, c.city, c.stage, c.health, c.outstanding, c.lifetime, c.nextStep]),
+    );
+    triggerBrowserDownload('karm-client-collections.csv', csv);
+    notify(`Exported ${snapshot.clients.length} client collections to CSV.`, 'success');
+  };
 
   return (
     <div className="space-y-5 xl:space-y-6">
@@ -107,7 +117,7 @@ export const ClientsScreen: React.FC = () => {
           onChange={(id) => setTab(id as ClientsTab)}
           items={[
             { id: 'relationships', label: 'Relationships', count: snapshot.clients.length },
-            { id: 'receivables', label: 'Receivables', count: snapshot.invoices.filter((invoice) => invoice.balance !== '0.00').length },
+            { id: 'receivables', label: 'Receivables', count: snapshot.invoices.filter((invoice) => hasOpenBalance(invoice.balance)).length },
           ]}
         />
         <div className="flex items-center gap-1.5">
@@ -119,9 +129,10 @@ export const ClientsScreen: React.FC = () => {
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {snapshot.clients.map((client) => (
-              <Panel
+              <button
+                type="button"
                 key={client.id}
-                className="group cursor-pointer p-4 transition-transform hover:-translate-y-0.5"
+                className="k-panel group w-full cursor-pointer p-4 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)]"
                 onClick={() => setSelected(client)}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -169,7 +180,7 @@ export const ClientsScreen: React.FC = () => {
                     Open account <ArrowRight size={10} className="transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </div>
-              </Panel>
+              </button>
             ))}
           </div>
 
@@ -220,7 +231,7 @@ export const ClientsScreen: React.FC = () => {
               title="The outstanding, by relationship."
               action={<Chip tone="amber" dot>{inrCompact(out)} open</Chip>}
             />
-            <Button size="sm" onClick={() => notify('Collections list exported.', 'info')}>
+            <Button size="sm" onClick={exportCollections}>
               Export collections <ArrowUpRight size={12} />
             </Button>
           </div>

@@ -1126,5 +1126,5 @@ if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
       });
     });
   }
-  console.log(`KARM API listening on http://${config.host}:${port} (${config.mode} mode)`);
+  process.stdout.write(`KARM API listening on http://${config.host}:${port} (${config.mode} mode)\n`);
 }

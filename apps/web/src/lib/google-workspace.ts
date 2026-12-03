@@ -1,5 +1,8 @@
 import { getFirebaseIdToken, clearAccessToken } from './firebase';
 import {
+  assertValidChatMessageName,
+  assertValidChatSpaceName,
+  assertValidPersonResourceName,
   encodeEmailRfc2822,
   extractGmailHeader,
   formatSheetRange,
@@ -616,16 +619,18 @@ export async function listChatSpaces(accessToken: string): Promise<{
 }
 
 export async function listChatMessages(accessToken: string, spaceName: string): Promise<ChatMessageItem[]> {
+  const safeSpace = assertValidChatSpaceName(spaceName);
   const data = await googleFetch<{ messages?: ChatMessageItem[] }>(
-    `https://chat.googleapis.com/v1/${spaceName}/messages?pageSize=20`,
+    `https://chat.googleapis.com/v1/${safeSpace}/messages?pageSize=20`,
     accessToken,
   );
   return data.messages ?? [];
 }
 
 export async function sendChatMessage(accessToken: string, spaceName: string, text: string): Promise<ChatMessageItem> {
+  const safeSpace = assertValidChatSpaceName(spaceName);
   return googleFetch<ChatMessageItem>(
-    `https://chat.googleapis.com/v1/${spaceName}/messages`,
+    `https://chat.googleapis.com/v1/${safeSpace}/messages`,
     accessToken,
     {
       method: 'POST',
@@ -635,8 +640,9 @@ export async function sendChatMessage(accessToken: string, spaceName: string, te
 }
 
 export async function deleteChatMessage(accessToken: string, messageName: string): Promise<void> {
+  const safeMessage = assertValidChatMessageName(messageName);
   await googleFetch<Record<string, unknown>>(
-    `https://chat.googleapis.com/v1/${messageName}`,
+    `https://chat.googleapis.com/v1/${safeMessage}`,
     accessToken,
     { method: 'DELETE' },
   );
@@ -695,8 +701,9 @@ export async function createContact(
 }
 
 export async function deleteContact(accessToken: string, resourceName: string): Promise<void> {
+  const safeResource = assertValidPersonResourceName(resourceName);
   await googleFetch<Record<string, unknown>>(
-    `https://people.googleapis.com/v1/${resourceName}:deleteContact`,
+    `https://people.googleapis.com/v1/${safeResource}:deleteContact`,
     accessToken,
     { method: 'DELETE' },
   );

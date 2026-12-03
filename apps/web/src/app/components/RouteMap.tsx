@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { cx } from '../format';
-import { IconArrowUp, IconArrowDown, IconArrowLeft, IconArrowRight, IconMapPin, IconTruck, IconHome, IconBuilding2 } from '../../components/common/Icons';
+import { IconArrowUp, IconArrowDown, IconMapPin, IconTruck, IconHome, IconBuilding2 } from '../../components/common/Icons';
 
 interface MapNode {
   id: string;
@@ -45,9 +45,8 @@ export const RouteMap: React.FC<RouteMapProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hoveredNode, setHoveredNode] = useState<MapNode | null>(null);
-  const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
-  const [isDragging, setIsDragging] = useState(false);
-  const dragStart = useRef({ x: 0, y: 0 });
+  const hoveredIdRef = useRef<string | null>(null);
+  const [zoomScale, setZoomScale] = useState(1);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -143,7 +142,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
       nodes.forEach(node => {
         const pos = project(node.lat, node.lng);
         const isSelected = node.id === selectedNodeId;
-        const isHovered = hoveredNode?.id === node.id;
+        const isHovered = hoveredIdRef.current === node.id;
         const nodeConfig = NODE_COLORS[node.type];
         const statusColor = STATUS_COLORS[node.status];
 
@@ -223,16 +222,19 @@ export const RouteMap: React.FC<RouteMapProps> = ({
 
       let found = false;
       nodes.forEach(node => {
-        const padding = 60;
         const x = ((node.lng + 180) / 360) * (rect.width - 120) + 60;
         const y = ((90 - node.lat) / 180) * (rect.height - 120) + 60;
         const dist = Math.hypot(mouseX - x, mouseY - y);
         if (dist < 20) {
+          hoveredIdRef.current = node.id;
           setHoveredNode(node);
           found = true;
         }
       });
-      if (!found) setHoveredNode(null);
+      if (!found) {
+        hoveredIdRef.current = null;
+        setHoveredNode(null);
+      }
     };
 
     const handleClick = (e: MouseEvent) => {
@@ -241,7 +243,6 @@ export const RouteMap: React.FC<RouteMapProps> = ({
       const mouseY = e.clientY - rect.top;
 
       nodes.forEach(node => {
-        const padding = 60;
         const x = ((node.lng + 180) / 360) * (rect.width - 120) + 60;
         const y = ((90 - node.lat) / 180) * (rect.height - 120) + 60;
         const dist = Math.hypot(mouseX - x, mouseY - y);
@@ -251,47 +252,52 @@ export const RouteMap: React.FC<RouteMapProps> = ({
       });
     };
 
+    const handleMouseLeave = () => {
+      hoveredIdRef.current = null;
+      setHoveredNode(null);
+    };
+
     canvas.addEventListener('mousemove', handleMouseMove);
     canvas.addEventListener('click', handleClick);
-    canvas.addEventListener('mouseleave', () => setHoveredNode(null));
+    canvas.addEventListener('mouseleave', handleMouseLeave);
 
-    requestAnimationFrame(() => {}); // Start render loop
+    let rafId = requestAnimationFrame(render);
 
     return () => {
+      cancelAnimationFrame(rafId);
       canvas.removeEventListener('mousemove', handleMouseMove);
       canvas.removeEventListener('click', handleClick);
-      canvas.removeEventListener('mouseleave', () => setHoveredNode(null));
+      canvas.removeEventListener('mouseleave', handleMouseLeave);
     };
-  }, [nodes, routes, selectedNodeId, onNodeSelect]);
+  }, [nodes, routes, selectedNodeId, onNodeSelect, zoomScale]);
 
   return (
     <div className={cx('relative rounded-2xl border border-[var(--k-line)] bg-[var(--k-bg)] overflow-hidden', className)} style={{ height }}>
       <canvas
         ref={canvasRef}
         className="w-full h-full"
-        style={{ touchAction: 'none' }}
-        onMouseMove={e => {}}
+        style={{ touchAction: 'none', transform: `scale(${zoomScale})`, transformOrigin: 'center' }}
       />
       
       {/* Controls */}
       <div className="absolute top-4 right-4 flex flex-col gap-2">
         <button
           className="k-icon-btn"
-          onClick={() => setTransform(t => ({ ...t, scale: Math.min(t.scale * 1.2, 3) }))}
+          onClick={() => setZoomScale(s => Math.min(s * 1.2, 3))}
           aria-label="Zoom in"
         >
           <IconArrowUp size={16} />
         </button>
         <button
           className="k-icon-btn"
-          onClick={() => setTransform(t => ({ ...t, scale: Math.max(t.scale / 1.2, 0.5) }))}
+          onClick={() => setZoomScale(s => Math.max(s / 1.2, 0.5))}
           aria-label="Zoom out"
         >
           <IconArrowDown size={16} />
         </button>
         <button
           className="k-icon-btn"
-          onClick={() => setTransform({ x: 0, y: 0, scale: 1 })}
+          onClick={() => setZoomScale(1)}
           aria-label="Reset view"
         >
           <IconMapPin size={16} />

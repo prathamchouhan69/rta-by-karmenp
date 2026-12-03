@@ -1,4 +1,4 @@
-import React, { useId, useMemo } from 'react';
+import React, { useId } from 'react';
 import {
   Area,
   AreaChart,
@@ -87,7 +87,7 @@ export const CashFlowArea: React.FC<{
   return (
     <div style={{ width: '100%', height }}>
       <ResponsiveContainer>
-        <AreaChart data={data} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
+        <AreaChart data={data} margin={{ top: 8, right: 6, left: 4, bottom: 0 }}>
           <defs>
             <linearGradient id={`in-${id}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--k-cyan)" stopOpacity={0.32} />
@@ -100,14 +100,14 @@ export const CashFlowArea: React.FC<{
           </defs>
           <CartesianGrid strokeDasharray="2 4" vertical={false} />
           <XAxis dataKey="month" axisLine={false} tickLine={false} dy={6} />
-          <YAxis axisLine={false} tickLine={false} width={52} tickFormatter={(value: number) => `₹${value}L`} />
+          <YAxis axisLine={false} tickLine={false} width={54} tickFormatter={(value: number) => `₹${value}L`} />
           <Tooltip
             cursor={{ stroke: 'var(--k-line-strong)', strokeDasharray: '4 4' }}
             content={<CashTooltip />}
           />
-          <Area type="monotone" dataKey="inflow" stroke="var(--k-cyan)" strokeWidth={2} fill={`url(#in-${id})`} />
-          <Area type="monotone" dataKey="outflow" stroke="var(--k-violet)" strokeWidth={1.6} fill={`url(#out-${id})`} />
-          <Line type="monotone" dataKey="net" stroke="var(--k-amber)" strokeWidth={1.2} dot={false} strokeDasharray="3 3" />
+          <Area type="monotone" dataKey="inflow" stroke="var(--k-cyan)" strokeWidth={2} fill={`url(#in-${id})`} isAnimationActive={false} />
+          <Area type="monotone" dataKey="outflow" stroke="var(--k-violet)" strokeWidth={1.6} fill={`url(#out-${id})`} isAnimationActive={false} />
+          <Line type="monotone" dataKey="net" stroke="var(--k-amber)" strokeWidth={1.2} dot={false} strokeDasharray="3 3" isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -120,16 +120,16 @@ export const RevenueBars: React.FC<{
 }> = ({ data, height = 190 }) => (
   <div style={{ width: '100%', height }}>
     <ResponsiveContainer>
-      <BarChart data={data} margin={{ top: 8, right: 0, left: -24, bottom: 0 }} barGap={4}>
+      <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barGap={4}>
         <CartesianGrid strokeDasharray="2 4" vertical={false} />
         <XAxis dataKey="month" axisLine={false} tickLine={false} dy={6} />
-        <YAxis axisLine={false} tickLine={false} width={48} tickFormatter={(value: number) => `${value}L`} />
+        <YAxis axisLine={false} tickLine={false} width={44} tickFormatter={(value: number) => `${value}L`} />
         <Tooltip
           cursor={{ fill: 'var(--k-inset)' }}
           content={<RevenueTooltip />}
         />
-        <Bar dataKey="target" fill="var(--k-inset)" radius={[4, 4, 0, 0]} maxBarSize={18} />
-        <Bar dataKey="revenue" fill="var(--k-violet)" radius={[4, 4, 0, 0]} maxBarSize={18}>
+        <Bar dataKey="target" fill="var(--k-inset)" radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+        <Bar dataKey="revenue" fill="var(--k-violet)" radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false}>
           {data.map((entry, index) => (
             <Cell key={entry.month} fill={index === data.length - 1 ? 'var(--k-cyan)' : 'var(--k-violet)'} />
           ))}
@@ -145,15 +145,15 @@ export const SCurve: React.FC<{
 }> = ({ data, height = 200 }) => (
   <div style={{ width: '100%', height }}>
     <ResponsiveContainer>
-      <LineChart data={data} margin={{ top: 8, right: 8, left: -28, bottom: 0 }}>
+      <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="2 4" vertical={false} />
         <XAxis dataKey="month" axisLine={false} tickLine={false} dy={6} />
-        <YAxis axisLine={false} tickLine={false} width={44} tickFormatter={(value: number) => `${value}%`} domain={[0, 100]} />
+        <YAxis axisLine={false} tickLine={false} width={40} tickFormatter={(value: number) => `${value}%`} domain={[0, 100]} />
         <Tooltip
           content={<SCurveTooltip />}
         />
-        <Line type="monotone" dataKey="planned" stroke="var(--k-t3)" strokeWidth={1.4} strokeDasharray="4 4" dot={false} />
-        <Line type="monotone" dataKey="earned" stroke="var(--k-cyan)" strokeWidth={2.2} dot={{ r: 2.5, fill: 'var(--k-cyan)' }} activeDot={{ r: 4 }} />
+        <Line type="monotone" dataKey="planned" stroke="var(--k-t3)" strokeWidth={1.4} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
+        <Line type="monotone" dataKey="earned" stroke="var(--k-cyan)" strokeWidth={2.2} dot={{ r: 2.5, fill: 'var(--k-cyan)' }} activeDot={{ r: 4 }} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
   </div>
@@ -165,7 +165,7 @@ export const DottedArcDonut: React.FC<{
   caption: string;
   height?: number;
   tone?: Tone;
-}> = ({ data, total, caption, height = 200 }) => {
+}> = ({ data, total, caption }) => {
   const size = 200;
   const radius = 76;
   const center = size / 2;

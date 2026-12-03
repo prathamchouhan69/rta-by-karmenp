@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   ArrowUpRight,
   Check,
@@ -21,15 +22,15 @@ import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
 import { useApp } from '../../context/AppContext';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
-import { getAccessToken, getFirebaseUser, googleSignIn, googleSignOut } from '../../lib/firebase';
+import { PWAInstallButton } from '../../components/InstallPrompt';
+import { getAccessToken, getFirebaseUser, googleSignIn, googleSignOut, initGoogleAuth } from '../../lib/firebase';
 import {
   Button,
   Chip,
+  Modal,
   PageHeader,
   Panel,
   SectionHead,
-  Tabs,
-  toneVar,
 } from '../ui';
 import { cx } from '../format';
 import type { Tone } from '../types';
@@ -65,8 +66,48 @@ export const SettingsScreen: React.FC = () => {
   const [tab, setTab] = useState<SettingsTab>('appearance');
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleConnected, setGoogleConnected] = useState<boolean>(() => Boolean(getAccessToken()));
-  const googleUser = getFirebaseUser();
+  const [googleUser, setGoogleUser] = useState<User | null>(() => getFirebaseUser());
+  const [signOutModalOpen, setSignOutModalOpen] = useState(false);
   const studio = themeMode === 'studio' || themeMode === 'day';
+
+  useEffect(() => {
+    const syncGoogle = () => {
+      setGoogleConnected(Boolean(getAccessToken()));
+      setGoogleUser(getFirebaseUser());
+    };
+    const unsubscribe = initGoogleAuth(
+      (user, token) => {
+        setGoogleUser(user);
+        setGoogleConnected(Boolean(token));
+      },
+      (user) => {
+        setGoogleUser(user);
+        setGoogleConnected(Boolean(getAccessToken()));
+      },
+    );
+    window.addEventListener('karm:google-auth', syncGoogle);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('karm:google-auth', syncGoogle);
+    };
+  }, []);
+
+  const operatorFullName = snapshot.operator === 'Karmen' ? 'Karmen Parmar' : snapshot.operator;
+  const operatorInitials =
+    operatorFullName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || 'KM';
+  const browserLabel =
+    typeof navigator === 'undefined'
+      ? 'Browser'
+      : navigator.userAgent.includes('Firefox')
+        ? 'Firefox'
+        : navigator.userAgent.includes('Safari') && !navigator.userAgent.includes('Chrome')
+          ? 'Safari'
+          : 'Chrome';
 
   const themeOptions = [
     {
@@ -247,12 +288,19 @@ export const SettingsScreen: React.FC = () => {
                     </div>
                     <Chip tone="neutral">comfortable</Chip>
                   </div>
-                  <div className="flex items-center justify-between gap-4 py-3 last:pb-0">
+                  <div className="flex items-center justify-between gap-4 py-3">
                     <div>
                       <div className="text-[11px] font-semibold text-[var(--k-t1)]">Numeric style</div>
                       <div className="mt-0.5 text-[9.5px] k-faint">Indian grouping and lakh/crore compaction.</div>
                     </div>
                     <Chip tone="cyan">en-IN</Chip>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 py-3 last:pb-0">
+                    <div>
+                      <div className="text-[11px] font-semibold text-[var(--k-t1)]">Desktop &amp; mobile app</div>
+                      <div className="mt-0.5 text-[9.5px] k-faint">Install RTA by KARM for full-screen standalone access.</div>
+                    </div>
+                    <PWAInstallButton compact />
                   </div>
                 </div>
               </Panel>
@@ -294,10 +342,10 @@ export const SettingsScreen: React.FC = () => {
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5">
                   <div className="flex items-center gap-3">
                     <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--k-violet)]/25 bg-[var(--k-violet-soft)] text-[13px] font-bold text-[var(--k-violet)]">
-                      KP
+                      {operatorInitials}
                     </span>
                     <div>
-                      <div className="text-[12px] font-bold text-[var(--k-t1)]">Karmen Parmar</div>
+                      <div className="text-[12px] font-bold text-[var(--k-t1)]">{operatorFullName}</div>
                       <div className="mt-0.5 text-[9.5px] k-faint">Owner · full operating authority</div>
                     </div>
                   </div>
@@ -337,17 +385,7 @@ export const SettingsScreen: React.FC = () => {
                         Returns to the workspace gate. {mode === 'demo' ? 'Leaves the demo workspace.' : 'Clears the local session token.'}
                       </div>
                     </div>
-                    <Button
-                      onClick={() => {
-                        if (!window.confirm('Sign out of the workspace?')) return;
-                        if (mode === 'demo') {
-                          exitDemo();
-                          navigate('login');
-                        } else {
-                          void signOut().then(() => navigate('login'));
-                        }
-                      }}
-                    >
+                    <Button onClick={() => setSignOutModalOpen(true)}>
                       <LogOut size={13} /> Sign out
                     </Button>
                   </div>
@@ -383,7 +421,7 @@ export const SettingsScreen: React.FC = () => {
                 </div>
                 <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5">
                   <Smartphone size={13} className="text-[var(--k-t3)]" />
-                  <span className="text-[9px] k-faint">This session · Chrome · Bhopal · 25 Nov 2026, 09:42 IST</span>
+                  <span className="text-[9px] k-faint">This session · {browserLabel} · Bhopal · synced {snapshot.syncedAt}</span>
                 </div>
               </Panel>
             </>
@@ -582,6 +620,42 @@ export const SettingsScreen: React.FC = () => {
         <span className="flex items-center gap-1.5"><ShieldCheck size={10} /> Settings apply to this session and device.</span>
         <span className="k-mono uppercase tracking-[0.12em]">RTA OS 2.4 · Bhopal · IST</span>
       </div>
+
+      <Modal
+        open={signOutModalOpen}
+        onClose={() => setSignOutModalOpen(false)}
+        title="Sign out of the workspace?"
+        eyebrow="Session security"
+        width={420}
+      >
+        <div className="space-y-4">
+          <p className="text-[12px] leading-relaxed k-muted">
+            {mode === 'demo'
+              ? 'This exits the demo workspace and returns you to the workspace gate.'
+              : 'This clears your local session and returns you to the workspace gate.'}
+          </p>
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="ghost" onClick={() => setSignOutModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setSignOutModalOpen(false);
+                setIsLocked(false);
+                if (mode === 'demo') {
+                  exitDemo();
+                  navigate('login');
+                } else {
+                  void signOut().then(() => navigate('login'));
+                }
+              }}
+            >
+              <LogOut size={13} /> Sign out
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

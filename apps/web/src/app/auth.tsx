@@ -1,14 +1,16 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, readToken, writeToken, type Organization } from './api';
+import { api, writeToken, type Organization } from './api';
 import type { SourceMode } from './types';
-import { googleSignIn, googleSignOut } from '../lib/firebase';
+import { googleSignIn, googleSignOut, waitForFirebaseAuth } from '../lib/firebase';
 import { dbWorkspace } from '../lib/google-workspace';
 
 type AuthStatus = 'booting' | 'anonymous' | 'authenticated';
+export type AuthMethod = 'demo' | 'setup_code' | 'google' | null;
 
 interface AuthContextValue {
   status: AuthStatus;
   mode: SourceMode;
+  authMethod: AuthMethod;
   organization: Organization | null;
   error: string | null;
   busy: boolean;
@@ -34,6 +36,7 @@ function readDemo(): boolean {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [status, setStatus] = useState<AuthStatus>('booting');
   const [mode, setMode] = useState<SourceMode>('demo');
+  const [authMethod, setAuthMethod] = useState<AuthMethod>(null);
   const [organization, setOrganization] = useState<Organization | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,24 +47,45 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (readDemo()) {
         if (!cancelled) {
           setMode('demo');
+          setAuthMethod('demo');
           setOrganization({ name: 'Karm Enterprises', mode: 'demo' });
           setStatus('authenticated');
         }
         return;
       }
-      if (!readToken()) {
-        if (!cancelled) setStatus('anonymous');
+
+      const firebaseUser = await waitForFirebaseAuth().catch(() => null);
+      if (cancelled) return;
+      if (firebaseUser) {
+        setMode('practice');
+        setAuthMethod('google');
+        setOrganization({
+          name: firebaseUser.displayName ? `${firebaseUser.displayName} · KARM` : 'Karm Enterprises',
+          mode: 'practice',
+        });
+        setStatus('authenticated');
         return;
       }
+
       try {
-        const org = await api.organization();
+        const health = await api.health();
         if (cancelled) return;
-        setMode(org.mode === 'live' ? 'live' : 'practice');
-        setOrganization(org);
-        setStatus('authenticated');
+        if (health.authenticated) {
+          const org = await api.organization();
+          if (cancelled) return;
+          setMode(org.mode === 'live' ? 'live' : 'practice');
+          setAuthMethod('setup_code');
+          setOrganization(org);
+          setStatus('authenticated');
+          return;
+        }
       } catch {
         writeToken(null);
-        if (!cancelled) setStatus('anonymous');
+      }
+
+      if (!cancelled) {
+        setAuthMethod(null);
+        setStatus('anonymous');
       }
     };
     void boot();
@@ -82,6 +106,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         /* ignore */
       }
       setMode(org.mode === 'live' ? 'live' : 'practice');
+      setAuthMethod('setup_code');
       setOrganization(org);
       setStatus('authenticated');
     } catch (err) {
@@ -110,6 +135,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         /* ignore */
       }
       setMode('practice');
+      setAuthMethod('google');
       setOrganization({
         name: user.displayName ? `${user.displayName} · KARM` : 'Karm Enterprises',
         mode: 'practice',
@@ -131,6 +157,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       /* ignore */
     }
     setMode('demo');
+    setAuthMethod('demo');
     setOrganization({ name: 'Karm Enterprises', mode: 'demo' });
     setError(null);
     setStatus('authenticated');
@@ -143,6 +170,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       /* ignore */
     }
     setMode('practice');
+    setAuthMethod(null);
     setOrganization(null);
     setStatus('anonymous');
   }, []);
@@ -156,6 +184,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       /* ignore */
     }
     setOrganization(null);
+    setAuthMethod(null);
     setMode('demo');
     setStatus('anonymous');
   }, []);
@@ -166,6 +195,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     () => ({
       status,
       mode,
+      authMethod,
       organization,
       error,
       busy,
@@ -176,7 +206,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       signOut,
       clearError,
     }),
-    [status, mode, organization, error, busy, login, loginWithGoogle, enterDemo, exitDemo, signOut, clearError],
+    [status, mode, authMethod, organization, error, busy, login, loginWithGoogle, enterDemo, exitDemo, signOut, clearError],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

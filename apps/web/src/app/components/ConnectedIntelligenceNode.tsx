@@ -22,7 +22,6 @@ interface ReferenceBadgeProps {
 
 export const ReferenceBadge: React.FC<ReferenceBadgeProps> = ({
   reference,
-  chartId,
   size = 'md',
   onClick,
 }) => {

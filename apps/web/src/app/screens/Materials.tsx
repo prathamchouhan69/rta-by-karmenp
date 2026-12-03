@@ -14,6 +14,7 @@ import { useWorkspace } from '../workspace';
 import {
   Button,
   Chip,
+  Modal,
   PageHeader,
   Panel,
   Progress,
@@ -23,8 +24,8 @@ import {
   toneVar,
 } from '../ui';
 import { SparkBars } from '../charts';
-import { cx, inrCompact } from '../format';
-import type { MaterialStock, Tone } from '../types';
+import { cx } from '../format';
+import type { MaterialStock } from '../types';
 
 type MaterialsTab = 'stock' | 'rates' | 'dispatch';
 
@@ -120,7 +121,7 @@ export const MaterialsScreen: React.FC = () => {
           <Panel className="overflow-hidden p-0">
             <div className="flex items-center justify-between border-b border-[var(--k-line)] p-4">
               <SectionHead eyebrow="Stock cover" title="Lowest cover first." />
-              <span className="k-mono text-[8.5px] uppercase tracking-[0.12em] k-faint">opening 09:42</span>
+              <span className="k-mono text-[8.5px] uppercase tracking-[0.12em] k-faint">synced {snapshot.syncedAt}</span>
             </div>
             <div className="k-scroll-x">
               <table className="k-table">
@@ -395,64 +396,61 @@ export const MaterialsScreen: React.FC = () => {
         </div>
       ) : null}
 
-      {selected ? (
-        <div className="fixed inset-0 z-[120] flex" role="dialog" aria-modal="true" aria-label={`${selected.name} stock detail`}>
-          <button className="absolute inset-0 bg-black/65 backdrop-blur-sm" onClick={() => setSelected(null)} aria-label="Close material detail" tabIndex={-1} />
-          <div className="k-fade relative z-10 ml-auto flex h-full w-full max-w-[520px] flex-col overflow-hidden rounded-l-3xl border border-[var(--k-line)] bg-[var(--k-panel-solid)]">
-            <div className="flex items-start justify-between border-b border-[var(--k-line)] p-5">
+      <Modal
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={selected?.name ?? 'Material'}
+        eyebrow={selected ? `material · HSN ${selected.hsn}` : ''}
+        side
+        width={520}
+      >
+        {selected ? (
+          <div className="space-y-5">
+            <div className="text-[11px] k-faint">{selected.grade} · {selected.location}</div>
+            <div className="grid grid-cols-2 gap-4">
               <div>
-                <div className="k-eyebrow mb-1">material · {selected.hsn}</div>
-                <h3 className="k-title text-[20px]">{selected.name}</h3>
-                <div className="mt-1 text-[10px] k-faint">{selected.grade} · {selected.location}</div>
+                <div className="k-eyebrow !text-[8px]">stock</div>
+                <div className="mt-1 k-num text-[20px] font-semibold text-[var(--k-t1)]">{selected.stock}</div>
               </div>
-              <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>Close</Button>
+              <div>
+                <div className="k-eyebrow !text-[8px]">reorder</div>
+                <div className="mt-1 k-num text-[20px] font-semibold text-[var(--k-t2)]">{selected.reorder}</div>
+              </div>
+              <div>
+                <div className="k-eyebrow !text-[8px]">rate</div>
+                <div className="mt-1 k-num text-[16px] font-semibold text-[var(--k-cyan)]">{selected.rate}</div>
+              </div>
+              <div>
+                <div className="k-eyebrow !text-[8px]">margin</div>
+                <div className="mt-1 k-num text-[16px] font-semibold text-[var(--k-violet)]">{selected.margin}</div>
+              </div>
             </div>
-            <div className="flex-1 overflow-y-auto p-5">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <div className="k-eyebrow !text-[8px]">stock</div>
-                  <div className="mt-1 k-num text-[20px] font-semibold text-[var(--k-t1)]">{selected.stock}</div>
-                </div>
-                <div>
-                  <div className="k-eyebrow !text-[8px]">reorder</div>
-                  <div className="mt-1 k-num text-[20px] font-semibold text-[var(--k-t2)]">{selected.reorder}</div>
-                </div>
-                <div>
-                  <div className="k-eyebrow !text-[8px]">rate</div>
-                  <div className="mt-1 k-num text-[16px] font-semibold text-[var(--k-cyan)]">{selected.rate}</div>
-                </div>
-                <div>
-                  <div className="k-eyebrow !text-[8px]">margin</div>
-                  <div className="mt-1 k-num text-[16px] font-semibold text-[var(--k-violet)]">{selected.margin}</div>
-                </div>
+            <div>
+              <div className="k-rule mb-2">movement</div>
+              <div className="flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
+                <StatusChip status={selected.movement} />
+                <span className="text-[9.5px] k-faint">last 24 hours · weighbridge synced</span>
               </div>
-              <div className="mt-5">
-                <div className="k-rule mb-2">movement</div>
-                <div className="flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
-                  <StatusChip status={selected.movement} />
-                  <span className="text-[9.5px] k-faint">last 24 hours · weighbridge synced</span>
-                </div>
-              </div>
-              <div className="mt-5">
-                <div className="k-rule mb-2">supply context</div>
-                <p className="text-[11px] leading-relaxed k-muted">
-                  {selected.name} is supplied from the Kolar quarry under HSN {selected.hsn}. GST is charged at the
-                  notified rate for mineral products; freight is billed separately where the client collects ex-quarry.
-                  Stock cover is checked against the reorder point at every weighbridge close.
-                </p>
-              </div>
-              <div className="mt-5 grid gap-2">
-                <Button variant="primary" onClick={() => { notify(`Quotation started for ${selected.name}.`, 'info'); setSelected(null); }}>
-                  Quote this material
-                </Button>
-                <Button onClick={() => { notify(`Stock adjustment note opened for ${selected.name}.`, 'info'); setSelected(null); }}>
-                  Adjust stock
-                </Button>
-              </div>
+            </div>
+            <div>
+              <div className="k-rule mb-2">supply context</div>
+              <p className="text-[11px] leading-relaxed k-muted">
+                {selected.name} is supplied from the Kolar quarry under HSN {selected.hsn}. GST is charged at the
+                notified rate for mineral products; freight is billed separately where the client collects ex-quarry.
+                Stock cover is checked against the reorder point at every weighbridge close.
+              </p>
+            </div>
+            <div className="grid gap-2">
+              <Button variant="primary" onClick={() => { notify(`Quotation started for ${selected.name}.`, 'info'); setSelected(null); }}>
+                Quote this material
+              </Button>
+              <Button onClick={() => { notify(`Stock adjustment note opened for ${selected.name}.`, 'info'); setSelected(null); }}>
+                Adjust stock
+              </Button>
             </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </Modal>
     </div>
   );
 };

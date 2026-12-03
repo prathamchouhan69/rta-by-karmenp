@@ -8,7 +8,7 @@ import {
   type WorkspacePinRecord,
 } from '../../../lib/google-workspace';
 import type { PendingWorkspaceConfirmation } from '../../../lib/workspace-helpers';
-import { buildConfirmationSummary } from '../../../lib/workspace-helpers';
+import { buildConfirmationSummary, isSafeHttpUrl } from '../../../lib/workspace-helpers';
 
 interface WorkspaceNotesPinsProps {
   signedInToGoogle: boolean;
@@ -215,7 +215,7 @@ export const WorkspaceNotesPins: React.FC<WorkspaceNotesPinsProps> = ({
                   {pin.subtitle ? <div className="mt-1 truncate text-[10px] k-faint">{pin.subtitle}</div> : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  {pin.url ? (
+                  {isSafeHttpUrl(pin.url) && pin.url ? (
                     <a
                       href={pin.url}
                       target="_blank"

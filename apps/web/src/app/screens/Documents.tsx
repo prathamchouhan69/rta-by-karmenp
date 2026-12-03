@@ -27,10 +27,17 @@ import {
   Tabs,
   toneVar,
 } from '../ui';
-import { cx, timeStamp } from '../format';
+import { cx, shortDate, timeStamp } from '../format';
 import type { DocumentKind, DocumentRecord } from '../types';
 import { GlassFolderCards } from '../components/GlassFolderCards';
 import { ConnectedIntelligenceNode } from '../components/ConnectedIntelligenceNode';
+import {
+  formatFileSize,
+  formatSummaryDocumentText,
+  sanitizeDownloadName,
+  toCsv,
+  triggerBrowserDownload,
+} from '../../lib/export-helpers';
 
 type DocTab = 'all' | 'sales' | 'delivery' | 'purchase' | 'compliance';
 
@@ -80,9 +87,15 @@ export const DocumentsScreen: React.FC = () => {
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState<DocumentRecord | null>(null);
   const [generateOpen, setGenerateOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [newKind, setNewKind] = useState<DocumentKind>('Quotation');
   const [newTitle, setNewTitle] = useState('');
   const [newParty, setNewParty] = useState('');
+  const [uploadKind, setUploadKind] = useState<DocumentKind>('Invoice');
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadParty, setUploadParty] = useState('');
+  const [uploadSize, setUploadSize] = useState('128 KB');
+  const [uploadFileName, setUploadFileName] = useState('');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
 
   const filtered = useMemo(() => {
@@ -117,11 +130,11 @@ export const DocumentsScreen: React.FC = () => {
       kind: newKind,
       reference: `${prefix}-2026-${String(sequence).padStart(3, '0')}`,
       party: newParty.trim() || 'Internal',
-      updated: `25 Nov · ${timeStamp()}`,
+      updated: `${shortDate(new Date().toISOString().slice(0, 10))} · ${timeStamp()}`,
       size: 'Draft',
       version: 'v1',
       status: 'draft',
-      owner: 'Karmen Parmar',
+      owner: snapshot.operator === 'Karmen' ? 'Karmen Parmar' : snapshot.operator,
       tone: 'violet',
     };
     addDocument(record);
@@ -129,6 +142,85 @@ export const DocumentsScreen: React.FC = () => {
     setNewTitle('');
     setNewParty('');
     setPreview(record);
+  };
+
+  const handleUploadSubmit = () => {
+    if (!uploadTitle.trim()) {
+      notify('Choose a file or enter a document title first.', 'warning');
+      return;
+    }
+    const sequence = snapshot.documents.length + 1;
+    const prefix =
+      uploadKind === 'Quotation'
+        ? 'QT'
+        : uploadKind === 'Invoice'
+          ? 'INV'
+          : uploadKind === 'Purchase order'
+            ? 'PO'
+            : uploadKind === 'GST return'
+              ? 'GST'
+              : 'DOC';
+    const record: DocumentRecord = {
+      id: `doc-up-${Date.now()}`,
+      title: uploadTitle.trim(),
+      kind: uploadKind,
+      reference: `${prefix}-2026-${String(sequence).padStart(3, '0')}`,
+      party: uploadParty.trim() || 'Signed external copy',
+      updated: `${shortDate(new Date().toISOString().slice(0, 10))} · ${timeStamp()}`,
+      size: uploadSize,
+      version: 'v1',
+      status: 'signed',
+      owner: snapshot.operator === 'Karmen' ? 'Karmen Parmar' : snapshot.operator,
+      tone: 'cyan',
+    };
+    addDocument(record);
+    setUploadOpen(false);
+    setUploadTitle('');
+    setUploadParty('');
+    setUploadSize('128 KB');
+    setUploadFileName('');
+    setPreview(record);
+  };
+
+  const downloadDocumentSummary = (doc: DocumentRecord) => {
+    const content = formatSummaryDocumentText(
+      `KARM ENTERPRISES · ${doc.kind}`,
+      {
+        Title: doc.title,
+        Reference: doc.reference,
+        Party: doc.party,
+        Version: doc.version,
+        Status: doc.status,
+        Size: doc.size,
+        Owner: doc.owner,
+        Updated: doc.updated,
+      },
+      [
+        {
+          heading: 'Ledger Verification',
+          lines: [
+            'Entity: KARM Enterprises · Kolar Quarry, Sehore, Madhya Pradesh',
+            'GSTIN: 23AAGCK9921D1Z4',
+            'Source of truth: RTA by KARM · Zoho Books series',
+          ],
+        },
+      ],
+    );
+    triggerBrowserDownload(
+      sanitizeDownloadName(`${doc.reference}-${doc.title}`, 'txt'),
+      content,
+      'text/plain;charset=utf-8',
+    );
+    notify(`${doc.reference} summary downloaded.`, 'success');
+  };
+
+  const exportAuditCsv = () => {
+    const csv = toCsv(
+      ['Reference', 'Title', 'Kind', 'Party', 'Owner', 'Version', 'Status', 'Size', 'Updated'],
+      snapshot.documents.map((d) => [d.reference, d.title, d.kind, d.party, d.owner, d.version, d.status, d.size, d.updated]),
+    );
+    triggerBrowserDownload('karm-document-audit-log.csv', csv);
+    notify(`Exported ${snapshot.documents.length} records to CSV.`, 'success');
   };
 
   return (
@@ -150,7 +242,7 @@ export const DocumentsScreen: React.FC = () => {
         }
         actions={
           <>
-            <Button onClick={() => notify('Upload dialog opened for a signed document.', 'info')}>
+            <Button onClick={() => setUploadOpen(true)}>
               <Upload size={14} /> Upload
             </Button>
             <Button variant="primary" onClick={() => setGenerateOpen(true)}>
@@ -198,7 +290,7 @@ export const DocumentsScreen: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setViewMode('table')}
-            className={cx('p-2 rounded-lg border transition-colors', viewMode === 'table' ? 'bg-[var(--k-cyan)] text-[var(--k-bg)] border-[var(--k-cyan)]' : 'bg-[var(--k-inset)] text-[var(--k-t3)] border-[var(--k-line)] hover:border-[var(--k-line-strong)]')}
+            className={cx('p-2 rounded-lg border transition-colors', viewMode === 'table' ? 'k-btn-primary border-transparent' : 'bg-[var(--k-inset)] text-[var(--k-t3)] border-[var(--k-line)] hover:border-[var(--k-line-strong)]')}
             aria-label="Table view"
             aria-pressed={viewMode === 'table'}
           >
@@ -206,7 +298,7 @@ export const DocumentsScreen: React.FC = () => {
           </button>
           <button
             onClick={() => setViewMode('cards')}
-            className={cx('p-2 rounded-lg border transition-colors', viewMode === 'cards' ? 'bg-[var(--k-cyan)] text-[var(--k-bg)] border-[var(--k-cyan)]' : 'bg-[var(--k-inset)] text-[var(--k-t3)] border-[var(--k-line)] hover:border-[var(--k-line-strong)]')}
+            className={cx('p-2 rounded-lg border transition-colors', viewMode === 'cards' ? 'k-btn-primary border-transparent' : 'bg-[var(--k-inset)] text-[var(--k-t3)] border-[var(--k-line)] hover:border-[var(--k-line-strong)]')}
             aria-label="Card view"
             aria-pressed={viewMode === 'cards'}
           >
@@ -299,9 +391,16 @@ export const DocumentsScreen: React.FC = () => {
                     date: d.updated,
                     doc: d,
                   }))}
-                onFolderOpen={item => setPreview(item.doc as unknown as DocumentRecord)}
-                onFileOpen={item => setPreview(item.doc as unknown as DocumentRecord)}
-                onFileDownload={item => notify(`${item.doc.title} download started.`, 'success')}
+                onFolderOpen={(doc) => {
+                  if (doc) setPreview(doc as DocumentRecord);
+                }}
+                onFileOpen={(doc) => {
+                  if (doc) setPreview(doc as DocumentRecord);
+                }}
+                onFileDownload={(doc) => {
+                  const record = doc as DocumentRecord | undefined;
+                  if (record) downloadDocumentSummary(record);
+                }}
               />
               <div className="flex items-center justify-between border-t border-[var(--k-line)] px-4 py-3 text-[9.5px] k-faint">
                 <span>{filtered.length} documents · {counts[tab]} in this category</span>
@@ -350,7 +449,7 @@ export const DocumentsScreen: React.FC = () => {
                 Filed documents are retained for 8 years.
               </div>
             </div>
-            <Button className="mt-4 w-full" size="sm" onClick={() => notify('Document audit log exported.', 'info')}>
+            <Button className="mt-4 w-full" size="sm" onClick={exportAuditCsv}>
               Audit log <ArrowUpRight size={11} />
             </Button>
           </Panel>
@@ -418,8 +517,8 @@ export const DocumentsScreen: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Button variant="primary" onClick={() => notify(`${preview.reference} download started.`, 'success')}>
-                <Download size={13} /> Download PDF
+              <Button variant="primary" onClick={() => downloadDocumentSummary(preview)}>
+                <Download size={13} /> Download summary
               </Button>
               <Button onClick={() => notify(`${preview.reference} sent for signature.`, 'info')}>
                 <Send size={13} /> Send for signature
@@ -481,6 +580,79 @@ export const DocumentsScreen: React.FC = () => {
             <Button variant="ghost" onClick={() => setGenerateOpen(false)}>Cancel</Button>
             <Button variant="primary" onClick={createDocument}>
               <FilePlus2 size={13} /> Create draft
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Upload */}
+      <Modal
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        title="Upload signed document"
+        eyebrow="Attach artefact · local register"
+        width={520}
+      >
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="upload-file" className="mb-1.5 block text-[10.5px] font-semibold text-[var(--k-t2)]">
+              Select file (PDF, image, CSV, or scan)
+            </label>
+            <input
+              id="upload-file"
+              type="file"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                setUploadFileName(file.name);
+                setUploadSize(formatFileSize(file.size));
+                if (!uploadTitle.trim()) {
+                  setUploadTitle(file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '));
+                }
+              }}
+              className="k-input !py-2.5 text-[12px]"
+            />
+            {uploadFileName ? (
+              <div className="mt-1.5 text-[10px] k-faint">
+                Selected: <span className="k-mono text-[var(--k-t2)]">{uploadFileName}</span> ({uploadSize})
+              </div>
+            ) : null}
+          </div>
+          <div>
+            <label htmlFor="upload-kind" className="mb-1.5 block text-[10.5px] font-semibold text-[var(--k-t2)]">Document kind</label>
+            <select
+              id="upload-kind"
+              value={uploadKind}
+              onChange={(event) => setUploadKind(event.target.value as DocumentKind)}
+              className="k-select"
+            >
+              {ALL_KINDS.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="upload-title" className="mb-1.5 block text-[10.5px] font-semibold text-[var(--k-t2)]">Document title</label>
+            <input
+              id="upload-title"
+              value={uploadTitle}
+              onChange={(event) => setUploadTitle(event.target.value)}
+              placeholder="e.g. Signed delivery challan · NH-46 batch 19"
+              className="k-input"
+            />
+          </div>
+          <div>
+            <label htmlFor="upload-party" className="mb-1.5 block text-[10.5px] font-semibold text-[var(--k-t2)]">Party</label>
+            <input
+              id="upload-party"
+              value={uploadParty}
+              onChange={(event) => setUploadParty(event.target.value)}
+              placeholder="Client, vendor, or authority"
+              className="k-input"
+            />
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="ghost" onClick={() => setUploadOpen(false)}>Cancel</Button>
+            <Button variant="primary" onClick={handleUploadSubmit}>
+              <Upload size={13} /> Save to register
             </Button>
           </div>
         </div>

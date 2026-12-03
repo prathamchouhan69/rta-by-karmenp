@@ -16,7 +16,6 @@ import {
  * e.g. "12500000" with compact -> "₹1.25 Cr"
  */
 export function formatRupees(amount: string | number, compact: boolean = false): string {
-  const amountStr = typeof amount === 'number' ? String(amount) : amount;
   const cleaned = cleanMoneyString(amount);
   if (!cleaned) return '₹0';
 
@@ -43,7 +42,6 @@ export function formatRupees(amount: string | number, compact: boolean = false):
  * Deconstructs a Zoho verbatim money string into Lakhs / Crores unit pair for typographic display
  */
 export function formatLakhsCrores(amount: string | number): { value: string; unit: string; full: string } {
-  const amountStr = typeof amount === 'number' ? String(amount) : amount;
   const cleaned = cleanMoneyString(amount);
   if (!cleaned) return { value: '0', unit: 'INR', full: '₹0' };
 

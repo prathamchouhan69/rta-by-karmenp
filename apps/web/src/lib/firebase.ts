@@ -27,6 +27,31 @@ let cachedAccessToken: string | null = null;
 export const OAUTH_CLIENT_ID = firebaseConfig.oAuthClientId;
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 
+function emitGoogleAuthChange() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('karm:google-auth'));
+  }
+}
+
+export function waitForFirebaseAuth(): Promise<User | null> {
+  if (auth.currentUser) return Promise.resolve(auth.currentUser);
+  return new Promise((resolve) => {
+    let settled = false;
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (settled) return;
+      settled = true;
+      unsubscribe();
+      resolve(user);
+    });
+    setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      unsubscribe();
+      resolve(auth.currentUser);
+    }, 1500);
+  });
+}
+
 export function initGoogleAuth(
   onAuthSuccess?: (user: User, accessToken: string) => void,
   onAuthFailure?: (user: User | null) => void,
@@ -54,6 +79,7 @@ export async function googleSignIn(): Promise<{ user: User; accessToken: string 
       throw new Error('Google sign-in did not return an OAuth access token.');
     }
     cachedAccessToken = credential.accessToken;
+    emitGoogleAuthChange();
     return { user: result.user, accessToken: cachedAccessToken };
   } finally {
     isSigningIn = false;
@@ -66,6 +92,7 @@ export function getAccessToken(): string | null {
 
 export function clearAccessToken(): void {
   cachedAccessToken = null;
+  emitGoogleAuthChange();
 }
 
 export async function getFirebaseIdToken(): Promise<string | null> {
@@ -81,4 +108,6 @@ export function getFirebaseUser(): User | null {
 export async function googleSignOut(): Promise<void> {
   cachedAccessToken = null;
   await auth.signOut();
+  emitGoogleAuthChange();
 }
+

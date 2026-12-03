@@ -1,7 +1,6 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { cx } from '../format';
-import { Panel, Chip } from '../ui';
-import { useWorkspace } from '../workspace';
+import { Panel } from '../ui';
 
 interface SeveritySegment {
   id: string;
@@ -16,7 +15,7 @@ interface SeverityDonutProps {
   segments: SeveritySegment[];
   timeFilters?: { label: string; value: string }[];
   initialTimeFilter?: string;
-  onSegmentClick?: (segment: SeveritySegment, filteredItems: any[]) => void;
+  onSegmentClick?: (segment: SeveritySegment, filteredItems: SeveritySegment[]) => void;
   onTimeFilterChange?: (filter: string) => void;
   fallbackText?: string;
   title?: string;
@@ -33,7 +32,6 @@ export const SeverityDonut: React.FC<SeverityDonutProps> = ({
   title = 'Severity Breakdown',
   className,
 }) => {
-  const { snapshot } = useWorkspace();
   const [selectedSegment, setSelectedSegment] = useState<string | null>(null);
   const [timeFilter, setTimeFilter] = useState(initialTimeFilter || timeFilters?.[0]?.value || '');
   const donutRef = useRef<SVGSVGElement>(null);
@@ -56,12 +54,6 @@ export const SeverityDonut: React.FC<SeverityDonutProps> = ({
       handleSegmentClick(segment);
     }
   };
-
-  const filteredItems = useMemo(() => {
-    if (!selectedSegment) return [];
-    const selected = segments.find(s => s.id === selectedSegment);
-    return selected ? [selected] : [];
-  }, [selectedSegment, segments]);
 
   return (
     <Panel className={cx('relative', className)}>
@@ -147,12 +139,20 @@ export const SeverityDonut: React.FC<SeverityDonutProps> = ({
                 onClick={() => handleSegmentClick(segment)}
                 onKeyDown={e => handleKeyDown(e, segment)}
                 className={cx(
-                  'flex items-center gap-1.5 rounded-xl px-3 py-1.5 transition-all k-mono text-[10px] font-semibold',
-                  'border',
+                  'flex items-center gap-1.5 rounded-xl px-3 py-1.5 transition-all k-mono text-[10px] font-semibold border',
                   selectedSegment === segment.id
-                    ? `bg-[${segment.color}] text-white border-[${segment.color}] shadow-[0_0_12px_${segment.color}]`
-                    : 'bg-[var(--k-inset)] text-[var(--k-t2)] border-[var(--k-line)] hover:border-[var(--k-line-strong)] hover:text-[var(--k-t1)]'
+                    ? 'text-white'
+                    : 'bg-[var(--k-inset)] text-[var(--k-t2)] border-[var(--k-line)] hover:border-[var(--k-line-strong)] hover:text-[var(--k-t1)]',
                 )}
+                style={
+                  selectedSegment === segment.id
+                    ? {
+                        backgroundColor: segment.color,
+                        borderColor: segment.color,
+                        boxShadow: `0 0 12px ${segment.color}`,
+                      }
+                    : undefined
+                }
                 role="listitem"
                 aria-pressed={selectedSegment === segment.id}
                 aria-label={`${segment.label}: ${segment.value} (${total > 0 ? Math.round((segment.value / total) * 100) : 0}%)`}
@@ -184,9 +184,17 @@ export const SeverityDonut: React.FC<SeverityDonutProps> = ({
                 className={cx(
                   'rounded-xl p-3 transition-all',
                   selectedSegment === segment.id
-                    ? `bg-[${segment.color}]/15 border border-[${segment.color}]`
-                    : 'bg-[var(--k-inset)]/50 hover:bg-[var(--k-inset)]'
+                    ? 'border'
+                    : 'bg-[var(--k-inset)]/50 hover:bg-[var(--k-inset)]',
                 )}
+                style={
+                  selectedSegment === segment.id
+                    ? {
+                        backgroundColor: `color-mix(in srgb, ${segment.color} 15%, transparent)`,
+                        borderColor: segment.color,
+                      }
+                    : undefined
+                }
                 role="listitem"
               >
                 <div className="k-number-hero text-[20px] text-[var(--k-t1)] k-mono">{segment.value}</div>

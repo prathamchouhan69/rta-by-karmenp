@@ -554,7 +554,7 @@ if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
     const shutdown = async (signal) => {
       if (shuttingDown) return;
       shuttingDown = true;
-      console.log(`Received ${signal}; shutting down KARM gateway`);
+      process.stdout.write(`Received ${signal}; shutting down KARM gateway\n`);
       await gateway.close();
       process.exit(0);
     };

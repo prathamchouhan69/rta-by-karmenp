@@ -49,7 +49,7 @@ export interface AppContextType {
   rebalanceTasksWithAntColony: () => void;
   restoreFileVersionWithJellyfish: (fileId: string, versionNum: number) => void;
   reconcileBankTransaction: (id: string) => void;
-  exportToGoogleSheets: (sheetName: string, data: any[]) => void;
+  exportToGoogleSheets: (sheetName: string, data: object[]) => void;
   syncWithGoogleCalendar: (taskId: string) => void;
   savedSelections: { references: number[]; charts: number[] };
   toggleSaveReference: (num: number) => void;
@@ -70,6 +70,7 @@ export interface AppContextType {
   isStandalone: boolean;
 }
 
+const AUTO_LOCK_MS = 5 * 60 * 1000; // 5 minutes
 const AppContext = createContext<AppContextType | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -106,14 +107,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [lastZohoScanTime, setLastZohoScanTime] = useState<string>('Just now');
 
   const [invoices, setInvoices] = useState<Invoice[]>(INITIAL_INVOICES);
-  const [bills, setBills] = useState<Bill[]>(INITIAL_BILLS);
+  const [bills] = useState<Bill[]>(INITIAL_BILLS);
   const [bankTransactions, setBankTransactions] = useState<BankTransaction[]>(INITIAL_BANK_TRANSACTIONS);
-  const [projects, setProjects] = useState<Project[]>(INITIAL_PROJECTS);
+  const [projects] = useState<Project[]>(INITIAL_PROJECTS);
   const [tasks, setTasks] = useState<Task[]>(INITIAL_TASKS);
   const [files, setFiles] = useState<FileItem[]>(INITIAL_FILES);
-  const [vehicles, setVehicles] = useState<Vehicle[]>(INITIAL_VEHICLES);
-  const [employees, setEmployees] = useState<Employee[]>(INITIAL_EMPLOYEES);
-  const [clients, setClients] = useState<ClientAccount[]>(INITIAL_CLIENTS);
+  const [vehicles] = useState<Vehicle[]>(INITIAL_VEHICLES);
+  const [employees] = useState<Employee[]>(INITIAL_EMPLOYEES);
+  const [clients] = useState<ClientAccount[]>(INITIAL_CLIENTS);
   const [notifications, setNotifications] = useState<AppNotification[]>(INITIAL_NOTIFICATIONS);
 
   const [savedSelections, setSavedSelections] = useState<{ references: number[]; charts: number[] }>(() => {
@@ -141,9 +142,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isLocked, setIsLocked] = useState<boolean>(false);
   const [isIslandExpanded, setIsIslandExpanded] = useState<boolean>(false);
   const [reducedMotion, setReducedMotion] = useState<boolean>(false);
-  const [isStandalone, setIsStandalone] = useState<boolean>(() => window.matchMedia('(display-mode: standalone)').matches);
+  const [isStandalone] = useState<boolean>(() => window.matchMedia('(display-mode: standalone)').matches);
   const autoLockTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const AUTO_LOCK_MS = 5 * 60 * 1000; // 5 minutes
 
   const resetAutoLockTimer = useCallback(() => {
     if (autoLockTimeoutRef.current) clearTimeout(autoLockTimeoutRef.current);
@@ -256,16 +256,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [offlineQueueCount]);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setIsSpotlightOpen(prev => !prev);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
 
   const navigateTo = useCallback((screen: ScreenType, entityId: string | null = null) => {
     setCurrentScreen(screen);
@@ -383,7 +373,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setBankTransactions(prev => prev.map(b => b.id === id ? { ...b, status: 'reconciled' } : b));
   }, []);
 
-  const exportToGoogleSheets = useCallback((sheetName: string, data: any[]) => {
+  const exportToGoogleSheets = useCallback((sheetName: string, data: object[]) => {
     const csvContent = 'data:text/csv;charset=utf-8,' +
       (data.length > 0 ? Object.keys(data[0]).join(',') + '\n' + data.map(row => Object.values(row).join(',')).join('\n') : '');
     const encodedUri = encodeURI(csvContent);
@@ -400,7 +390,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!task) return;
     const title = encodeURIComponent(`KARM: ${task.title}`);
     const details = encodeURIComponent(`Project: ${task.project_name}\nAssignee: ${task.assignee.name}`);
-    window.open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&details=${details}`, '_blank');
+    const link = document.createElement('a');
+    link.href = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&details=${details}`;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   }, [tasks]);
 
   return (

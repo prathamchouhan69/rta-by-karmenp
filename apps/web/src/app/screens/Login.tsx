@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -18,16 +18,12 @@ import { cx } from '../format';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 
 export const LoginScreen: React.FC = () => {
-  const { login, loginWithGoogle, enterDemo, error, busy, clearError, status } = useAuth();
+  const { login, loginWithGoogle, enterDemo, error, busy, clearError } = useAuth();
   const { navigate } = useRouter();
   const { themeMode, setThemeMode } = useApp();
   const studio = themeMode === 'studio' || themeMode === 'day';
   const [code, setCode] = useState('');
   const [showCode, setShowCode] = useState(false);
-
-  useEffect(() => {
-    if (status === 'authenticated') navigate('today');
-  }, [status, navigate]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();

@@ -27,14 +27,6 @@ export const FluxLoadingParticle: React.FC<FluxLoadingParticleProps> = ({
     color: string;
   }>>([]);
 
-  const colors = {
-    cyan: ['#22d3ee', '#0891b2', '#06b6d4'],
-    violet: ['#818cf8', '#6366f1', '#a78bfa'],
-    amber: ['#f59e0b', '#d97706', '#fbbf24'],
-  };
-
-  const particleColors = colors[variant];
-
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -52,6 +44,13 @@ export const FluxLoadingParticle: React.FC<FluxLoadingParticleProps> = ({
     const height = rect.height;
     const centerX = width / 2;
     const centerY = height / 2;
+
+    const colors = {
+      cyan: ['#22d3ee', '#0891b2', '#06b6d4'],
+      violet: ['#818cf8', '#6366f1', '#a78bfa'],
+      amber: ['#f59e0b', '#d97706', '#fbbf24'],
+    };
+    const particleColors = colors[variant];
 
     const spawnParticle = () => {
       const angle = Math.random() * Math.PI * 2;

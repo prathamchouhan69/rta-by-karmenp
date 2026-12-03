@@ -25,23 +25,44 @@ export interface UpdateNoteInput {
   pinned?: boolean;
 }
 
+const TRANSIENT_PG_CODES = new Set(['ECONNRESET', 'ETIMEDOUT', 'EPIPE', '57P01', '57P02', '57P03', '40001', '40P01']);
+
+async function withDbRetry<T>(operation: () => Promise<T>, maxAttempts = 3): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      const code = (error as { code?: string })?.code;
+      if (attempt >= maxAttempts || !code || !TRANSIENT_PG_CODES.has(code)) {
+        throw error;
+      }
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, 75 * 2 ** (attempt - 1)));
+    }
+  }
+  throw lastError;
+}
+
 export async function listWorkspacePins(uid: string) {
   try {
-    return await db
-      .select({
-        id: workspacePins.id,
-        service: workspacePins.service,
-        externalId: workspacePins.externalId,
-        title: workspacePins.title,
-        subtitle: workspacePins.subtitle,
-        url: workspacePins.url,
-        metadata: workspacePins.metadata,
-        createdAt: workspacePins.createdAt,
-      })
-      .from(workspacePins)
-      .innerJoin(users, eq(workspacePins.userId, users.id))
-      .where(eq(users.uid, uid))
-      .orderBy(desc(workspacePins.createdAt));
+    return await withDbRetry(() =>
+      db
+        .select({
+          id: workspacePins.id,
+          service: workspacePins.service,
+          externalId: workspacePins.externalId,
+          title: workspacePins.title,
+          subtitle: workspacePins.subtitle,
+          url: workspacePins.url,
+          metadata: workspacePins.metadata,
+          createdAt: workspacePins.createdAt,
+        })
+        .from(workspacePins)
+        .innerJoin(users, eq(workspacePins.userId, users.id))
+        .where(eq(users.uid, uid))
+        .orderBy(desc(workspacePins.createdAt)),
+    );
   } catch (error) {
     console.error('Database query failed (listWorkspacePins):', error);
     throw new Error('Failed to load pinned Workspace items.', { cause: error });
@@ -50,32 +71,42 @@ export async function listWorkspacePins(uid: string) {
 
 export async function createWorkspacePin(userId: number, input: CreatePinInput) {
   try {
-    const existing = await db
-      .select()
-      .from(workspacePins)
-      .where(
-        and(
-          eq(workspacePins.userId, userId),
-          eq(workspacePins.service, input.service),
-          eq(workspacePins.externalId, input.externalId),
-        ),
-      );
-    if (existing[0]) {
-      return existing[0];
-    }
-    const inserted = await db
-      .insert(workspacePins)
-      .values({
-        userId,
-        service: input.service,
-        externalId: input.externalId,
-        title: input.title,
-        subtitle: input.subtitle ?? null,
-        url: input.url ?? null,
-        metadata: input.metadata ?? null,
-      })
-      .returning();
-    return inserted[0];
+    return await withDbRetry(() =>
+      db.transaction(async (tx) => {
+        const existing = await tx
+          .select()
+          .from(workspacePins)
+          .where(
+            and(
+              eq(workspacePins.userId, userId),
+              eq(workspacePins.service, input.service),
+              eq(workspacePins.externalId, input.externalId),
+            ),
+          );
+        if (existing[0]) {
+          return existing[0];
+        }
+        const inserted = await tx
+          .insert(workspacePins)
+          .values({
+            userId,
+            service: input.service,
+            externalId: input.externalId,
+            title: input.title,
+            subtitle: input.subtitle ?? null,
+            url: input.url ?? null,
+            metadata: input.metadata ?? null,
+          })
+          .returning();
+        await tx.insert(workspaceActivity).values({
+          userId,
+          service: input.service,
+          action: 'pin',
+          targetLabel: input.title,
+        });
+        return inserted[0];
+      }),
+    );
   } catch (error) {
     console.error('Database write failed (createWorkspacePin):', error);
     throw new Error('Failed to save Workspace pin.', { cause: error });
@@ -84,11 +115,24 @@ export async function createWorkspacePin(userId: number, input: CreatePinInput) 
 
 export async function deleteWorkspacePin(userId: number, pinId: number) {
   try {
-    const deleted = await db
-      .delete(workspacePins)
-      .where(and(eq(workspacePins.id, pinId), eq(workspacePins.userId, userId)))
-      .returning();
-    return deleted[0] ?? null;
+    return await withDbRetry(() =>
+      db.transaction(async (tx) => {
+        const deleted = await tx
+          .delete(workspacePins)
+          .where(and(eq(workspacePins.id, pinId), eq(workspacePins.userId, userId)))
+          .returning();
+        const record = deleted[0] ?? null;
+        if (record) {
+          await tx.insert(workspaceActivity).values({
+            userId,
+            service: record.service,
+            action: 'unpin',
+            targetLabel: record.title,
+          });
+        }
+        return record;
+      }),
+    );
   } catch (error) {
     console.error('Database delete failed (deleteWorkspacePin):', error);
     throw new Error('Failed to remove Workspace pin.', { cause: error });
@@ -97,20 +141,22 @@ export async function deleteWorkspacePin(userId: number, pinId: number) {
 
 export async function listWorkspaceNotes(uid: string) {
   try {
-    return await db
-      .select({
-        id: workspaceNotes.id,
-        title: workspaceNotes.title,
-        content: workspaceNotes.content,
-        tag: workspaceNotes.tag,
-        pinned: workspaceNotes.pinned,
-        createdAt: workspaceNotes.createdAt,
-        updatedAt: workspaceNotes.updatedAt,
-      })
-      .from(workspaceNotes)
-      .innerJoin(users, eq(workspaceNotes.userId, users.id))
-      .where(eq(users.uid, uid))
-      .orderBy(desc(workspaceNotes.pinned), desc(workspaceNotes.updatedAt));
+    return await withDbRetry(() =>
+      db
+        .select({
+          id: workspaceNotes.id,
+          title: workspaceNotes.title,
+          content: workspaceNotes.content,
+          tag: workspaceNotes.tag,
+          pinned: workspaceNotes.pinned,
+          createdAt: workspaceNotes.createdAt,
+          updatedAt: workspaceNotes.updatedAt,
+        })
+        .from(workspaceNotes)
+        .innerJoin(users, eq(workspaceNotes.userId, users.id))
+        .where(eq(users.uid, uid))
+        .orderBy(desc(workspaceNotes.pinned), desc(workspaceNotes.updatedAt)),
+    );
   } catch (error) {
     console.error('Database query failed (listWorkspaceNotes):', error);
     throw new Error('Failed to load Workspace notes.', { cause: error });
@@ -119,17 +165,27 @@ export async function listWorkspaceNotes(uid: string) {
 
 export async function createWorkspaceNote(userId: number, input: CreateNoteInput) {
   try {
-    const inserted = await db
-      .insert(workspaceNotes)
-      .values({
-        userId,
-        title: input.title,
-        content: input.content,
-        tag: input.tag ?? 'general',
-        pinned: Boolean(input.pinned),
-      })
-      .returning();
-    return inserted[0];
+    return await withDbRetry(() =>
+      db.transaction(async (tx) => {
+        const inserted = await tx
+          .insert(workspaceNotes)
+          .values({
+            userId,
+            title: input.title,
+            content: input.content,
+            tag: input.tag ?? 'general',
+            pinned: Boolean(input.pinned),
+          })
+          .returning();
+        await tx.insert(workspaceActivity).values({
+          userId,
+          service: 'notes',
+          action: 'create_note',
+          targetLabel: input.title,
+        });
+        return inserted[0];
+      }),
+    );
   } catch (error) {
     console.error('Database write failed (createWorkspaceNote):', error);
     throw new Error('Failed to save Workspace note.', { cause: error });
@@ -154,12 +210,25 @@ export async function updateWorkspaceNote(
     if (input.tag !== undefined) patch.tag = input.tag;
     if (input.pinned !== undefined) patch.pinned = input.pinned;
 
-    const updated = await db
-      .update(workspaceNotes)
-      .set(patch)
-      .where(and(eq(workspaceNotes.id, noteId), eq(workspaceNotes.userId, userId)))
-      .returning();
-    return updated[0] ?? null;
+    return await withDbRetry(() =>
+      db.transaction(async (tx) => {
+        const updated = await tx
+          .update(workspaceNotes)
+          .set(patch)
+          .where(and(eq(workspaceNotes.id, noteId), eq(workspaceNotes.userId, userId)))
+          .returning();
+        const record = updated[0] ?? null;
+        if (record) {
+          await tx.insert(workspaceActivity).values({
+            userId,
+            service: 'notes',
+            action: 'update_note',
+            targetLabel: record.title,
+          });
+        }
+        return record;
+      }),
+    );
   } catch (error) {
     console.error('Database update failed (updateWorkspaceNote):', error);
     throw new Error('Failed to update Workspace note.', { cause: error });
@@ -168,11 +237,24 @@ export async function updateWorkspaceNote(
 
 export async function deleteWorkspaceNote(userId: number, noteId: number) {
   try {
-    const deleted = await db
-      .delete(workspaceNotes)
-      .where(and(eq(workspaceNotes.id, noteId), eq(workspaceNotes.userId, userId)))
-      .returning();
-    return deleted[0] ?? null;
+    return await withDbRetry(() =>
+      db.transaction(async (tx) => {
+        const deleted = await tx
+          .delete(workspaceNotes)
+          .where(and(eq(workspaceNotes.id, noteId), eq(workspaceNotes.userId, userId)))
+          .returning();
+        const record = deleted[0] ?? null;
+        if (record) {
+          await tx.insert(workspaceActivity).values({
+            userId,
+            service: 'notes',
+            action: 'delete_note',
+            targetLabel: record.title,
+          });
+        }
+        return record;
+      }),
+    );
   } catch (error) {
     console.error('Database delete failed (deleteWorkspaceNote):', error);
     throw new Error('Failed to delete Workspace note.', { cause: error });

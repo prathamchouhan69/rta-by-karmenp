@@ -42,6 +42,8 @@ function validateProductionOrigin(value) {
   }
 }
 
+const isUnconfiguredSecret = (value) => !value || typeof value !== 'string' || value.startsWith('replace-');
+
 /**
  * One process needs both backends configured before either module is imported.
  * In development the three Flux secrets are derived from the proxy session secret,
@@ -52,8 +54,8 @@ export function prepareEnvironment(env = process.env) {
   const production = env.NODE_ENV === 'production';
 
   if (!production) {
-    if (!env.SETUP_CODE) env.SETUP_CODE = 'karm-local-dev-owner-setup-code-12345';
-    if (!env.SESSION_SECRET) env.SESSION_SECRET = 'karm-local-dev-session-secret-32-bytes-long!!';
+    if (isUnconfiguredSecret(env.SETUP_CODE)) env.SETUP_CODE = 'karm-local-dev-owner-setup-code-12345';
+    if (isUnconfiguredSecret(env.SESSION_SECRET)) env.SESSION_SECRET = 'karm-local-dev-session-secret-32-bytes-long!!';
     const base = env.SESSION_SECRET || env.SETUP_CODE || 'karm-local-development-only';
     const keys = [
       ['FLUX_AUTH_SECRET', 'auth'],
@@ -61,7 +63,7 @@ export function prepareEnvironment(env = process.env) {
       ['FLUX_AUDIT_KEY', 'audit'],
     ];
     for (const [key, label] of keys) {
-      if (!env[key] || env[key].length < 32) env[key] = derive(base, label);
+      if (isUnconfiguredSecret(env[key]) || env[key].length < 32) env[key] = derive(base, label);
     }
   }
 

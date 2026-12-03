@@ -89,8 +89,13 @@ import {
   classifyDriveMimeType,
   extractDocPlainText,
   formatCalendarWhen,
+  isSafeHttpUrl,
   type PendingWorkspaceConfirmation,
 } from '../../lib/workspace-helpers';
+import {
+  defaultQuickEventWindow,
+  validateQuickEventInput,
+} from '../../lib/quick-action-helpers';
 
 type ServiceTab =
   | 'drive'
@@ -160,16 +165,8 @@ export const WorkspaceScreen: React.FC = () => {
   // Calendar state
   const [events, setEvents] = useState<CalendarEventItem[]>([]);
   const [eventSummary, setEventSummary] = useState('');
-  const [eventStart, setEventStart] = useState(() => {
-    const d = new Date(Date.now() + 3600_000);
-    d.setMinutes(0, 0, 0);
-    return d.toISOString().slice(0, 16);
-  });
-  const [eventEnd, setEventEnd] = useState(() => {
-    const d = new Date(Date.now() + 7200_000);
-    d.setMinutes(0, 0, 0);
-    return d.toISOString().slice(0, 16);
-  });
+  const [eventStart, setEventStart] = useState(() => defaultQuickEventWindow().startLocal);
+  const [eventEnd, setEventEnd] = useState(() => defaultQuickEventWindow().endLocal);
   const [eventLocation, setEventLocation] = useState('');
 
   // Tasks state
@@ -863,7 +860,7 @@ export const WorkspaceScreen: React.FC = () => {
                             >
                               <Pin size={12} />
                             </Button>
-                            {file.webViewLink ? (
+                            {isSafeHttpUrl(file.webViewLink) ? (
                               <a
                                 href={file.webViewLink}
                                 target="_blank"
@@ -1004,7 +1001,14 @@ export const WorkspaceScreen: React.FC = () => {
                           setSelectedSheetTitle(s.title);
                           const tok = requireToken();
                           if (!tok) return;
-                          setSheetRows(await readSheetRange(tok, sheetMeta.spreadsheetId, s.title, sheetRangeInput));
+                          setBusy(true);
+                          try {
+                            setSheetRows(await readSheetRange(tok, sheetMeta.spreadsheetId, s.title, sheetRangeInput));
+                          } catch (err) {
+                            notify(err instanceof Error ? err.message : 'Unable to read spreadsheet tab.', 'warning');
+                          } finally {
+                            setBusy(false);
+                          }
                         }}
                       >
                         {s.title}
@@ -1427,9 +1431,18 @@ export const WorkspaceScreen: React.FC = () => {
                 className="w-full"
                 disabled={!eventSummary.trim() || !eventStart || !eventEnd}
                 onClick={() => {
-                  const summary = eventSummary.trim();
-                  const startIso = new Date(eventStart).toISOString();
-                  const endIso = new Date(eventEnd).toISOString();
+                  const validated = validateQuickEventInput({
+                    summary: eventSummary,
+                    startLocal: eventStart,
+                    endLocal: eventEnd,
+                    location: eventLocation,
+                    description: '',
+                  });
+                  if (!validated.ok) {
+                    notify(validated.error, 'warning');
+                    return;
+                  }
+                  const { summary, startIso, endIso, location } = validated.value;
                   requestConfirmation(
                     buildConfirmationSummary({
                       service: 'Google Calendar',
@@ -1444,11 +1457,14 @@ export const WorkspaceScreen: React.FC = () => {
                         summary,
                         startIso,
                         endIso,
-                        location: eventLocation,
+                        location,
                       });
                       await dbWorkspace.recordActivity({ service: 'calendar', action: 'create_event', targetLabel: summary }).catch(() => {});
+                      const win = defaultQuickEventWindow();
                       setEventSummary('');
                       setEventLocation('');
+                      setEventStart(win.startLocal);
+                      setEventEnd(win.endLocal);
                       await loadCalendar();
                       await loadSavedWorkspace();
                       notify('Calendar event created.', 'success');
@@ -1718,7 +1734,14 @@ export const WorkspaceScreen: React.FC = () => {
                       setSelectedSpace(space.name);
                       const tok = requireToken();
                       if (!tok) return;
-                      setChatMessages(await listChatMessages(tok, space.name));
+                      setBusy(true);
+                      try {
+                        setChatMessages(await listChatMessages(tok, space.name));
+                      } catch (err) {
+                        notify(err instanceof Error ? err.message : 'Unable to load Chat messages.', 'warning');
+                      } finally {
+                        setBusy(false);
+                      }
                     }}
                     className={`w-full rounded-xl border px-3 py-2.5 text-left text-[12px] font-semibold transition-colors ${
                       selectedSpace === space.name

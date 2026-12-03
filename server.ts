@@ -1,11 +1,16 @@
 import 'dotenv/config';
+import { randomBytes, randomUUID } from 'node:crypto';
 import http from 'node:http';
+import net from 'node:net';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { prepareEnvironment } from './apps/gateway/src/config.mjs';
 import { startGateway } from './apps/gateway/src/server.mjs';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
+import { closePool } from './src/db/index.ts';
 import { getOrCreateUser } from './src/db/users.ts';
 import {
   createWorkspaceNote,
@@ -21,22 +26,122 @@ import {
 } from './src/db/workspace.ts';
 
 const HOST = process.env.HOST || '0.0.0.0';
-const PORT = Number(process.env.APP_PORT || 3000);
+const PREFERRED_PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
 const GATEWAY_HOST = '127.0.0.1';
-const GATEWAY_PORT = Number(process.env.GATEWAY_PORT || 8787);
-const FLUX_PORT = Number(process.env.FLUX_PORT || 8788);
+const PREFERRED_GATEWAY_PORT = Number(process.env.GATEWAY_PORT || 8787);
+const PREFERRED_FLUX_PORT = Number(process.env.FLUX_PORT || 8788);
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
-function buildGatewayEnv(): NodeJS.ProcessEnv {
-  return {
-    ...process.env,
-    HOST: GATEWAY_HOST,
-    GATEWAY_HOST,
-    PORT: String(GATEWAY_PORT),
-    FLUX_PORT: String(FLUX_PORT),
-    FLUX_OWNER_PASSWORD: process.env.FLUX_OWNER_PASSWORD || 'karm-local-dev-owner',
-    NODE_ENV: process.env.APP_ORIGIN ? process.env.NODE_ENV : 'development',
+function logStructured(level: 'info' | 'warn' | 'error', event: string, fields: Record<string, unknown> = {}) {
+  const payload = {
+    ts: new Date().toISOString(),
+    level,
+    service: 'karm-app',
+    event,
+    ...fields,
   };
+  const line = JSON.stringify(payload);
+  if (level === 'error') console.error(line);
+  else console.warn(line);
+}
+
+async function isPortFree(port: number, host: string): Promise<boolean> {
+  return new Promise((resolveCheck) => {
+    const tester = net.createServer();
+    tester.once('error', () => resolveCheck(false));
+    tester.once('listening', () => {
+      tester.close(() => resolveCheck(true));
+    });
+    tester.listen(port, host);
+  });
+}
+
+async function resolveAvailablePort(preferredPort: number, host: string, maxOffset = 20): Promise<number> {
+  for (let offset = 0; offset <= maxOffset; offset += 1) {
+    const candidate = preferredPort + offset;
+    if (candidate > 65_535) break;
+    if (await isPortFree(candidate, host)) {
+      if (offset > 0) {
+        logStructured('warn', 'port_reassigned', { host, preferredPort, assignedPort: candidate });
+      }
+      return candidate;
+    }
+  }
+  return new Promise((resolveEphemeral, reject) => {
+    const probe = net.createServer();
+    probe.once('error', reject);
+    probe.listen(0, host, () => {
+      const addr = probe.address();
+      const port = typeof addr === 'object' && addr ? addr.port : preferredPort;
+      probe.close(() => resolveEphemeral(port));
+    });
+  });
+}
+
+function parseAllowedOrigins(): Set<string> {
+  const origins = new Set<string>();
+  const rawList = [
+    process.env.APP_ORIGIN,
+    process.env.APP_PUBLIC_URL,
+    ...(process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : []),
+  ];
+  for (const item of rawList) {
+    const trimmed = item?.trim();
+    if (!trimmed) continue;
+    try {
+      origins.add(new URL(trimmed).origin);
+    } catch {
+      // Ignore invalid origin strings cleanly
+    }
+  }
+  return origins;
+}
+
+const isPlaceholder = (value?: string) => !value || value.startsWith('replace-');
+
+function prepareServerRuntimeEnv(gatewayPort: number, fluxPort: number): NodeJS.ProcessEnv {
+  // Normalize APP_ORIGIN from APP_PUBLIC_URL when provided
+  if (!process.env.APP_ORIGIN && process.env.APP_PUBLIC_URL) {
+    try {
+      process.env.APP_ORIGIN = new URL(process.env.APP_PUBLIC_URL).origin;
+    } catch {
+      // Keep unset if invalid URL
+    }
+  }
+
+  const effectiveProduction = IS_PRODUCTION && Boolean(process.env.APP_ORIGIN);
+  if (!effectiveProduction) {
+    process.env.NODE_ENV = IS_PRODUCTION ? 'development' : (process.env.NODE_ENV || 'development');
+    if (isPlaceholder(process.env.SETUP_CODE)) {
+      delete process.env.SETUP_CODE;
+    }
+    if (isPlaceholder(process.env.SESSION_SECRET)) {
+      delete process.env.SESSION_SECRET;
+    }
+    prepareEnvironment(process.env);
+  } else {
+    // Even if strict production flags are present, prevent literal example "replace-*"
+    // values from crashing a preview container before secrets are rotated.
+    if (isPlaceholder(process.env.SETUP_CODE)) {
+      process.env.SETUP_CODE = randomBytes(24).toString('hex');
+      logStructured('warn', 'ephemeral_setup_code_generated', {
+        reason: 'SETUP_CODE was unset or left as an example placeholder',
+      });
+    }
+    if (isPlaceholder(process.env.SESSION_SECRET) || (process.env.SESSION_SECRET?.length ?? 0) < 32) {
+      process.env.SESSION_SECRET = randomBytes(32).toString('hex');
+    }
+    prepareEnvironment(process.env);
+  }
+
+  process.env.HOST = GATEWAY_HOST;
+  process.env.GATEWAY_HOST = GATEWAY_HOST;
+  process.env.PORT = String(gatewayPort);
+  process.env.FLUX_PORT = String(fluxPort);
+  if (!process.env.FLUX_OWNER_PASSWORD || process.env.FLUX_OWNER_PASSWORD.length < 12) {
+    process.env.FLUX_OWNER_PASSWORD = 'karm-local-dev-owner';
+  }
+  return process.env;
 }
 
 function parsePositiveId(raw: string | string[] | undefined): number | null {
@@ -46,10 +151,56 @@ function parsePositiveId(raw: string | string[] | undefined): number | null {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-function cleanText(value: unknown, maxLength: number): string {
-  if (typeof value !== 'string') return '';
-  return value.trim().slice(0, maxLength);
-}
+const httpUrlSchema = z
+  .string()
+  .trim()
+  .max(1000)
+  .refine(
+    (value) => {
+      try {
+        const parsed = new URL(value);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    },
+    { message: 'Pin URL must use http or https.' },
+  );
+
+const createPinSchema = z.object({
+  service: z.string().trim().min(1).max(40),
+  externalId: z.string().trim().min(1).max(240),
+  title: z.string().trim().min(1).max(240),
+  subtitle: z.string().trim().max(300).optional().nullable(),
+  url: httpUrlSchema.optional().nullable(),
+  metadata: z
+    .record(z.string(), z.unknown())
+    .refine((obj) => Buffer.byteLength(JSON.stringify(obj), 'utf8') <= 16_384, {
+      message: 'Pin metadata exceeds maximum allowed size.',
+    })
+    .optional()
+    .nullable(),
+});
+
+const createNoteSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  content: z.string().trim().min(1).max(10_000),
+  tag: z.string().trim().max(40).optional(),
+  pinned: z.boolean().optional(),
+});
+
+const updateNoteSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  content: z.string().trim().min(1).max(10_000).optional(),
+  tag: z.string().trim().max(40).optional(),
+  pinned: z.boolean().optional(),
+});
+
+const createActivitySchema = z.object({
+  service: z.string().trim().min(1).max(40),
+  action: z.string().trim().min(1).max(80),
+  targetLabel: z.string().trim().min(1).max(240),
+});
 
 async function resolveDbUser(req: AuthRequest) {
   const tokenUser = req.user;
@@ -71,7 +222,7 @@ function createApiDbRouter(): express.Router {
       const user = await resolveDbUser(req);
       res.json({ ok: true, user });
     } catch (error) {
-      console.error('Failed to resolve authenticated user:', error);
+      logStructured('error', 'db_me_failed', { error: (error as Error).message });
       res.status(500).json({ error: 'Unable to load workspace profile.' });
     }
   });
@@ -82,7 +233,7 @@ function createApiDbRouter(): express.Router {
       const pins = await listWorkspacePins(user.uid);
       res.json({ ok: true, pins });
     } catch (error) {
-      console.error('Failed to list workspace pins:', error);
+      logStructured('error', 'db_list_pins_failed', { error: (error as Error).message });
       res.status(500).json({ error: 'Unable to load pinned items.' });
     }
   });
@@ -90,34 +241,24 @@ function createApiDbRouter(): express.Router {
   router.post('/pins', requireAuth, async (req: AuthRequest, res: Response) => {
     try {
       const user = await resolveDbUser(req);
-      const body = (req.body ?? {}) as Record<string, unknown>;
-      const service = cleanText(body.service, 40);
-      const externalId = cleanText(body.externalId, 240);
-      const title = cleanText(body.title, 240);
-      const subtitle = cleanText(body.subtitle, 300) || null;
-      const url = cleanText(body.url, 1000) || null;
-      const metadata =
-        body.metadata && typeof body.metadata === 'object' && !Array.isArray(body.metadata)
-          ? (body.metadata as Record<string, unknown>)
-          : null;
-
-      if (!service || !externalId || !title) {
-        res.status(400).json({ error: 'service, externalId, and title are required.' });
+      const parsed = createPinSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        const message = parsed.error.issues[0]?.message || 'Invalid pin payload.';
+        res.status(400).json({ error: message });
         return;
       }
 
       const pin = await createWorkspacePin(user.id, {
-        service,
-        externalId,
-        title,
-        subtitle,
-        url,
-        metadata,
+        service: parsed.data.service,
+        externalId: parsed.data.externalId,
+        title: parsed.data.title,
+        subtitle: parsed.data.subtitle || null,
+        url: parsed.data.url || null,
+        metadata: parsed.data.metadata ?? null,
       });
-      await recordWorkspaceActivity(user.id, service, 'pin', title);
       res.status(201).json({ ok: true, pin });
     } catch (error) {
-      console.error('Failed to create workspace pin:', error);
+      logStructured('error', 'db_create_pin_failed', { error: (error as Error).message });
       res.status(500).json({ error: 'Unable to pin item.' });
     }
   });
@@ -135,10 +276,9 @@ function createApiDbRouter(): express.Router {
         res.status(404).json({ error: 'Pinned item not found.' });
         return;
       }
-      await recordWorkspaceActivity(user.id, deleted.service, 'unpin', deleted.title);
       res.json({ ok: true, id: deleted.id });
     } catch (error) {
-      console.error('Failed to delete workspace pin:', error);
+      logStructured('error', 'db_delete_pin_failed', { error: (error as Error).message });
       res.status(500).json({ error: 'Unable to remove pinned item.' });
     }
   });
@@ -149,7 +289,7 @@ function createApiDbRouter(): express.Router {
       const notes = await listWorkspaceNotes(user.uid);
       res.json({ ok: true, notes });
     } catch (error) {
-      console.error('Failed to list workspace notes:', error);
+      logStructured('error', 'db_list_notes_failed', { error: (error as Error).message });
       res.status(500).json({ error: 'Unable to load notes.' });
     }
   });
@@ -157,22 +297,22 @@ function createApiDbRouter(): express.Router {
   router.post('/notes', requireAuth, async (req: AuthRequest, res: Response) => {
     try {
       const user = await resolveDbUser(req);
-      const body = (req.body ?? {}) as Record<string, unknown>;
-      const title = cleanText(body.title, 200);
-      const content = cleanText(body.content, 10_000);
-      const tag = cleanText(body.tag, 40) || 'general';
-      const pinned = Boolean(body.pinned);
-
-      if (!title || !content) {
-        res.status(400).json({ error: 'title and content are required.' });
+      const parsed = createNoteSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        const message = parsed.error.issues[0]?.message || 'title and content are required.';
+        res.status(400).json({ error: message });
         return;
       }
 
-      const note = await createWorkspaceNote(user.id, { title, content, tag, pinned });
-      await recordWorkspaceActivity(user.id, 'notes', 'create_note', title);
+      const note = await createWorkspaceNote(user.id, {
+        title: parsed.data.title,
+        content: parsed.data.content,
+        tag: parsed.data.tag || 'general',
+        pinned: Boolean(parsed.data.pinned),
+      });
       res.status(201).json({ ok: true, note });
     } catch (error) {
-      console.error('Failed to create workspace note:', error);
+      logStructured('error', 'db_create_note_failed', { error: (error as Error).message });
       res.status(500).json({ error: 'Unable to save note.' });
     }
   });
@@ -186,40 +326,27 @@ function createApiDbRouter(): express.Router {
         return;
       }
 
-      const body = (req.body ?? {}) as Record<string, unknown>;
+      const parsed = updateNoteSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        const message = parsed.error.issues[0]?.message || 'Invalid note update.';
+        res.status(400).json({ error: message });
+        return;
+      }
+
       const patch: UpdateNoteInput = {};
-      if (typeof body.title === 'string') {
-        const title = cleanText(body.title, 200);
-        if (!title) {
-          res.status(400).json({ error: 'title cannot be empty.' });
-          return;
-        }
-        patch.title = title;
-      }
-      if (typeof body.content === 'string') {
-        const content = cleanText(body.content, 10_000);
-        if (!content) {
-          res.status(400).json({ error: 'content cannot be empty.' });
-          return;
-        }
-        patch.content = content;
-      }
-      if (typeof body.tag === 'string') {
-        patch.tag = cleanText(body.tag, 40) || 'general';
-      }
-      if (typeof body.pinned === 'boolean') {
-        patch.pinned = body.pinned;
-      }
+      if (parsed.data.title !== undefined) patch.title = parsed.data.title;
+      if (parsed.data.content !== undefined) patch.content = parsed.data.content;
+      if (parsed.data.tag !== undefined) patch.tag = parsed.data.tag || 'general';
+      if (parsed.data.pinned !== undefined) patch.pinned = parsed.data.pinned;
 
       const updated = await updateWorkspaceNote(user.id, id, patch);
       if (!updated) {
         res.status(404).json({ error: 'Note not found.' });
         return;
       }
-      await recordWorkspaceActivity(user.id, 'notes', 'update_note', updated.title);
       res.json({ ok: true, note: updated });
     } catch (error) {
-      console.error('Failed to update workspace note:', error);
+      logStructured('error', 'db_update_note_failed', { error: (error as Error).message });
       res.status(500).json({ error: 'Unable to update note.' });
     }
   });
@@ -237,10 +364,9 @@ function createApiDbRouter(): express.Router {
         res.status(404).json({ error: 'Note not found.' });
         return;
       }
-      await recordWorkspaceActivity(user.id, 'notes', 'delete_note', deleted.title);
       res.json({ ok: true, id: deleted.id });
     } catch (error) {
-      console.error('Failed to delete workspace note:', error);
+      logStructured('error', 'db_delete_note_failed', { error: (error as Error).message });
       res.status(500).json({ error: 'Unable to delete note.' });
     }
   });
@@ -251,7 +377,7 @@ function createApiDbRouter(): express.Router {
       const activity = await listWorkspaceActivity(user.uid);
       res.json({ ok: true, activity });
     } catch (error) {
-      console.error('Failed to load workspace activity:', error);
+      logStructured('error', 'db_list_activity_failed', { error: (error as Error).message });
       res.status(500).json({ error: 'Unable to load activity.' });
     }
   });
@@ -259,79 +385,186 @@ function createApiDbRouter(): express.Router {
   router.post('/activity', requireAuth, async (req: AuthRequest, res: Response) => {
     try {
       const user = await resolveDbUser(req);
-      const body = (req.body ?? {}) as Record<string, unknown>;
-      const service = cleanText(body.service, 40);
-      const action = cleanText(body.action, 80);
-      const targetLabel = cleanText(body.targetLabel, 240);
-      if (!service || !action || !targetLabel) {
+      const parsed = createActivitySchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
         res.status(400).json({ error: 'service, action, and targetLabel are required.' });
         return;
       }
-      const entry = await recordWorkspaceActivity(user.id, service, action, targetLabel);
+      const entry = await recordWorkspaceActivity(
+        user.id,
+        parsed.data.service,
+        parsed.data.action,
+        parsed.data.targetLabel,
+      );
       res.status(201).json({ ok: true, entry });
     } catch (error) {
-      console.error('Failed to record workspace activity:', error);
+      logStructured('error', 'db_record_activity_failed', { error: (error as Error).message });
       res.status(500).json({ error: 'Unable to record activity.' });
     }
+  });
+
+  router.use((err: Error & { type?: string; status?: number }, _req: Request, res: Response, next: NextFunction) => {
+    if (err.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+      res.status(400).json({ error: 'Invalid JSON request body.' });
+      return;
+    }
+    if (err.type === 'entity.too.large' || err.status === 413) {
+      res.status(413).json({ error: 'Request payload too large.' });
+      return;
+    }
+    next(err);
   });
 
   return router;
 }
 
-function forwardToGateway(req: Request, res: Response) {
-  const headers: http.OutgoingHttpHeaders = {};
-  for (const [key, value] of Object.entries(req.headers)) {
-    const lower = key.toLowerCase();
-    if (lower === 'host' || lower === 'origin' || lower === 'connection') continue;
-    if (value !== undefined) headers[key] = value;
-  }
-  headers.host = `${GATEWAY_HOST}:${GATEWAY_PORT}`;
-
-  const upstream = http.request(
-    {
-      hostname: GATEWAY_HOST,
-      port: GATEWAY_PORT,
-      path: req.originalUrl,
-      method: req.method,
-      headers,
-    },
-    (upstreamRes) => {
-      const responseHeaders: http.OutgoingHttpHeaders = { ...upstreamRes.headers };
-      delete responseHeaders['transfer-encoding'];
-      res.writeHead(upstreamRes.statusCode || 502, responseHeaders);
-      upstreamRes.pipe(res);
-    },
-  );
-
-  upstream.on('error', (error) => {
-    console.error('Gateway proxy error:', error);
-    if (!res.headersSent) {
-      res.status(502).json({ ok: false, error: { code: 'GATEWAY_UNAVAILABLE', message: 'Gateway is unavailable' } });
-    } else {
-      res.destroy();
+function forwardToGateway(gatewayPort: number) {
+  return (req: Request, res: Response) => {
+    const headers: http.OutgoingHttpHeaders = {};
+    for (const [key, value] of Object.entries(req.headers)) {
+      const lower = key.toLowerCase();
+      if (lower === 'host' || lower === 'origin' || lower === 'connection') continue;
+      if (value !== undefined) headers[key] = value;
     }
-  });
+    headers.host = `${GATEWAY_HOST}:${gatewayPort}`;
 
-  req.pipe(upstream);
+    const upstream = http.request(
+      {
+        hostname: GATEWAY_HOST,
+        port: gatewayPort,
+        path: req.originalUrl,
+        method: req.method,
+        headers,
+      },
+      (upstreamRes) => {
+        const responseHeaders: http.OutgoingHttpHeaders = { ...upstreamRes.headers };
+        delete responseHeaders['transfer-encoding'];
+        res.writeHead(upstreamRes.statusCode || 502, responseHeaders);
+        upstreamRes.pipe(res);
+      },
+    );
+
+    upstream.setTimeout(30_000, () => {
+      upstream.destroy(new Error('Gateway upstream timeout'));
+      if (!res.headersSent) {
+        res.status(504).json({ ok: false, error: { code: 'GATEWAY_TIMEOUT', message: 'Gateway request timed out' } });
+      } else if (!res.writableEnded) {
+        res.destroy();
+      }
+    });
+
+    upstream.on('error', (error) => {
+      logStructured('error', 'gateway_proxy_error', { error: error.message });
+      if (!res.headersSent) {
+        res.status(502).json({ ok: false, error: { code: 'GATEWAY_UNAVAILABLE', message: 'Gateway is unavailable' } });
+      } else if (!res.writableEnded) {
+        res.destroy();
+      }
+    });
+
+    req.on('aborted', () => upstream.destroy());
+    req.on('error', () => upstream.destroy());
+    res.on('close', () => {
+      if (!res.writableEnded) upstream.destroy();
+    });
+
+    req.pipe(upstream);
+  };
 }
 
 async function main() {
-  const gateway = await startGateway({ env: buildGatewayEnv() });
+  const gatewayPort = await resolveAvailablePort(PREFERRED_GATEWAY_PORT, GATEWAY_HOST);
+  const fluxPort = await resolveAvailablePort(PREFERRED_FLUX_PORT, GATEWAY_HOST);
+  const appPort = process.env.PORT_AUTO_INCREMENT === 'true'
+    ? await resolveAvailablePort(PREFERRED_PORT, HOST)
+    : PREFERRED_PORT;
+
+  const gatewayEnv = prepareServerRuntimeEnv(gatewayPort, fluxPort);
+  const gateway = await startGateway({ env: gatewayEnv });
+  const allowedOrigins = parseAllowedOrigins();
+
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1);
 
+  // Request correlation ID & structured request logging
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const incomingId = req.header('x-request-id');
+    const reqId = incomingId && /^[A-Za-z0-9._-]{4,64}$/.test(incomingId) ? incomingId : randomUUID();
+    res.setHeader('X-Request-Id', reqId);
+    const start = Date.now();
+    res.on('finish', () => {
+      if (IS_PRODUCTION || res.statusCode >= 500) {
+        logStructured(res.statusCode >= 500 ? 'error' : 'info', 'http_request', {
+          reqId,
+          method: req.method,
+          path: req.path,
+          status: res.statusCode,
+          durationMs: Date.now() - start,
+        });
+      }
+    });
+    next();
+  });
+
+  // Security & App Transport Security headers
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    const forwardedProto = (String(req.headers['x-forwarded-proto'] || '').split(',')[0] ?? '').trim();
+    if (req.secure || forwardedProto === 'https') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+
+    const origin = req.header('Origin');
+    if (origin && allowedOrigins.size > 0 && allowedOrigins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Idempotency-Key, X-Confirm-Action, X-Request-Id');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
+      }
+    }
+    next();
+  });
+
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({ ok: true, status: 'healthy', service: 'karm-app' });
+  });
+  app.get('/healthz', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      status: 'healthy',
+      service: 'karm-app',
+      uptimeSec: Math.round(process.uptime()),
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  const gatewayHandler = forwardToGateway(gatewayPort);
   app.use('/api/db', createApiDbRouter());
-  app.use('/api', forwardToGateway);
-  app.use('/flux', forwardToGateway);
-  app.get('/healthz', forwardToGateway);
-  app.get('/readyz', forwardToGateway);
+  app.use('/api', gatewayHandler);
+  app.use('/flux', gatewayHandler);
+  app.get('/readyz', gatewayHandler);
 
   let closeFrontend = async () => {};
   const webRoot = resolve('apps/web');
   const distDir = resolve('apps/web/dist');
 
   if (IS_PRODUCTION && existsSync(distDir)) {
-    app.use(express.static(distDir, { index: false }));
+    app.use(express.static(distDir, {
+      index: false,
+      maxAge: '7d',
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('sw.js') || filePath.endsWith('manifest.json') || filePath.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    }));
     app.use((_req, res) => {
       res.sendFile(resolve(distDir, 'index.html'));
     });
@@ -372,33 +605,45 @@ async function main() {
   await new Promise<void>((resolveListen, rejectListen) => {
     const onError = (err: Error) => rejectListen(err);
     server.once('error', onError);
-    server.listen(PORT, HOST, () => {
+    server.listen(appPort, HOST, () => {
       server.off('error', onError);
       resolveListen();
     });
   });
 
-  console.warn(`RTA by KARM server listening on http://${HOST}:${PORT}`);
+  logStructured('info', 'server_listening', {
+    url: `http://${HOST}:${appPort}`,
+    gatewayPort,
+    fluxPort,
+    mode: IS_PRODUCTION ? 'production' : 'development',
+  });
 
   let shuttingDown = false;
-  const shutdown = async () => {
+  const shutdown = async (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
+    logStructured('info', 'server_shutting_down', { signal });
+    const forceExitTimer = setTimeout(() => process.exit(1), 8_000);
+    forceExitTimer.unref();
+
+    server.closeIdleConnections?.();
     await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
-    await closeFrontend();
-    await gateway.close();
+    await closeFrontend().catch(() => {});
+    await gateway.close().catch(() => {});
+    await closePool().catch(() => {});
+    clearTimeout(forceExitTimer);
     process.exit(0);
   };
 
   process.once('SIGINT', () => {
-    void shutdown();
+    void shutdown('SIGINT');
   });
   process.once('SIGTERM', () => {
-    void shutdown();
+    void shutdown('SIGTERM');
   });
 }
 
 main().catch((error) => {
-  console.error('Server boot failed:', error);
+  logStructured('error', 'server_boot_failed', { error: (error as Error).message });
   process.exit(1);
 });

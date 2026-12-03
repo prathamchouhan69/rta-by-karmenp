@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { AuthProvider, useAuth } from './app/auth';
 import { RouterProvider, useRouter } from './app/router';
@@ -6,20 +6,48 @@ import { WorkspaceProvider } from './app/workspace';
 import { Shell } from './app/Shell';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
-import { LoginScreen } from './app/screens/Login';
-import { CommandDeckScreen } from './app/screens/CommandDeck';
-import { DashboardScreen } from './app/screens/Dashboard';
-import { MoneyScreen } from './app/screens/Money';
-import { ProjectsScreen } from './app/screens/Projects';
-import { FleetScreen } from './app/screens/Fleet';
-import { MaterialsScreen } from './app/screens/Materials';
-import { GatesScreen } from './app/screens/Gates';
-import { PeopleScreen } from './app/screens/People';
-import { ClientsScreen } from './app/screens/Clients';
-import { DocumentsScreen } from './app/screens/Documents';
-import { WorkspaceScreen } from './app/screens/Workspace';
-import { FluxScreen } from './app/screens/Flux';
-import { SettingsScreen } from './app/screens/Settings';
+const LoginScreen = lazy(() =>
+  import('./app/screens/Login').then((mod) => ({ default: mod.LoginScreen })),
+);
+const CommandDeckScreen = lazy(() =>
+  import('./app/screens/CommandDeck').then((mod) => ({ default: mod.CommandDeckScreen })),
+);
+const DashboardScreen = lazy(() =>
+  import('./app/screens/Dashboard').then((mod) => ({ default: mod.DashboardScreen })),
+);
+const MoneyScreen = lazy(() =>
+  import('./app/screens/Money').then((mod) => ({ default: mod.MoneyScreen })),
+);
+const ProjectsScreen = lazy(() =>
+  import('./app/screens/Projects').then((mod) => ({ default: mod.ProjectsScreen })),
+);
+const FleetScreen = lazy(() =>
+  import('./app/screens/Fleet').then((mod) => ({ default: mod.FleetScreen })),
+);
+const MaterialsScreen = lazy(() =>
+  import('./app/screens/Materials').then((mod) => ({ default: mod.MaterialsScreen })),
+);
+const GatesScreen = lazy(() =>
+  import('./app/screens/Gates').then((mod) => ({ default: mod.GatesScreen })),
+);
+const PeopleScreen = lazy(() =>
+  import('./app/screens/People').then((mod) => ({ default: mod.PeopleScreen })),
+);
+const ClientsScreen = lazy(() =>
+  import('./app/screens/Clients').then((mod) => ({ default: mod.ClientsScreen })),
+);
+const DocumentsScreen = lazy(() =>
+  import('./app/screens/Documents').then((mod) => ({ default: mod.DocumentsScreen })),
+);
+const WorkspaceScreen = lazy(() =>
+  import('./app/screens/Workspace').then((mod) => ({ default: mod.WorkspaceScreen })),
+);
+const FluxScreen = lazy(() =>
+  import('./app/screens/Flux').then((mod) => ({ default: mod.FluxScreen })),
+);
+const SettingsScreen = lazy(() =>
+  import('./app/screens/Settings').then((mod) => ({ default: mod.SettingsScreen })),
+);
 
 const BootSplash: React.FC = () => {
   const { themeMode } = useApp();
@@ -78,6 +106,17 @@ const BootSplash: React.FC = () => {
   );
 };
 
+const ModuleFallback: React.FC = () => (
+  <div className="k-panel flex min-h-[320px] items-center justify-center p-8" role="status" aria-live="polite">
+    <div className="flex flex-col items-center gap-3 text-center">
+      <div className="h-7 w-7 rounded-full border-2 border-[var(--k-line-strong)] border-t-[var(--k-cyan)] k-spin" />
+      <span className="k-mono text-[10px] uppercase tracking-[0.18em] text-[var(--k-t3)]">
+        Loading module
+      </span>
+    </div>
+  </div>
+);
+
 const ScreenSwitch: React.FC = () => {
   const { route } = useRouter();
 
@@ -119,7 +158,9 @@ const AuthenticatedWorkspace: React.FC = () => {
     <WorkspaceProvider>
       <Shell>
         <div key="workspace" className={reducedMotion ? 'reduce-motion' : ''}>
-          <ScreenSwitch />
+          <Suspense fallback={<ModuleFallback />}>
+            <ScreenSwitch />
+          </Suspense>
         </div>
       </Shell>
     </WorkspaceProvider>
@@ -129,7 +170,13 @@ const AuthenticatedWorkspace: React.FC = () => {
 const Gate: React.FC = () => {
   const { status } = useAuth();
   if (status === 'booting') return <BootSplash />;
-  if (status !== 'authenticated') return <LoginScreen />;
+  if (status !== 'authenticated') {
+    return (
+      <Suspense fallback={<BootSplash />}>
+        <LoginScreen />
+      </Suspense>
+    );
+  }
   return <AuthenticatedWorkspace />;
 };
 

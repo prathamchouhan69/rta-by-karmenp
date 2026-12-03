@@ -1,13 +1,19 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { cx, inrCompact } from '../format';
-import { Panel, Chip } from '../ui';
-import { useWorkspace } from '../workspace';
+import React, { useState, useMemo, useRef } from 'react';
+import { cx } from '../format';
+import { Panel } from '../ui';
+
+interface DottedSegment {
+  label: string;
+  value: number;
+  color: string;
+  tone: 'cyan' | 'violet' | 'amber' | 'rose' | 'sage' | 'neutral';
+}
 
 interface DottedDonutProps {
-  data: { label: string; value: number; color: string; tone: 'cyan' | 'violet' | 'amber' | 'rose' | 'sage' | 'neutral' }[];
+  data: DottedSegment[];
   timeFilters?: { label: string; value: string }[];
   initialTimeFilter?: string;
-  onSegmentClick?: (segment: { label: string; value: number }, filteredData: any[]) => void;
+  onSegmentClick?: (segment: { label: string; value: number }, filteredData: DottedSegment[]) => void;
   onTimeFilterChange?: (filter: string) => void;
   fallbackText?: string;
   className?: string;
@@ -22,7 +28,6 @@ export const DottedDonut: React.FC<DottedDonutProps> = ({
   fallbackText = 'No breakdown data available',
   className,
 }) => {
-  const { snapshot } = useWorkspace();
   const [selectedSegment, setSelectedSegment] = useState<string | null>(null);
   const [timeFilter, setTimeFilter] = useState(initialTimeFilter || timeFilters?.[0]?.value || '');
   const donutRef = useRef<SVGSVGElement>(null);
@@ -132,12 +137,20 @@ export const DottedDonut: React.FC<DottedDonutProps> = ({
                 onClick={() => handleSegmentClick(index)}
                 onKeyDown={e => handleKeyDown(e, index)}
                 className={cx(
-                  'flex items-center gap-1.5 rounded-xl px-3 py-1.5 transition-all k-mono text-[10px] font-semibold',
-                  'border',
+                  'flex items-center gap-1.5 rounded-xl px-3 py-1.5 transition-all k-mono text-[10px] font-semibold border',
                   selectedSegment === segment.label
-                    ? `bg-[${segment.color}] text-white border-[${segment.color}] shadow-[0_0_12px_${segment.color}]`
-                    : 'bg-[var(--k-inset)] text-[var(--k-t2)] border-[var(--k-line)] hover:border-[var(--k-line-strong)] hover:text-[var(--k-t1)]'
+                    ? 'text-white'
+                    : 'bg-[var(--k-inset)] text-[var(--k-t2)] border-[var(--k-line)] hover:border-[var(--k-line-strong)] hover:text-[var(--k-t1)]',
                 )}
+                style={
+                  selectedSegment === segment.label
+                    ? {
+                        backgroundColor: segment.color,
+                        borderColor: segment.color,
+                        boxShadow: `0 0 12px ${segment.color}`,
+                      }
+                    : undefined
+                }
                 role="listitem"
                 aria-pressed={selectedSegment === segment.label}
                 aria-label={`${segment.label}: ${segment.value} (${total > 0 ? Math.round((segment.value / total) * 100) : 0}%)`}

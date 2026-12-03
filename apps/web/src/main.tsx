@@ -6,13 +6,13 @@ import App from './App';
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />
-  </React.StrictMode>
+  </React.StrictMode>,
 );
 
-// Register service worker for offline resilience (Tardigrade pattern)
-if ('serviceWorker' in navigator && (import.meta as any).env?.PROD) {
+if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((err) => {
+    const swType = import.meta.env.DEV ? 'module' : 'classic';
+    navigator.serviceWorker.register('/sw.js', { type: swType }).catch((err) => {
       console.warn('Service worker registration failed:', err);
     });
   });

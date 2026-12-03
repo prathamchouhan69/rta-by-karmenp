@@ -136,15 +136,6 @@ export const RearrangeableMetrics: React.FC<RearrangeableMetricsProps> = ({
     neutral: 'var(--k-t2)',
   };
 
-  const TONE_SOFT: Record<string, string> = {
-    cyan: 'var(--k-cyan-soft)',
-    violet: 'var(--k-violet-soft)',
-    amber: 'var(--k-amber-soft)',
-    rose: 'var(--k-rose-soft)',
-    sage: 'var(--k-positive-soft)',
-    neutral: 'var(--k-inset)',
-  };
-
   return (
     <div className={cx('space-y-4', className)}>
       <div className="flex items-center justify-between">

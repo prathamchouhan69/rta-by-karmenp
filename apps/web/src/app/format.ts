@@ -57,7 +57,12 @@ export function dueLabel(value: string, now = new Date()): string {
 }
 
 export function dayGreeting(now = new Date()): string {
-  const hour = now.getHours();
+  const hourStr = new Intl.DateTimeFormat('en-IN', {
+    hour: 'numeric',
+    hour12: false,
+    timeZone: 'Asia/Kolkata',
+  }).format(now);
+  const hour = Number.parseInt(hourStr, 10) % 24;
   if (hour < 5) return 'Late shift';
   if (hour < 12) return 'Good morning';
   if (hour < 17) return 'Good afternoon';

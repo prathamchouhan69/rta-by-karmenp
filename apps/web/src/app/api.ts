@@ -6,7 +6,7 @@ import type {
 } from './types';
 
 const API_BASE = '/api/v1';
-const TOKEN_KEY = 'karm_session_token';
+let sessionToken: string | null = null;
 
 export class ApiError extends Error {
   status: number;
@@ -150,20 +150,11 @@ export interface FluxStatus {
 }
 
 export function readToken(): string | null {
-  try {
-    return localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
+  return sessionToken;
 }
 
 export function writeToken(token: string | null): void {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    /* storage can be unavailable in private mode */
-  }
+  sessionToken = token;
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

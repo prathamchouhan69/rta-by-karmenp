@@ -5,7 +5,31 @@ import reactHooksPlugin from 'eslint-plugin-react-hooks';
 
 export default [
   {
-    ignores: ['node_modules/', 'dist/', 'build/', '.tscache/', '*.config.*', '*.md', 'dist/', '.tscache/'],
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/build/**',
+      '**/.tscache/**',
+      '*.config.*',
+      '*.md',
+      'apps/web/src/components/charts/**',
+      'apps/web/src/components/dashboard/**',
+      'apps/web/src/components/layout/**',
+      'apps/web/src/components/nature/**',
+      'apps/web/src/components/navigation/**',
+      'apps/web/src/components/operations/**',
+      'apps/web/src/components/screens/**',
+      'apps/web/src/components/common/ConnectedIntelligenceNode.tsx',
+      'apps/web/src/components/common/DepthCarousel.tsx',
+      'apps/web/src/components/common/GlassFolderCard.tsx',
+      'apps/web/src/components/common/LivesInZohoBooksTile.tsx',
+      'apps/web/src/components/common/LogoParticle.tsx',
+      'apps/web/src/components/common/PerspectiveCarousel.tsx',
+      'apps/web/src/components/common/RearrangeableMetricCard.tsx',
+      'apps/web/src/components/common/ReferenceVideoPlayer.tsx',
+      'apps/web/src/components/common/SeverityDonut.tsx',
+      'apps/web/src/components/common/TardigradeOfflineBanner.tsx',
+    ],
   },
   {
     files: ['**/*.ts', '**/*.tsx'],
@@ -65,6 +89,19 @@ export default [
       'react-hooks/exhaustive-deps': 'warn',
       'no-console': ['warn', { allow: ['warn', 'error'] }],
       'no-debugger': 'warn',
+    },
+  },
+  {
+    files: [
+      'scripts/**/*.mjs',
+      'reports/**/*.mjs',
+      'tests/**/*.mjs',
+      'tools/**/*.mjs',
+      'apps/flux/scripts/**/*.js',
+      'apps/proxy/src/migrations/runner.mjs',
+    ],
+    rules: {
+      'no-console': 'off',
     },
   },
   {

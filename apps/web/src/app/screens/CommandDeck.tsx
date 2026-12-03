@@ -31,7 +31,8 @@ import {
   toneVar,
 } from '../ui';
 import { CashFlowArea, DispatchMap, DottedArcDonut } from '../charts';
-import { cx, dayGreeting, dueLabel, inrCompact, longDate } from '../format';
+import { dayGreeting, dueLabel, inrCompact, longDate } from '../format';
+import { hasOpenBalance } from '../../lib/workspace-helpers';
 import type { Tone } from '../types';
 
 const TONE_ICON: Record<Tone, LucideIcon> = {
@@ -90,10 +91,10 @@ export const CommandDeckScreen: React.FC = () => {
   return (
     <div className="space-y-5 xl:space-y-6">
       <PageHeader
-        eyebrow={`${longDate('2026-11-25')} · Bhopal · IST`}
+        eyebrow={`${longDate(new Date().toISOString().slice(0, 10))} · Bhopal · IST`}
         title={
           <>
-            {dayGreeting()}, <em className="not-italic" style={{ color: 'var(--k-cyan)' }}>Karmen</em>.
+            {dayGreeting()}, <em className="not-italic" style={{ color: 'var(--k-cyan)' }}>{snapshot.operator}</em>.
             <br className="hidden sm:block" /> Here is the shape of today.
           </>
         }
@@ -375,7 +376,7 @@ export const CommandDeckScreen: React.FC = () => {
             <DottedArcDonut
               data={snapshot.receivables}
               total={inrCompact(snapshot.receivables.reduce((sum, item) => sum + item.value, 0))}
-              caption={`${snapshot.invoices.filter((invoice) => invoice.balance !== '0.00').length} open invoices`}
+              caption={`${snapshot.invoices.filter((invoice) => hasOpenBalance(invoice.balance)).length} open invoices`}
             />
           </div>
           <div className="mt-4 flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5">

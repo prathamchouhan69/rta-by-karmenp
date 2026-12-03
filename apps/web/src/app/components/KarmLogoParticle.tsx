@@ -94,7 +94,7 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
       }
 
       // Update and draw particles
-      particles.forEach((p, i) => {
+      particles.forEach((p) => {
         if (isActive) {
           // Attract to center when active
           const dx = centerX - p.x;

@@ -47,7 +47,7 @@ export const PerspectiveCarousel = <T,>({
     setActiveIndex(index);
     onNavigate?.(items[index], index);
     setTimeout(() => setIsAnimating(false), reducedMotion ? 0 : 600);
-  }, [isAnimating, items.length, onNavigate, reducedMotion]);
+  }, [isAnimating, items, onNavigate, reducedMotion]);
 
   const goNext = useCallback(() => goTo((activeIndex + 1) % items.length), [activeIndex, goTo, items.length]);
   const goPrev = useCallback(() => goTo((activeIndex - 1 + items.length) % items.length), [activeIndex, goTo, items.length]);
@@ -61,7 +61,7 @@ export const PerspectiveCarousel = <T,>({
     return () => {
       if (autoRotateRef.current) clearInterval(autoRotateRef.current);
     };
-  }, [autoRotate, isHovered, items.length, goNext]);
+  }, [autoRotate, autoRotateInterval, isHovered, items.length, goNext]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -109,8 +109,6 @@ export const PerspectiveCarousel = <T,>({
         >
           {items.map((item, index) => {
             const isActive = index === activeIndex;
-            const isPrev = index === (activeIndex - 1 + items.length) % items.length;
-            const isNext = index === (activeIndex + 1) % items.length;
             const distance = index - activeIndex;
 
             let rotateY = 0;

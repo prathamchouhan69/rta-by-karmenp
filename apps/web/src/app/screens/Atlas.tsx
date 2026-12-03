@@ -6,7 +6,6 @@ import {
   Feather,
   Leaf,
   Orbit,
-  Quote,
   Sparkles,
 } from 'lucide-react';
 import { useWorkspace } from '../workspace';
@@ -23,6 +22,7 @@ import {
 import { SparkBars } from '../charts';
 import { cx } from '../format';
 import type { Tone } from '../types';
+import { formatSummaryDocumentText, triggerBrowserDownload } from '../../lib/export-helpers';
 
 type AtlasTab = 'patterns' | 'charts' | 'notes';
 
@@ -283,7 +283,26 @@ export const AtlasScreen: React.FC = () => {
           </>
         }
         actions={
-          <Button onClick={() => notify('Atlas reference pack exported as PDF.', 'info')}>
+          <Button
+            onClick={() => {
+              const content = formatSummaryDocumentText(
+                'KARM ATLAS · OPERATING PATTERNS & FIELD NOTES',
+                { Edition: 'Rta living order', Patterns: String(PATTERNS.length), Charts: String(CHARTS.length) },
+                [
+                  {
+                    heading: 'Operating Patterns',
+                    lines: PATTERNS.map((p) => `${p.name} (${p.latin}) — ${p.principle} [${p.applied}]`),
+                  },
+                  {
+                    heading: 'Field Notes',
+                    lines: NOTES.map((n) => `${n.date} · ${n.title}: ${n.excerpt}`),
+                  },
+                ],
+              );
+              triggerBrowserDownload('karm-atlas-patterns.txt', content, 'text/plain;charset=utf-8');
+              notify('Atlas reference pack downloaded.', 'success');
+            }}
+          >
             <ArrowUpRight size={14} /> Export atlas
           </Button>
         }
@@ -377,9 +396,10 @@ export const AtlasScreen: React.FC = () => {
       {tab === 'patterns' ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {PATTERNS.map((pattern) => (
-            <Panel
+            <button
+              type="button"
               key={pattern.id}
-              className="group cursor-pointer overflow-hidden p-0 transition-transform hover:-translate-y-0.5"
+              className="k-panel group w-full cursor-pointer overflow-hidden p-0 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)]"
               onClick={() => setSelected(pattern)}
             >
               <div className="relative border-b border-[var(--k-line)] bg-[var(--k-inset)]">
@@ -399,7 +419,7 @@ export const AtlasScreen: React.FC = () => {
                   <span className="text-[9px] k-faint">{pattern.applied}</span>
                 </div>
               </div>
-            </Panel>
+            </button>
           ))}
         </div>
       ) : null}

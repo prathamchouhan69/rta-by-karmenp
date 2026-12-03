@@ -40,7 +40,7 @@ const CONFIDENCE_TONE = {
 } as const;
 
 export const FluxScreen: React.FC = () => {
-  const { snapshot, messages, asking, askFlux, clearConversation, source } = useWorkspace();
+  const { snapshot, live, messages, asking, askFlux, clearConversation, source } = useWorkspace();
   const [draft, setDraft] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -245,7 +245,7 @@ export const FluxScreen: React.FC = () => {
           <Panel className="p-5">
             <SectionHead eyebrow="Assessment" title="The picture Flux can see." />
             <div className="mt-4">
-              <ScoreDial score={94} risk="stable" />
+              <ScoreDial score={live?.briefing?.health?.score ?? 94} risk={live?.briefing?.health?.riskLevel ?? 'stable'} />
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[var(--k-line)] pt-3">
               <div>
@@ -270,7 +270,7 @@ export const FluxScreen: React.FC = () => {
                 { name: 'Zoho Books ledger', detail: `${snapshot.invoices.length} invoices · ${snapshot.bills.length} bills`, icon: Database, tone: 'cyan' as const },
                 { name: 'Project programme', detail: `${snapshot.projects.length} sites · ${snapshot.projects.reduce((sum, project) => sum + project.milestones.length, 0)} milestones`, icon: HardHat, tone: 'violet' as const },
                 { name: 'Fleet & dispatch', detail: `${snapshot.fleet.length} units · ${snapshot.dispatches.length} challans`, icon: Truck, tone: 'amber' as const },
-                { name: 'Compliance register', detail: `${snapshot.gates.length} gates · 2 critical`, icon: ShieldCheck, tone: 'rose' as const },
+                { name: 'Compliance register', detail: `${snapshot.gates.length} gates · ${snapshot.gates.filter((gate) => gate.severity === 'critical').length} critical`, icon: ShieldCheck, tone: 'rose' as const },
               ].map((sourceItem) => (
                 <div key={sourceItem.name} className="flex items-start gap-2.5">
                   <span

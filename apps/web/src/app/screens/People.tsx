@@ -25,6 +25,7 @@ import {
 } from '../ui';
 import { cx, longDate, shortDate } from '../format';
 import type { TeamMember } from '../types';
+import { toCsv, triggerBrowserDownload } from '../../lib/export-helpers';
 
 type PeopleTab = 'team' | 'capacity' | 'field';
 
@@ -42,6 +43,7 @@ export const PeopleScreen: React.FC = () => {
   const [selected, setSelected] = useState<TeamMember | null>(null);
 
   const pods = useMemo(() => Array.from(new Set(snapshot.team.map((member) => member.pod))), [snapshot.team]);
+  const locationsCount = useMemo(() => new Set(snapshot.team.map((member) => member.location)).size, [snapshot.team]);
   const filtered = snapshot.team
     .filter((member) => pod === 'All' || member.pod === pod)
     .filter((member) => !query.trim() || `${member.name} ${member.role} ${member.pod} ${member.location}`.toLowerCase().includes(query.trim().toLowerCase()));
@@ -50,6 +52,15 @@ export const PeopleScreen: React.FC = () => {
   const avgLoad = Math.round(snapshot.team.reduce((sum, member) => sum + member.load, 0) / Math.max(1, snapshot.team.length));
   const overloaded = snapshot.team.filter((member) => member.load >= 84);
   const selectedProject = selected ? snapshot.projects.find((project) => project.lead === selected.name) : undefined;
+
+  const exportRoster = () => {
+    const csv = toCsv(
+      ['Name', 'Role', 'Pod', 'Location', 'Load %', 'Status', 'Joined'],
+      snapshot.team.map((m) => [m.name, m.role, m.pod, m.location, m.load, m.status, m.joined]),
+    );
+    triggerBrowserDownload('karm-team-roster.csv', csv);
+    notify(`Exported ${snapshot.team.length} team records to CSV.`, 'success');
+  };
 
   return (
     <div className="space-y-5 xl:space-y-6">
@@ -70,7 +81,7 @@ export const PeopleScreen: React.FC = () => {
         }
         actions={
           <>
-            <Button onClick={() => notify('Team roster export queued.', 'info')}>
+            <Button onClick={exportRoster}>
               <ArrowUpRight size={14} /> Export roster
             </Button>
             <Button variant="primary" onClick={() => notify('Invite flow opened for a new team member.', 'info')}>
@@ -82,7 +93,7 @@ export const PeopleScreen: React.FC = () => {
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
-          { label: 'Team size', value: String(snapshot.team.length), hint: '5 pods · 2 locations', tone: 'cyan' as const },
+          { label: 'Team size', value: String(snapshot.team.length), hint: `${pods.length} pods · ${locationsCount} locations`, tone: 'cyan' as const },
           { label: 'Average load', value: `${avgLoad}%`, hint: 'Against a 100% week', tone: 'violet' as const },
           { label: 'Field presence', value: `${Math.round((onsite.length / Math.max(1, snapshot.team.length)) * 100)}%`, hint: `${snapshot.team.filter((member) => member.status === 'remote').length} remote today`, tone: 'amber' as const },
           { label: 'Open capacity', value: `${100 - avgLoad}%`, hint: 'Before adding new work', tone: 'sage' as const },
@@ -132,9 +143,10 @@ export const PeopleScreen: React.FC = () => {
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {filtered.map((member) => (
-              <Panel
+              <button
+                type="button"
                 key={member.id}
-                className="group cursor-pointer p-4 transition-transform hover:-translate-y-0.5"
+                className="k-panel group w-full cursor-pointer p-4 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)]"
                 onClick={() => setSelected(member)}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -171,7 +183,7 @@ export const PeopleScreen: React.FC = () => {
                     <span className="px-1 py-0.5 text-[8px] k-faint">+{member.skills.length - 2}</span>
                   ) : null}
                 </div>
-              </Panel>
+              </button>
             ))}
           </div>
           {filtered.length === 0 ? (

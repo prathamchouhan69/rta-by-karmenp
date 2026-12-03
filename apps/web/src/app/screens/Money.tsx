@@ -20,7 +20,6 @@ import {
   Button,
   Chip,
   DrawerRow,
-  EmptyState,
   PageHeader,
   Panel,
   Progress,
@@ -34,7 +33,14 @@ import {
 import { CashFlowArea, DottedArcDonut, RevenueBars } from '../charts';
 import { cx, dueLabel, inr, inrCompact, longDate, shortDate } from '../format';
 import type { LedgerInvoice } from '../types';
+import { hasOpenBalance } from '../../lib/workspace-helpers';
 import { ConnectedIntelligenceNode } from '../components/ConnectedIntelligenceNode';
+import {
+  formatSummaryDocumentText,
+  sanitizeDownloadName,
+  toCsv,
+  triggerBrowserDownload,
+} from '../../lib/export-helpers';
 
 type MoneyTab = 'overview' | 'invoices' | 'bills' | 'banking' | 'reports';
 type InvoiceFilter = 'all' | 'overdue' | 'sent' | 'draft' | 'paid';
@@ -61,6 +67,12 @@ export const MoneyScreen: React.FC = () => {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<LedgerInvoice | null>(null);
   const [reconciled, setReconciled] = useState<string[]>([]);
+  const [reportPreview, setReportPreview] = useState<{
+    name: string;
+    detail: string;
+    headers: string[];
+    rows: Array<Array<string | number>>;
+  } | null>(null);
 
   useEffect(() => {
     const requested = route.sub && TAB_FROM_SUB[route.sub] ? TAB_FROM_SUB[route.sub] : null;
@@ -68,6 +80,8 @@ export const MoneyScreen: React.FC = () => {
     if (route.sub === 'invoice' && route.id) {
       const invoice = snapshot.invoices.find((item) => item.id === route.id);
       if (invoice) setSelected(invoice);
+    } else if (route.sub !== 'invoice') {
+      setSelected(null);
     }
   }, [route.sub, route.id, snapshot.invoices]);
 
@@ -118,6 +132,53 @@ export const MoneyScreen: React.FC = () => {
     const taxable = total / 1.18;
     return { taxable, tax: total - taxable, total };
   }, [selected]);
+
+  const buildReportDataset = (name: string, detail: string) => {
+    if (name === 'Receivables ageing') {
+      return {
+        name,
+        detail,
+        headers: ['Bucket', 'Share'],
+        rows: snapshot.receivables.map((r) => [r.name, inr(r.value)]),
+      };
+    }
+    if (name === 'Project profitability') {
+      return {
+        name,
+        detail,
+        headers: ['Site', 'Contracted', 'Earned', 'Spent', 'Status'],
+        rows: snapshot.projects.map((p) => [p.name, inrCompact(p.contracted), inrCompact(p.earned), inrCompact(p.spent), p.status]),
+      };
+    }
+    if (name === 'Cash flow statement') {
+      return {
+        name,
+        detail,
+        headers: ['Period', 'Inflow (L)', 'Outflow (L)', 'Net (L)'],
+        rows: snapshot.cashflow.map((c) => [c.month, c.inflow, c.outflow, c.net]),
+      };
+    }
+    if (name === 'GST summary') {
+      return {
+        name,
+        detail,
+        headers: ['Invoice', 'Customer', 'GSTIN', 'Total', 'Status'],
+        rows: snapshot.invoices.map((i) => [i.number, i.customer, i.gstin, inr(i.amount), i.status]),
+      };
+    }
+    return {
+      name,
+      detail,
+      headers: ['Metric', 'Current Value', 'Context'],
+      rows: snapshot.kpis.map((k) => [k.label, k.value, `${k.delta} · ${k.caption}`]),
+    };
+  };
+
+  const downloadReportCsv = (name: string, detail: string) => {
+    const dataset = buildReportDataset(name, detail);
+    triggerBrowserDownload(sanitizeDownloadName(`karm-${name}`, 'csv'), toCsv(dataset.headers, dataset.rows));
+    notify(`${name} exported as CSV.`, 'success');
+  };
 
   const headerActions = (
     <>
@@ -209,7 +270,7 @@ export const MoneyScreen: React.FC = () => {
           className="w-full sm:w-auto"
         />
         <div className="flex items-center gap-2">
-          <Chip tone="cyan">Receivable ₹84.6 L</Chip>
+          <Chip tone="cyan">Receivable {inrCompact(receivable)}</Chip>
           <Chip tone="violet">Collected 82.4%</Chip>
         </div>
       </div>
@@ -304,7 +365,7 @@ export const MoneyScreen: React.FC = () => {
                 <SectionHead
                   eyebrow="Needs attention"
                   title="Three clean-up actions."
-                  action={<Chip tone="rose" dot>2 overdue</Chip>}
+                  action={<Chip tone="rose" dot>{overdue.length} overdue</Chip>}
                 />
               </div>
               <div className="px-3 pb-3">
@@ -453,7 +514,7 @@ export const MoneyScreen: React.FC = () => {
                     <td className="text-right">
                       <Amount
                         value={invoice.balance}
-                        className={cx('text-[10.5px] font-semibold', invoice.balance === '0.00' ? 'text-[var(--k-t3)]' : 'text-[var(--k-t1)]')}
+                        className={cx('text-[10.5px] font-semibold', !hasOpenBalance(invoice.balance) ? 'text-[var(--k-t3)]' : 'text-[var(--k-t1)]')}
                       />
                     </td>
                     <td><StatusChip status={invoice.status} /></td>
@@ -668,10 +729,14 @@ export const MoneyScreen: React.FC = () => {
                     <span className="h-1.5 w-1.5 rounded-full" style={{ background: toneVar(report.tone) }} />
                   </div>
                   <div className="mt-3 flex items-center gap-1.5">
-                    <Button size="sm" onClick={() => notify(`${report.name} export queued as PDF.`, 'info')}>
-                      <Download size={11} /> PDF
+                    <Button size="sm" onClick={() => downloadReportCsv(report.name, report.detail)}>
+                      <Download size={11} /> CSV
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => notify(`${report.name} opened in the preview.`, 'info')}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setReportPreview(buildReportDataset(report.name, report.detail))}
+                    >
                       Preview
                     </Button>
                   </div>
@@ -842,12 +907,82 @@ export const MoneyScreen: React.FC = () => {
               <Button onClick={() => notify(`Payment reminder for ${selected.number} drafted.`, 'info')}>
                 <Send size={14} /> Send reminder
               </Button>
-              <Button variant="ghost" onClick={() => notify('PDF export queued in Zoho format.', 'info')}>
-                <Download size={14} /> PDF
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  const content = formatSummaryDocumentText(
+                    `TAX INVOICE SUMMARY · ${selected.number}`,
+                    {
+                      Customer: selected.customer,
+                      GSTIN: selected.gstin,
+                      'Place of supply': selected.placeOfSupply,
+                      Project: selected.project,
+                      Issued: longDate(selected.date),
+                      Due: longDate(selected.dueDate),
+                      Total: inr(selected.amount),
+                      Balance: inr(selected.balance),
+                      Status: selected.status,
+                    },
+                    [
+                      {
+                        heading: 'Line items',
+                        lines: selected.lines.map((l) => `${l.name} (HSN ${l.hsn}) · ${l.qty} ${l.unit} @ ${inr(l.rate)}`),
+                      },
+                    ],
+                  );
+                  triggerBrowserDownload(sanitizeDownloadName(selected.number, 'txt'), content, 'text/plain;charset=utf-8');
+                  notify(`${selected.number} summary downloaded.`, 'success');
+                }}
+              >
+                <Download size={14} /> Summary
               </Button>
             </div>
             <div className="flex items-center gap-1 text-[9.5px] k-faint">
               <ReceiptText size={11} /> GST invoice · e-invoice reference applies above ₹5 Cr turnover.
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(reportPreview)}
+        onClose={() => setReportPreview(null)}
+        title={reportPreview?.name ?? 'Report'}
+        eyebrow={reportPreview?.detail ?? 'Ledger statement'}
+        width={620}
+      >
+        {reportPreview ? (
+          <div className="space-y-4">
+            <div className="k-scroll-x rounded-xl border border-[var(--k-line)]">
+              <table className="k-table">
+                <thead>
+                  <tr>
+                    {reportPreview.headers.map((header) => (
+                      <th key={header}>{header}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {reportPreview.rows.map((row, idx) => (
+                    <tr key={idx}>
+                      {row.map((cell, cellIdx) => (
+                        <td key={cellIdx} className={cellIdx === 0 ? 'font-semibold text-[var(--k-t1)]' : 'k-mono'}>
+                          {String(cell)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <Button variant="ghost" onClick={() => setReportPreview(null)}>Close</Button>
+              <Button
+                variant="primary"
+                onClick={() => downloadReportCsv(reportPreview.name, reportPreview.detail)}
+              >
+                <Download size={13} /> Download CSV
+              </Button>
             </div>
           </div>
         ) : null}

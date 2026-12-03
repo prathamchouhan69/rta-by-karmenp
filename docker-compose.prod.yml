@@ -22,6 +22,11 @@ services:
         max-file: "5"
         labels: "service=karm-gateway"
     
+    environment:
+      - NODE_ENV=production
+      - APP_PUBLIC_URL=${APP_PUBLIC_URL:-}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
+
     # Production health check tuning
     healthcheck:
       interval: 30s
@@ -172,6 +177,21 @@ services:
       options:
         max-size: "50m"
         max-file: "3"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: karm-cloudflared
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
+    depends_on:
+      app:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 128M
 
 # Production networks
 networks:
