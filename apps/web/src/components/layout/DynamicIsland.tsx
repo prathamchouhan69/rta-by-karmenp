@@ -1,168 +1,265 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Activity, ArrowUpRight, Radio, RefreshCw, Sparkles, WifiOff, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useWorkspace } from '../../app/workspace';
+import { useRouter } from '../../app/router';
+import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { KarmLogoParticle } from '../../app/components/KarmLogoParticle';
-import { FluxLoadingParticle } from '../../app/components/FluxLoadingParticle';
+import { FluxMotionOrb, LifeScanMotionRadar } from './DynamicIslandMotion';
 
-const CollapsedView = () => (
-  <div className="flex items-center gap-3.5">
-    <div className="flex items-center gap-2">
-      <KarmLogoParticle size={28} onInteraction={true} />
-      <span className="type-label text-cyan-300 font-bold tracking-wider">FLUX</span>
-    </div>
-    <div className="w-[1px] h-3 bg-white/20" />
-    <div className="flex items-center gap-2">
-      <div className="relative flex items-center gap-1">
-        {[0, 1, 2].map((pole) => (
-          <span key={pole} className="w-1.5 h-1.5 rounded-full transition-all duration-300 bg-slate-700" />
-        ))}
-      </div>
-      <span className="type-label text-slate-300 text-[10px]">LIFE SCAN</span>
-    </div>
-  </div>
-);
+export const DynamicIsland: React.FC = () => {
+  const {
+    zohoScanState,
+    lastZohoScanTime,
+    triggerZohoLiveScan,
+    isIslandExpanded,
+    setIsIslandExpanded,
+    reducedMotion,
+    isForeground,
+    isStandalone,
+  } = useApp();
+  const { asking, loading, refresh, source, askFlux } = useWorkspace();
+  const { navigate } = useRouter();
+  const { isOnline } = useNetworkStatus();
 
-const FluxIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00f2fe" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-    <path d="M19.5 12.5c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5.67 1.5 1.5 1.5 1.5-.67 1.5-1.5z" />
-    <path d="M12 19.5c-2.48 0-4.5-2.02-4.5-4.5S9.52 3.5 12 3.5s4.5 2.02 4.5 4.5S14.5 12.5 12 12.5z" />
-  </svg>
-);
+  const [quickPrompt, setQuickPrompt] = useState('');
+  const [activePole, setActivePole] = useState(0);
 
-const ExpandedView = ({ lastZohoScanTime, isScanning }: { lastZohoScanTime: string; isScanning: boolean }) => (
-  <div className="space-y-4" onClick={(e) => e.stopPropagation()}>
-    <div className="flex items-center justify-between border-b border-white/10 pb-3">
-      <div className="flex items-center gap-2.5">
-        <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
-          <FluxIcon />
-        </div>
-        <div>
-          <h4 className="type-h4 text-white font-bold">FLUX AI ASSISTANT</h4>
-          <p className="type-timestamp text-cyan-400">Autonomous Neural Core Active</p>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-xl border border-white/10">
-        <div className="flex items-center gap-1">
-          {[0, 1, 2].map((pole) => (
-            <span key={pole} className="w-1.5 h-1.5 rounded-full bg-slate-700" />
-          ))}
-        </div>
-        <span className="type-label text-[9px] text-slate-300">Tesla Rotating Field</span>
-      </div>
-    </div>
-
-    <div className="p-2 rounded-2xl bg-gradient-to-br from-cyan-500/5 via-transparent to-purple-500/5 border border-white/5">
-      <div className="flex items-center justify-center h-24 relative">
-        <KarmLogoParticle size={72} onInteraction={true} />
-      </div>
-      <p className="text-center text-[10px] font-mono text-slate-500 mt-1">KARM logo particle field · Responds to touch/tilt · Still at rest</p>
-    </div>
-
-    <div className="grid grid-cols-2 gap-2 text-xs font-numeric">
-      <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 space-y-0.5">
-        <span className="type-label text-slate-500 text-[9px] block">ZOHO BOOKS SOURCE</span>
-        <span className="text-white font-bold text-xs">Direct API Bridge</span>
-        <p className="type-timestamp text-sky-400">Synced: {lastZohoScanTime}</p>
-      </div>
-      <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 space-y-0.5">
-        <span className="type-label text-slate-500 text-[9px] block">MONEY ARITHMETIC</span>
-        <span className="text-white font-bold text-xs">Zoho Verbatim Strings</span>
-        <p className="type-timestamp text-cyan-400">Zero App Calculation</p>
-      </div>
-    </div>
-
-    <div className="space-y-2 pt-1">
-      <div className="flex items-center gap-2 p-2.5 rounded-2xl bg-black/60 border border-white/10 focus-within:border-cyan-400/50 transition-colors">
-        <FluxLoadingParticle isActive={isScanning} size={24} variant="cyan" />
-        <input type="text" placeholder="Ask Flux: 'cash balance', 'fleet status', 'pier caps'..." className="w-full bg-transparent text-xs text-white outline-none placeholder-slate-500 font-interface" />
-      </div>
-
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[10px] font-mono text-slate-400">
-        <button className="px-2 py-1 rounded-lg bg-white/5 hover:bg-cyan-500/10 hover:text-cyan-300 border border-white/5 whitespace-nowrap transition-colors">Cash Liquidity?</button>
-        <button className="px-2 py-1 rounded-lg bg-white/5 hover:bg-cyan-500/10 hover:text-cyan-300 border border-white/5 whitespace-nowrap transition-colors">Fleet Locations?</button>
-        <button className="px-2 py-1 rounded-lg bg-white/5 hover:bg-cyan-500/10 hover:text-cyan-300 border border-white/5 whitespace-nowrap transition-colors">Overdue Debt?</button>
-      </div>
-
-      <div className="flex items-center justify-between pt-1">
-        <button className="px-4 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs transition-all flex items-center gap-2 active:scale-95 disabled:opacity-50">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00f2fe" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-            <path d="M19.5 12.5c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5.67 1.5 1.5 1.5 1.5-.67 1.5-1.5z" />
-            <path d="M12 19.5c-2.48 0-4.5-2.02-4.5-4.5S9.52 3.5 12 3.5s4.5 2.02 4.5 4.5S14.5 12.5 12 12.5z" />
-          </svg>
-          <span>Trigger Live Tesla Arc Scan</span>
-        </button>
-
-        <button className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-slate-400 hover:text-white">Collapse</button>
-      </div>
-    </div>
-  </div>
-);
-
-const ToastNotification = ({ toast, onDismiss }: { toast: { message: string; type: 'info' | 'success' | 'error' }; onDismiss: () => void }) => {
-  if (!toast) return null;
-  const toastClassName = toast.type === 'success'
-    ? 'bg-sky-500/90 text-white border-sky-500/30'
-    : toast.type === 'error'
-      ? 'bg-rose-500/90 text-white border-rose-500/30'
-      : 'bg-cyan-500/90 text-white border-cyan-500/30';
-  return (
-    <div className="fixed bottom-4 md:bottom-8 left-1/2 -translate-x-1/2 z-[60] animate-in slide-in-from-bottom-2 duration-300" role="alert" aria-live="polite">
-      <div className={`px-4 py-3 rounded-xl text-sm font-medium flex items-center gap-3 shadow-lg backdrop-blur-xl border ${toast.type === 'success' ? 'bg-sky-500/90 text-white border-sky-500/30' : toast.type === 'error' ? 'bg-rose-500/90 text-white border-rose-500/30' : 'bg-cyan-500/90 text-white border-cyan-500/30'}`}>
-        <span className="flex-1 text-sm">{toast.message}</span>
-        <button onClick={() => {}} className="p-1 rounded hover:bg-white/10 transition-colors" aria-label="Dismiss">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
-      </div>
-    </div>
-  );
-};
-
-export const DynamicIsland = () => {
-  const { zohoScanState, lastZohoScanTime, triggerZohoLiveScan, isIslandExpanded, setIsIslandExpanded, isOnline, reducedMotion } = useApp();
-
-  const isScanning = zohoScanState === 'scanning' || zohoScanState === 'syncing';
-  const [inputValue, setInputValue] = useState('');
-  const [activePole, setActivePole] = useState<number>(0);
-  const [toast, setToast] = useState<{ message: string; type: 'info' | 'success' | 'error' } | null>(null);
+  const isScanning = zohoScanState === 'scanning' || zohoScanState === 'syncing' || loading;
+  const isFluxActive = asking;
+  const animateMotion = isForeground && !reducedMotion;
 
   useEffect(() => {
-    if (reducedMotion || !isOnline) return;
-    const interval = setInterval(() => { setActivePole(prev => (prev + 1) % 3); }, 450);
+    if (!animateMotion || !isOnline) return;
+    const interval = setInterval(() => {
+      setActivePole((prev) => (prev + 1) % 3);
+    }, isScanning ? 220 : 480);
     return () => clearInterval(interval);
-  }, [reducedMotion, isOnline]);
+  }, [animateMotion, isOnline, isScanning]);
 
-  const showToast = useCallback((message: string, type: 'info' | 'success' | 'error' = 'info') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
-  }, []);
+  const handleFluxClick = () => {
+    setIsIslandExpanded(false);
+    navigate('flux');
+  };
 
-  const handleInputKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && e.currentTarget.value.trim()) {
-      const val = e.currentTarget.value.trim();
-      setInputValue('');
-      showToast(`Flux Co-pilot: Ingested telemetry for "${val}". All data matches live Zoho Books and IoT beacons.`, 'success');
-    }
-  }, []);
+  const handleLifeScanClick = () => {
+    void triggerZohoLiveScan();
+    void refresh();
+  };
 
-  const handleQuickQuery = useCallback((query: string) => { showToast(`Flux: ${query}`, 'info'); }, []);
+  const handleQuickSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const q = quickPrompt.trim();
+    if (!q) return;
+    setQuickPrompt('');
+    setIsIslandExpanded(false);
+    navigate('flux');
+    void askFlux(q);
+  };
 
   return (
-    <aside aria-label="Dynamic Island Cockpit Controls" className="fixed top-2 md:top-3 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ease-out" style={{ width: isIslandExpanded ? 'min(94vw, 440px)' : 'auto' }}>
-      <div onClick={() => setIsIslandExpanded(!isIslandExpanded)} className={`bg-[#06080d]/95 text-white backdrop-blur-2xl border transition-all duration-300 cursor-pointer shadow-2xl select-none ${isIslandExpanded ? 'p-4 rounded-3xl border-cyan-500/40 shadow-[0_10px_35px_rgba(0,242,254,0.25)]' : 'px-4 py-2 rounded-full border-white/10 hover:border-cyan-400/50 shadow-[0_4px_20px_rgba(0,0,0,0.8)]' }`}>
-        {isIslandExpanded ? (
-          <ExpandedView lastZohoScanTime={lastZohoScanTime} isScanning={isScanning} />
-        ) : (
-          <CollapsedView />
-        )}
+    <div
+      data-testid="dynamic-island-hud"
+      className="k-safe-top k-landscape-compact relative z-50 border-b border-[var(--k-line)]/60 bg-[var(--k-bg)]/95 px-2.5 py-1.5 backdrop-blur-2xl"
+    >
+      {/* 3-Column Non-Overlapping Dynamic Island Geometry:
+          [FLUX 2D/3D Orb on LEFT] | [Dynamic Island Capsule CENTER] | [LIFE SCANNING 2D/3D Radar on RIGHT] */}
+      <div className="mx-auto grid max-w-[1540px] grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-3">
+        {/* LEFT OF DYNAMIC ISLAND — FLUX 2D/3D INDICATOR */}
+        <div className="flex justify-end min-w-0">
+          <button
+            type="button"
+            onClick={handleFluxClick}
+            data-testid="dynamic-island-flux-left"
+            title="Open Flux AI & Sourcing Intelligence"
+            className="group inline-flex max-w-full items-center gap-1.5 rounded-full border border-cyan-400/25 bg-[#0a0f18]/90 px-2 py-1 text-left shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition-all hover:border-cyan-400/60 hover:bg-[#0e1624] active:scale-[0.98] sm:gap-2 sm:px-2.5"
+          >
+            <FluxMotionOrb
+              active={animateMotion}
+              intense={isFluxActive || isScanning}
+              offline={!isOnline}
+              reducedMotion={reducedMotion}
+              size={24}
+            />
+            <span className="min-w-0 leading-none">
+              <span className="flex items-center gap-1 text-[9px] font-extrabold tracking-[0.1em] text-cyan-300 sm:text-[10px] sm:tracking-[0.12em]">
+                FLUX
+                <span
+                  className="inline-block h-1.5 w-1.5 rounded-full"
+                  style={{
+                    backgroundColor: !isOnline ? '#fbbf24' : isFluxActive ? '#a78bfa' : '#22d3ee',
+                    boxShadow: !isOnline ? '0 0 8px #fbbf24' : '0 0 8px #22d3ee',
+                  }}
+                />
+              </span>
+              <span className="mt-0.5 hidden text-[8px] font-mono uppercase tracking-[0.08em] text-slate-300/80 sm:block">
+                {!isOnline ? 'Offline cache' : isFluxActive ? 'Thinking' : 'AI Ready'}
+              </span>
+            </span>
+          </button>
+        </div>
+
+        {/* CENTER — DYNAMIC ISLAND CAPSULE (iPhone 16 Pro width proportions, never overlaps flanks) */}
+        <button
+          type="button"
+          onClick={() => setIsIslandExpanded(!isIslandExpanded)}
+          data-testid="dynamic-island-capsule"
+          aria-expanded={isIslandExpanded}
+          aria-label="Toggle Dynamic Island Cockpit"
+          className="k-island-breathe relative flex h-[34px] w-[104px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-[#04060b] px-2.5 text-white transition-all duration-300 hover:border-cyan-400/50 sm:w-[132px] sm:px-3"
+        >
+          <img src="/karm-symbol-white.png" alt="" className="h-3.5 w-3.5 shrink-0 object-contain sm:h-4 sm:w-4" />
+          <span className="k-mono truncate text-[8px] font-semibold uppercase tracking-[0.12em] text-slate-100 sm:text-[8.5px] sm:tracking-[0.14em]">
+            {!isOnline ? 'OFFLINE' : isScanning ? 'SYNCING' : isStandalone ? 'PWA LIVE' : 'ṚTA OS'}
+          </span>
+        </button>
+
+        {/* RIGHT OF DYNAMIC ISLAND — LIFE SCANNING 2D/3D INDICATOR */}
+        <div className="flex justify-start min-w-0">
+          <button
+            type="button"
+            onClick={handleLifeScanClick}
+            data-testid="dynamic-island-lifescan-right"
+            title="Trigger Live Telemetry & Zoho Life Scan"
+            className="group inline-flex max-w-full items-center gap-1.5 rounded-full border border-teal-400/25 bg-[#091316]/90 px-2 py-1 text-left shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition-all hover:border-teal-400/60 hover:bg-[#0d1c20] active:scale-[0.98] sm:gap-2 sm:px-2.5"
+          >
+            <span className="min-w-0 leading-none text-right">
+              <span className="flex items-center justify-end gap-1 text-[9px] font-extrabold tracking-[0.08em] text-teal-300 sm:text-[10px] sm:tracking-[0.1em]">
+                <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                  {[0, 1, 2].map((pole) => (
+                    <span
+                      key={pole}
+                      className="h-1 w-1 rounded-full transition-colors duration-200"
+                      style={{
+                        backgroundColor: !isOnline
+                          ? '#fbbf24'
+                          : activePole === pole
+                            ? '#2dd4bf'
+                            : 'rgba(148,163,184,0.35)',
+                      }}
+                    />
+                  ))}
+                </span>
+                <span className="truncate">LIFE SCAN</span>
+              </span>
+              <span className="mt-0.5 hidden text-[8px] font-mono uppercase tracking-[0.08em] text-slate-300/80 sm:block">
+                {!isOnline ? 'Paused' : isScanning ? 'Scanning' : 'Live'}
+              </span>
+            </span>
+            <LifeScanMotionRadar
+              active={animateMotion}
+              intense={isScanning}
+              offline={!isOnline}
+              reducedMotion={reducedMotion}
+              size={24}
+            />
+          </button>
+        </div>
       </div>
 
-      {toast && <ToastNotification toast={toast} onDismiss={() => setToast(null)} />}
-    </aside>
+      {/* EXPANDED DYNAMIC ISLAND COCKPIT POPOVER (anchored below strip, never hides header nav) */}
+      {isIslandExpanded ? (
+        <>
+          <button
+            type="button"
+            className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-[2px]"
+            onClick={() => setIsIslandExpanded(false)}
+            aria-label="Close Dynamic Island Cockpit"
+            tabIndex={-1}
+          />
+          <div
+            role="dialog"
+            aria-label="Dynamic Island Cockpit"
+            className="k-fade fixed left-1/2 top-[calc(env(safe-area-inset-top)+52px)] z-[80] w-[min(94vw,440px)] -translate-x-1/2 rounded-3xl border border-cyan-400/35 bg-[#060911]/95 p-4 text-white shadow-[0_18px_50px_rgba(0,0,0,0.75)] backdrop-blur-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2.5">
+                <FluxMotionOrb active={animateMotion} intense={isFluxActive} offline={!isOnline} reducedMotion={reducedMotion} size={32} />
+                <div>
+                  <div className="flex items-center gap-1.5 text-[12px] font-bold tracking-tight">
+                    <span>ṚTA Dynamic Cockpit</span>
+                    <span className="rounded-full bg-cyan-500/20 px-1.5 py-0.5 text-[8.5px] font-mono text-cyan-300">
+                      {isStandalone ? 'PWA' : 'WEB'}
+                    </span>
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-400">
+                    {source === 'live' ? 'Zoho Live' : source === 'practice' ? 'Practice Mode' : 'Demo Workspace'} · Last scan: {lastZohoScanTime}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsIslandExpanded(false)}
+                className="rounded-xl border border-white/10 p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
+                aria-label="Collapse cockpit"
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+              <div className="flex items-center gap-3">
+                <KarmLogoParticle size={48} onInteraction={!reducedMotion} />
+                <div className="text-[11px]">
+                  <div className="font-semibold text-cyan-200 flex items-center gap-1.5">
+                    <Sparkles size={12} /> Flux Neural Layer
+                  </div>
+                  <div className="mt-0.5 text-[10px] text-slate-400">
+                    Ask ledger, sourcing, or document questions
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleFluxClick}
+                className="inline-flex items-center gap-1 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1.5 text-[10.5px] font-semibold text-cyan-200 hover:bg-cyan-500/25"
+              >
+                Open Flux <ArrowUpRight size={12} />
+              </button>
+            </div>
+
+            <div className="mt-2.5 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+              <div className="flex items-center gap-3">
+                <LifeScanMotionRadar active={animateMotion} intense={isScanning} offline={!isOnline} reducedMotion={reducedMotion} size={36} />
+                <div className="text-[11px]">
+                  <div className="font-semibold text-teal-200 flex items-center gap-1.5">
+                    {isOnline ? <Radio size={12} /> : <WifiOff size={12} className="text-amber-400" />}
+                    Life Scanning Telemetry
+                  </div>
+                  <div className="mt-0.5 text-[10px] text-slate-400">
+                    {isOnline ? (isScanning ? 'Scanning Zoho Books & site feeds…' : '3-phase heartbeat nominal') : 'Offline cache active'}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleLifeScanClick}
+                disabled={isScanning}
+                className="inline-flex items-center gap-1 rounded-xl border border-teal-400/40 bg-teal-500/15 px-2.5 py-1.5 text-[10.5px] font-semibold text-teal-200 hover:bg-teal-500/25 disabled:opacity-50"
+              >
+                <RefreshCw size={11} className={isScanning ? 'k-spin' : ''} /> Scan
+              </button>
+            </div>
+
+            <form onSubmit={handleQuickSubmit} className="mt-3 flex items-center gap-2 rounded-2xl border border-white/15 bg-black/50 p-2">
+              <Activity size={14} className="ml-1 shrink-0 text-cyan-300" />
+              <input
+                value={quickPrompt}
+                onChange={(e) => setQuickPrompt(e.target.value)}
+                placeholder="Ask Flux or run quick sourcing query..."
+                className="w-full bg-transparent text-[11.5px] text-white outline-none placeholder:text-slate-500"
+              />
+              <button
+                type="submit"
+                className="shrink-0 rounded-xl bg-cyan-400 px-3 py-1.5 text-[10.5px] font-bold text-slate-950 hover:bg-cyan-300"
+              >
+                Ask
+              </button>
+            </form>
+          </div>
+        </>
+      ) : null}
+    </div>
   );
 };
 

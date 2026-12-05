@@ -68,6 +68,10 @@ export interface AppContextType {
   reducedMotion: boolean;
   setReducedMotion: (val: boolean) => void;
   isStandalone: boolean;
+  isForeground: boolean;
+  notificationPermission: NotificationPermission | 'unsupported';
+  requestNotificationPermission: () => Promise<NotificationPermission | 'unsupported'>;
+  sendLocalNotification: (title: string, body: string) => Promise<boolean>;
 }
 
 const AUTO_LOCK_MS = 5 * 60 * 1000; // 5 minutes
@@ -99,6 +103,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeMode);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      const nextColor =
+        themeMode === 'studio' || themeMode === 'day'
+          ? '#eee8f5'
+          : themeMode === 'classic'
+            ? '#0a0906'
+            : '#07070b';
+      metaTheme.setAttribute('content', nextColor);
+    }
   }, [themeMode]);
 
   const [isStarfishOpen, setIsStarfishOpen] = useState(false);
@@ -141,15 +155,94 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isSpotlightOpen, setIsSpotlightOpen] = useState<boolean>(false);
   const [isLocked, setIsLocked] = useState<boolean>(false);
   const [isIslandExpanded, setIsIslandExpanded] = useState<boolean>(false);
-  const [reducedMotion, setReducedMotion] = useState<boolean>(false);
-  const [isStandalone] = useState<boolean>(() => window.matchMedia('(display-mode: standalone)').matches);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  });
+  const [isStandalone, setIsStandalone] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const nav = window.navigator as Navigator & { standalone?: boolean };
+    return Boolean(window.matchMedia?.('(display-mode: standalone)').matches || nav.standalone === true);
+  });
+  const [isForeground, setIsForeground] = useState<boolean>(() =>
+    typeof document === 'undefined' ? true : !document.hidden,
+  );
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? window.Notification.permission : 'unsupported',
+  );
   const autoLockTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastActivityAtRef = useRef<number>(Date.now());
 
   const resetAutoLockTimer = useCallback(() => {
+    lastActivityAtRef.current = Date.now();
     if (autoLockTimeoutRef.current) clearTimeout(autoLockTimeoutRef.current);
     autoLockTimeoutRef.current = setTimeout(() => {
       setIsLocked(true);
     }, AUTO_LOCK_MS);
+  }, []);
+
+  useEffect(() => {
+    const mql = window.matchMedia?.('(display-mode: standalone)');
+    const onDisplayChange = () => {
+      const nav = window.navigator as Navigator & { standalone?: boolean };
+      setIsStandalone(Boolean(mql?.matches || nav.standalone === true));
+    };
+    mql?.addEventListener?.('change', onDisplayChange);
+
+    const onVisibility = () => {
+      const visible = !document.hidden;
+      setIsForeground(visible);
+      if (visible && !isLocked && Date.now() - lastActivityAtRef.current >= AUTO_LOCK_MS) {
+        setIsLocked(true);
+      }
+    };
+    const onPageShow = () => {
+      setIsForeground(true);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pageshow', onPageShow);
+
+    return () => {
+      mql?.removeEventListener?.('change', onDisplayChange);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [isLocked]);
+
+  const requestNotificationPermission = useCallback(async (): Promise<NotificationPermission | 'unsupported'> => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setNotificationPermission('unsupported');
+      return 'unsupported';
+    }
+    try {
+      const result = await window.Notification.requestPermission();
+      setNotificationPermission(result);
+      return result;
+    } catch {
+      return notificationPermission;
+    }
+  }, [notificationPermission]);
+
+  const sendLocalNotification = useCallback(async (title: string, body: string): Promise<boolean> => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return false;
+    if (window.Notification.permission !== 'granted') return false;
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && typeof reg.showNotification === 'function') {
+          await reg.showNotification(title, {
+            body,
+            icon: '/karm-icon-192.png',
+            badge: '/karm-icon-192.png',
+          });
+          return true;
+        }
+      }
+      new window.Notification(title, { body, icon: '/karm-icon-192.png' });
+      return true;
+    } catch {
+      return false;
+    }
   }, []);
 
   useEffect(() => {
@@ -450,7 +543,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         charts: CHARTS,
         reducedMotion,
         setReducedMotion,
-        isStandalone
+        isStandalone,
+        isForeground,
+        notificationPermission,
+        requestNotificationPermission,
+        sendLocalNotification
       }}
     >
       {children}

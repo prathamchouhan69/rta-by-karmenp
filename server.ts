@@ -551,6 +551,7 @@ async function main() {
   app.use('/flux', gatewayHandler);
   app.get('/readyz', gatewayHandler);
 
+  const server = http.createServer(app);
   let closeFrontend = async () => {};
   const webRoot = resolve('apps/web');
   const distDir = resolve('apps/web/dist');
@@ -593,7 +594,7 @@ async function main() {
       root: webRoot,
       server: {
         middlewareMode: true,
-        hmr: false,
+        hmr: { server },
       },
       appType: 'spa',
     });
@@ -601,7 +602,6 @@ async function main() {
     closeFrontend = () => vite.close();
   }
 
-  const server = http.createServer(app);
   await new Promise<void>((resolveListen, rejectListen) => {
     const onError = (err: Error) => rejectListen(err);
     server.once('error', onError);

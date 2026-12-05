@@ -34,6 +34,7 @@ import { cx, dueLabel, inrCompact, timeStamp } from './format';
 import { Avatar, Button, Chip, IconButton, Modal, Ring, Toast } from './ui';
 import { useApp } from '../context/AppContext';
 import { GlobalQuickAction } from './components/GlobalQuickAction';
+import { DynamicIsland } from '../components/layout/DynamicIsland';
 import { OfflineIndicator, PWAInstallButton } from '../components/InstallPrompt';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { clampAppBadgeCount, shouldShowHeaderOfflineStatus } from '../lib/pwa-helpers';
@@ -659,7 +660,8 @@ const Topbar: React.FC<{
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--k-line)] bg-[var(--k-bg)]/82 backdrop-blur-2xl">
-      <div className="flex h-[64px] items-center gap-3 px-4 md:px-6">
+      <DynamicIsland />
+      <div className="flex h-[58px] items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-6">
         <button
           onClick={onMenu}
           className="k-icon-btn lg:!hidden"
@@ -852,7 +854,7 @@ const SessionLock: React.FC = () => {
 const MobileNav: React.FC<{ onMore: () => void }> = ({ onMore }) => {
   const { route, navigate } = useRouter();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--k-line)] bg-[var(--k-bg)]/92 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl lg:hidden" aria-label="Primary navigation">
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--k-line)] bg-[var(--k-bg)]/92 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl lg:hidden" aria-label="Primary navigation">
       <div className="flex h-[62px] items-center justify-around">
         {MOBILE_ITEMS.map((item) => {
           const active = route.key === item.key;

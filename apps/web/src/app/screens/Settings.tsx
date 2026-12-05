@@ -62,7 +62,18 @@ const Switch: React.FC<{ checked: boolean; onChange: (value: boolean) => void; l
 );
 
 export const SettingsScreen: React.FC = () => {
-  const { themeMode, setThemeMode, isLocked, setIsLocked, reducedMotion, setReducedMotion } = useApp();
+  const {
+    themeMode,
+    setThemeMode,
+    isLocked,
+    setIsLocked,
+    reducedMotion,
+    setReducedMotion,
+    isStandalone,
+    notificationPermission,
+    requestNotificationPermission,
+    sendLocalNotification,
+  } = useApp();
   const { mode, organization, signOut, exitDemo } = useAuth();
   const { source, refresh, loading, ledgerConnected, live, snapshot, notify } = useWorkspace();
   const docSystem = useDocumentSystem();
@@ -437,7 +448,56 @@ export const SettingsScreen: React.FC = () => {
                 </div>
                 <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5">
                   <Smartphone size={13} className="text-[var(--k-t3)]" />
-                  <span className="text-[9px] k-faint">This session · {browserLabel} · Bhopal · synced {snapshot.syncedAt}</span>
+                  <span className="text-[9px] k-faint">
+                    This session · {browserLabel} · {isStandalone ? 'Installed PWA standalone' : 'Web browser'} · Bhopal · synced {snapshot.syncedAt}
+                  </span>
+                </div>
+              </Panel>
+
+              <Panel className="p-5">
+                <SectionHead
+                  eyebrow="Notifications & PWA"
+                  title="System alerts & standalone display."
+                  subtitle="On iPhone, web notifications require iOS 16.4+ and adding ṚTA by KARM to the Home Screen."
+                />
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5">
+                  <div>
+                    <div className="text-[11px] font-semibold text-[var(--k-t1)]">
+                      Notification permission:{' '}
+                      <span className="k-mono text-[var(--k-cyan)]">{notificationPermission}</span>
+                    </div>
+                    <div className="mt-0.5 text-[9.5px] k-faint">
+                      {notificationPermission === 'unsupported'
+                        ? 'Notifications require an installed Home Screen PWA on iPhone or a desktop browser.'
+                        : notificationPermission === 'granted'
+                          ? 'Active — overdue invoices, expiry alerts and scan updates can notify this device.'
+                          : 'Grant permission to receive local/PWA status notifications.'}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {notificationPermission === 'granted' ? (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          void sendLocalNotification('ṚTA by KARM', 'Live telemetry & Zoho Books alerts are active.');
+                        }}
+                      >
+                        Send test alert
+                      </Button>
+                    ) : notificationPermission !== 'unsupported' ? (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => {
+                          void requestNotificationPermission().then((res) => {
+                            notify(`Notification permission: ${res}`, res === 'granted' ? 'success' : 'info');
+                          });
+                        }}
+                      >
+                        Enable alerts
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
               </Panel>
             </>
