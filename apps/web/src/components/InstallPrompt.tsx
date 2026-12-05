@@ -202,7 +202,7 @@ export const OfflineIndicator: React.FC = () => {
       role="status"
       aria-live="polite"
       data-testid="network-status-banner"
-      className="sticky top-[64px] z-[39] border-b border-[var(--k-line)] px-4 py-2 text-[11px] font-medium backdrop-blur-xl md:px-6"
+      className="border-t border-[var(--k-line)] px-4 py-2 text-[11px] font-medium md:px-6"
       style={{
         background: isOnline ? 'var(--k-cyan-soft)' : 'var(--k-amber-soft)',
         color: isOnline ? 'var(--k-cyan)' : 'var(--k-amber)',

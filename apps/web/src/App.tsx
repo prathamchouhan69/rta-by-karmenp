@@ -1,10 +1,11 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { AuthProvider, useAuth } from './app/auth';
 import { RouterProvider, useRouter } from './app/router';
 import { WorkspaceProvider } from './app/workspace';
 import { Shell } from './app/Shell';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { startWebVitalsMonitor } from './lib/web-vitals';
 
 const LoginScreen = lazy(() =>
   import('./app/screens/Login').then((mod) => ({ default: mod.LoginScreen })),
@@ -47,6 +48,9 @@ const FluxScreen = lazy(() =>
 );
 const SettingsScreen = lazy(() =>
   import('./app/screens/Settings').then((mod) => ({ default: mod.SettingsScreen })),
+);
+const WebVitalsScreen = lazy(() =>
+  import('./app/screens/WebVitals').then((mod) => ({ default: mod.WebVitalsScreen })),
 );
 
 const BootSplash: React.FC = () => {
@@ -145,6 +149,8 @@ const ScreenSwitch: React.FC = () => {
       return <FluxScreen />;
     case 'settings':
       return <SettingsScreen />;
+    case 'vitals':
+      return <WebVitalsScreen />;
     case 'today':
     case 'login':
     default:
@@ -180,16 +186,22 @@ const Gate: React.FC = () => {
   return <AuthenticatedWorkspace />;
 };
 
-export const App: React.FC = () => (
-  <ErrorBoundary>
-    <AppProvider>
-      <AuthProvider>
-        <RouterProvider>
-          <Gate />
-        </RouterProvider>
-      </AuthProvider>
-    </AppProvider>
-  </ErrorBoundary>
-);
+export const App: React.FC = () => {
+  useEffect(() => {
+    startWebVitalsMonitor();
+  }, []);
+
+  return (
+    <ErrorBoundary>
+      <AppProvider>
+        <AuthProvider>
+          <RouterProvider>
+            <Gate />
+          </RouterProvider>
+        </AuthProvider>
+      </AppProvider>
+    </ErrorBoundary>
+  );
+};
 
 export default App;

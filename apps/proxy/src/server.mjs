@@ -102,16 +102,20 @@ app.use('*', async (c, next) => {
   await next();
 });
 
-app.use('/api/v1/*', async (c, next) => {
-  const isHealth = c.req.path === '/api/v1/health';
-  const isLogin = c.req.path === '/api/v1/auth/session' && c.req.method === 'POST';
-  const isSignout = c.req.path === '/api/v1/auth/signout' && c.req.method === 'POST';
-  if (isHealth || isLogin || isSignout || !config.auth.required) return next();
+function readSessionToken(c) {
   const authorization = c.req.header('Authorization') ?? '';
   const bearerToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
   const cookieHeader = c.req.header('Cookie') ?? '';
-  const cookieToken = cookieHeader.split('; ').find(c => c.startsWith('karm_session='))?.split('=')[1] ?? '';
-  const token = bearerToken || cookieToken;
+  const cookieToken = cookieHeader.split('; ').find(cookie => cookie.startsWith('karm_session='))?.split('=')[1] ?? '';
+  return bearerToken || cookieToken;
+}
+
+app.use('/api/v1/*', async (c, next) => {
+  const isHealth = c.req.path === '/api/v1/health';
+  const isSession = c.req.path === '/api/v1/auth/session' && (c.req.method === 'GET' || c.req.method === 'POST');
+  const isSignout = c.req.path === '/api/v1/auth/signout' && c.req.method === 'POST';
+  if (isHealth || isSession || isSignout || !config.auth.required) return next();
+  const token = readSessionToken(c);
   if (!config.auth.verifyToken(token)) return failure(c, 401, 'AUTHENTICATION_REQUIRED', 'Sign in to use this API');
   await next();
 });
@@ -139,6 +143,18 @@ app.get('/api/v1/health', async (c) => {
       service: 'karm-proxy',
       authenticated: config.auth.required,
       zohoConfigured: config.mode === 'live'
+    }
+  });
+});
+
+app.get('/api/v1/auth/session', (c) => {
+  const token = readSessionToken(c);
+  const authenticated = config.auth.required ? config.auth.verifyToken(token) : false;
+  return c.json({
+    ok: true,
+    data: {
+      authenticated,
+      authRequired: config.auth.required,
     }
   });
 });

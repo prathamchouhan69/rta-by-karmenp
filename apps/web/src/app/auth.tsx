@@ -68,9 +68,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       try {
-        const health = await api.health();
+        const session = await api.session();
         if (cancelled) return;
-        if (health.authenticated) {
+        if (session.authenticated) {
           const org = await api.organization();
           if (cancelled) return;
           setMode(org.mode === 'live' ? 'live' : 'practice');

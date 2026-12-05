@@ -68,6 +68,7 @@ export const SettingsScreen: React.FC = () => {
   const [googleConnected, setGoogleConnected] = useState<boolean>(() => Boolean(getAccessToken()));
   const [googleUser, setGoogleUser] = useState<User | null>(() => getFirebaseUser());
   const [signOutModalOpen, setSignOutModalOpen] = useState(false);
+  const [versionTaps, setVersionTaps] = useState(0);
   const studio = themeMode === 'studio' || themeMode === 'day';
 
   useEffect(() => {
@@ -563,11 +564,24 @@ export const SettingsScreen: React.FC = () => {
                       watched.
                     </p>
                   </div>
-                  <div className="text-right">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = versionTaps + 1;
+                      if (next >= 5) {
+                        setVersionTaps(0);
+                        navigate('vitals');
+                      } else {
+                        setVersionTaps(next);
+                      }
+                    }}
+                    className="text-right rounded-lg p-1 transition-colors hover:bg-[var(--k-inset)]"
+                    aria-label="Application version 2.4.0"
+                  >
                     <div className="k-mono text-[8px] uppercase tracking-[0.12em] k-faint">version</div>
                     <div className="mt-1 k-num text-[18px] font-semibold text-[var(--k-t1)]">2.4.0</div>
                     <div className="mt-0.5 text-[9px] k-faint">Bhopal · 2026</div>
-                  </div>
+                  </button>
                 </div>
               </Panel>
 

@@ -625,7 +625,7 @@ const Topbar: React.FC<{
   const { route, navigate } = useRouter();
   const { snapshot, source, loading, refresh } = useWorkspace();
   const { organization } = useAuth();
-  const { isLocked, setIsLocked, themeMode } = useApp();
+  const { setIsLocked, themeMode } = useApp();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const clock = useIstClock();
@@ -794,7 +794,7 @@ const Topbar: React.FC<{
         </div>
       </div>
       <LiveTicker />
-      {isLocked ? <SessionLock /> : null}
+      <OfflineIndicator />
     </header>
   );
 };
@@ -943,11 +943,17 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSheet, setMobileSheet] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const { isLocked } = useApp();
   const { toast } = useWorkspace();
-  const { route } = useRouter();
+  const { route, navigate } = useRouter();
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'v') {
+        event.preventDefault();
+        navigate('vitals');
+        return;
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setSearchOpen(true);
@@ -955,7 +961,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     setMobileSheet(false);
@@ -973,14 +979,13 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((value) => !value)}
       />
-      <div className={cx('min-h-screen transition-[padding] duration-300', sidebarCollapsed ? 'lg:pl-[84px]' : 'lg:pl-[266px]')}>
+      <div className={cx('min-h-screen min-w-0 overflow-x-clip transition-[padding] duration-300', sidebarCollapsed ? 'lg:pl-[84px]' : 'lg:pl-[266px]')}>
         <Topbar
           onMenu={() => setMobileSheet(true)}
           onSearch={() => setSearchOpen(true)}
           onToggleSidebar={() => setSidebarCollapsed((value) => !value)}
           sidebarCollapsed={sidebarCollapsed}
         />
-        <OfflineIndicator />
         <main id="main-content" className="k-safe-bottom px-4 py-5 md:px-6 md:py-6 xl:px-8">
           <div className="mx-auto w-full max-w-[1540px]">{children}</div>
           <footer className="mx-auto mt-10 flex w-full max-w-[1540px] flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] pt-4 text-[9px] text-[var(--k-t3)]">
@@ -993,6 +998,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
       <MobileSheet open={mobileSheet} onClose={() => setMobileSheet(false)} />
       <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
       <GlobalQuickAction />
+      {isLocked ? <SessionLock /> : null}
       {toast ? <Toast message={toast.message} tone={toast.tone} /> : null}
     </div>
   );

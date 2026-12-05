@@ -29,6 +29,7 @@ const VALID: RouteKey[] = [
   'workspace',
   'flux',
   'settings',
+  'vitals',
   'login',
 ];
 

@@ -227,6 +227,10 @@ export const api = {
     return request('/health');
   },
 
+  session(): Promise<{ authenticated: boolean; authRequired: boolean }> {
+    return request('/auth/session');
+  },
+
   invoices(): Promise<RawInvoice[]> {
     return request<RawInvoice[]>('/invoices?per_page=200');
   },

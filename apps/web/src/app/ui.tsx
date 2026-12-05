@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowDownRight, ArrowUpRight, Minus, X } from 'lucide-react';
 import type { Kpi, Tone } from './types';
 import { cx, inrCompact, initials } from './format';
@@ -416,8 +417,8 @@ export const Modal: React.FC<{
 
   if (!open) return null;
 
-  return (
-    <div className="fixed inset-0 z-[120] flex" role="dialog" aria-modal="true" aria-label={title}>
+  const modalNode = (
+    <div className={cx('fixed inset-0 z-[120] flex', !side && 'p-4')} role="dialog" aria-modal="true" aria-label={title}>
       <button
         className="absolute inset-0 bg-black/65 backdrop-blur-sm"
         onClick={onClose}
@@ -446,6 +447,8 @@ export const Modal: React.FC<{
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 };
 
 export const Toast: React.FC<{ message: string; tone: 'success' | 'warning' | 'info' }> = ({ message, tone }) => (

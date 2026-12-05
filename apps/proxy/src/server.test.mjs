@@ -70,6 +70,13 @@ describe('practice API', () => {
       ok: true,
       data: { mode: 'mock', service: 'karm-proxy', authenticated: false, zohoConfigured: false }
     });
+
+    const session = await app.request('/api/v1/auth/session');
+    assert.equal(session.status, 200);
+    assert.deepEqual(await session.json(), {
+      ok: true,
+      data: { authenticated: false, authRequired: false }
+    });
   });
 
   it('preserves API 404s', async () => {

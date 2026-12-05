@@ -29,6 +29,10 @@ describe('remote API authentication contract', () => {
     const health = await app.request('/api/v1/health');
     assert.equal((await health.json()).data.authenticated, true);
 
+    const sessionBefore = await app.request('/api/v1/auth/session');
+    assert.equal(sessionBefore.status, 200);
+    assert.deepEqual((await sessionBefore.json()).data, { authenticated: false, authRequired: true });
+
     const unauthenticated = await app.request('/api/v1/contacts');
     assert.equal(unauthenticated.status, 401);
 
@@ -47,6 +51,11 @@ describe('remote API authentication contract', () => {
     assert.equal(login.status, 200);
     const token = extractToken(login);
     assert.ok(token);
+
+    const sessionAfter = await app.request('/api/v1/auth/session', { headers: { Authorization: `Bearer ${token}` } });
+    assert.equal(sessionAfter.status, 200);
+    assert.deepEqual((await sessionAfter.json()).data, { authenticated: true, authRequired: true });
+
     const authorized = await app.request('/api/v1/contacts', { headers: { Authorization: `Bearer ${token}` } });
     assert.equal(authorized.status, 200);
     assert.equal((await authorized.json()).data.length, 37);

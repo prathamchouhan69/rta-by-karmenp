@@ -29,6 +29,7 @@ export type RouteKey =
   | 'workspace'
   | 'flux'
   | 'settings'
+  | 'vitals'
   | 'login';
 
 export interface NavItem {
@@ -76,6 +77,7 @@ export const ROUTE_LABELS: Record<RouteKey, string> = {
   workspace: 'Google Workspace',
   flux: 'Flux AI',
   settings: 'Settings',
+  vitals: 'Web Vitals',
   login: 'Sign in',
 };
 
