@@ -39,3 +39,8 @@ export function formatOfflineDuration(offlineSinceMs: number | null, nowMs: numb
   const hours = Math.floor(mins / 60);
   return `${hours}h ${mins % 60}m`;
 }
+
+export function shouldShowHeaderOfflineStatus(navigatorOnLine: boolean | undefined): boolean {
+  return navigatorOnLine === false;
+}
+

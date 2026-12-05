@@ -35,7 +35,8 @@ import { Avatar, Button, Chip, IconButton, Modal, Ring, Toast } from './ui';
 import { useApp } from '../context/AppContext';
 import { GlobalQuickAction } from './components/GlobalQuickAction';
 import { OfflineIndicator, PWAInstallButton } from '../components/InstallPrompt';
-import { clampAppBadgeCount } from '../lib/pwa-helpers';
+import { useNetworkStatus } from '../hooks/useNetworkStatus';
+import { clampAppBadgeCount, shouldShowHeaderOfflineStatus } from '../lib/pwa-helpers';
 
 const ROUTE_ICONS: Record<string, LucideIcon> = {
   today: LayoutDashboard,
@@ -628,6 +629,8 @@ const Topbar: React.FC<{
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const clock = useIstClock();
+  const { isOnline } = useNetworkStatus();
+  const showOfflineIndicator = shouldShowHeaderOfflineStatus(isOnline);
   const isLightTheme = themeMode === 'studio' || themeMode === 'day';
   const alerts = snapshot.gates.filter((gate) => gate.severity === 'critical').length + snapshot.invoices.filter((invoice) => invoice.status === 'overdue').length;
   const operatorFullName = snapshot.operator === 'Karmen' ? 'Karmen Parmar' : snapshot.operator;
@@ -681,6 +684,21 @@ const Topbar: React.FC<{
         </div>
 
         <div className="ml-auto flex items-center gap-2">
+          {showOfflineIndicator ? (
+            <span
+              role="status"
+              aria-live="polite"
+              data-testid="shell-offline-indicator"
+              title="Browser is offline"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-2 py-1 text-[var(--k-amber)]"
+            >
+              <span className="k-dot" aria-hidden="true" />
+              <span className="k-mono text-[8.5px] uppercase tracking-[0.14em] text-[var(--k-t2)]">
+                offline
+              </span>
+            </span>
+          ) : null}
+
           <button
             onClick={onSearch}
             className="group flex h-9 items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 text-[var(--k-t3)] transition-colors hover:border-[var(--k-line-strong)] hover:text-[var(--k-t2)]"

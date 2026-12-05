@@ -6,6 +6,7 @@ import {
   formatOfflineDuration,
   isIosSafariUserAgent,
   isStandaloneDisplayMode,
+  shouldShowHeaderOfflineStatus,
 } from './pwa-helpers.ts';
 
 test('isStandaloneDisplayMode respects display-mode media query and iOS navigator.standalone', () => {
@@ -53,3 +54,10 @@ test('formatOfflineDuration formats seconds, minutes, and hours clearly', () => 
   assert.equal(formatOfflineDuration(0, 185_000), '3m');
   assert.equal(formatOfflineDuration(0, 3_720_000), '1h 2m');
 });
+
+test('shouldShowHeaderOfflineStatus only shows when navigator.onLine is explicitly false', () => {
+  assert.equal(shouldShowHeaderOfflineStatus(false), true);
+  assert.equal(shouldShowHeaderOfflineStatus(true), false);
+  assert.equal(shouldShowHeaderOfflineStatus(undefined), false);
+});
+
