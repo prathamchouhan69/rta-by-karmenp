@@ -25,6 +25,11 @@ import type {
   SourceMode,
   WorkspaceSnapshot,
 } from './types';
+import {
+  detectSourcingIntent,
+  loadLocalSourcingState,
+  runLocalDemoSourcingSearch,
+} from '../lib/sourcing-helpers';
 
 interface Toast {
   id: number;
@@ -46,7 +51,15 @@ interface WorkspaceContextValue {
   addDocument: (document: DocumentRecord) => void;
   messages: FluxMessage[];
   asking: boolean;
-  askFlux: (message: string) => Promise<void>;
+  askFlux: (
+    message: string,
+    options?: {
+      imageBase64?: string;
+      imageMimeType?: string;
+      scope?: 'india' | 'global' | 'both';
+      previewUrl?: string;
+    },
+  ) => Promise<void>;
   clearConversation: () => void;
   toast: Toast | null;
   notify: (message: string, tone?: Toast['tone']) => void;
@@ -66,6 +79,7 @@ function makeAssistantMessage(
   content: string,
   confidence: FluxMessage['confidence'] = 'medium',
   evidence: string[] = [],
+  sourcing?: Record<string, unknown>,
 ): FluxMessage {
   return {
     id: `flux-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -74,6 +88,7 @@ function makeAssistantMessage(
     time: timeStamp(),
     confidence,
     evidence,
+    ...(sourcing ? { sourcing } : {}),
   };
 }
 
@@ -253,8 +268,16 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const askFlux = useCallback(
-    async (message: string) => {
-      const trimmed = message.trim();
+    async (
+      message: string,
+      options?: {
+        imageBase64?: string;
+        imageMimeType?: string;
+        scope?: 'india' | 'global' | 'both';
+        previewUrl?: string;
+      },
+    ) => {
+      const trimmed = message.trim() || (options?.imageBase64 ? 'Identify this uploaded product and find India & global suppliers' : '');
       if (!trimmed || asking) return;
 
       const userMessage: FluxMessage = {
@@ -262,8 +285,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         role: 'user',
         content: trimmed,
         time: timeStamp(),
+        ...(options?.previewUrl ? { imagePreview: options.previewUrl } : {}),
       };
-      const pending = makeAssistantMessage('Reading the live record set…', undefined, []);
+      const pending = makeAssistantMessage('Reading the live record set & supplier channels…', undefined, []);
       pending.pending = true;
       setMessages((previous) => [...previous, userMessage, pending]);
       setAsking(true);
@@ -273,8 +297,27 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setAsking(false);
       };
 
-      if (mode === 'demo') {
-        await new Promise((resolve) => setTimeout(resolve, 900));
+      if (mode === 'demo' || authMethod === 'google') {
+        await new Promise((resolve) => setTimeout(resolve, 420));
+        if (detectSourcingIntent(trimmed) || options?.imageBase64) {
+          const localState = loadLocalSourcingState();
+          const result = runLocalDemoSourcingSearch(
+            { productName: trimmed, hasImage: Boolean(options?.imageBase64) },
+            localState.memory,
+          );
+          finish(
+            makeAssistantMessage(
+              result.brief.formattedText,
+              'medium',
+              ['Demo sourcing engine', 'IndiaMART & Justdial links', 'Repeat-order memory'],
+              {
+                parsed: { itemName: trimmed, deliveryCity: 'Bhopal' },
+                ...result,
+              },
+            ),
+          );
+          return;
+        }
         const lower = trimmed.toLowerCase();
         const insight =
           snapshot.insights.find((item) => {
@@ -287,9 +330,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         finish(
           makeAssistantMessage(
             insight?.answer ??
-              'I can only answer from the records currently loaded in this demo workspace. Try asking about cash, overdue invoices, dispatch, compliance gates, fleet, or a project.',
+              'I can only answer from the records currently loaded in this workspace. Try asking about cash, overdue invoices, dispatch, compliance gates, or start a product sourcing enquiry.',
             insight?.confidence ?? 'medium',
-            insight?.evidence ?? ['Demo workspace'],
+            insight?.evidence ?? ['Workspace'],
           ),
         );
         return;
@@ -300,15 +343,20 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           .filter((item) => !item.pending)
           .slice(-8)
           .map((item) => ({ role: item.role, content: item.content }) as const);
-        const answer = await api.ask(trimmed, [...history]);
+        const answer = await api.ask(trimmed, [...history], options ? {
+          imageBase64: options.imageBase64,
+          imageMimeType: options.imageMimeType,
+          scope: options.scope,
+        } : undefined);
         const evidence = (answer.evidence ?? [])
-          .map((item) => item.label || item.detail || item.source || '')
+          .map((item) => item.title || item.label || item.detail || item.source || '')
           .filter(Boolean);
         finish(
           makeAssistantMessage(
             answer.answer,
             answer.confidence ?? 'low',
             evidence.length ? evidence : ['KARM workspace records'],
+            answer.sourcing,
           ),
         );
       } catch (err) {
@@ -323,7 +371,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         );
       }
     },
-    [asking, messages, mode, snapshot.insights],
+    [asking, authMethod, messages, mode, snapshot.insights],
   );
 
   const clearConversation = useCallback(() => {

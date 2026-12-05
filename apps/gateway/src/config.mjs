@@ -105,7 +105,7 @@ export function gatewaySettings(env = process.env) {
     trustProxy: env.TRUST_PROXY === 'true',
     metricsToken: env.METRICS_TOKEN || '',
     timeoutMs: integer(env.GATEWAY_UPSTREAM_TIMEOUT_MS, 60_000),
-    bodyLimit: integer(env.GATEWAY_BODY_LIMIT_BYTES, 2 * 1024 * 1024),
+    bodyLimit: integer(env.GATEWAY_BODY_LIMIT_BYTES, 6 * 1024 * 1024),
     rateLimitMax: integer(env.GATEWAY_RATE_LIMIT_MAX, 600),
     rateLimitWindowMs: integer(env.GATEWAY_RATE_LIMIT_WINDOW_MS, 60_000),
     rateLimitEnabled: env.GATEWAY_RATE_LIMIT !== 'false',

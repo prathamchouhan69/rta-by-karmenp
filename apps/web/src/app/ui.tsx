@@ -340,6 +340,19 @@ const STATUS_TONE: Record<string, Tone> = {
   inbound: 'violet',
   outbound: 'amber',
   steady: 'neutral',
+  new: 'violet',
+  awaiting_reply: 'amber',
+  quotation_received: 'cyan',
+  negotiating: 'amber',
+  approved: 'cyan',
+  rejected: 'rose',
+  ordered: 'cyan',
+  closed: 'neutral',
+  watching: 'cyan',
+  triggered: 'amber',
+  acknowledged: 'neutral',
+  paused: 'neutral',
+  pending_approval: 'amber',
 };
 
 export const StatusChip: React.FC<{ status: InvoiceLikeStatus; label?: string; className?: string }> = ({

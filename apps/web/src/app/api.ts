@@ -4,6 +4,18 @@ import type {
   InvoiceStatus,
   RiskLevel,
 } from './types';
+import type {
+  DocumentCategory,
+  EnquiryStatus,
+  SourcingAlert,
+  SourcingDoc,
+  SourcingEnquiry,
+  SourcingOverview,
+  SourcingRfqBundle,
+  SourcingSearchResult,
+  SourcingSupplier,
+  SupplierScorecardMetrics,
+} from '../lib/sourcing-helpers';
 
 const API_BASE = '/api/v1';
 let sessionToken: string | null = null;
@@ -122,11 +134,12 @@ export interface FluxAnswer {
   dataSources?: Array<{ name: string; source: string }>;
   limitations?: string[];
   recommendedActions?: string[];
-  evidence?: Array<{ label?: string; detail?: string; source?: string }>;
+  evidence?: Array<{ title?: string; label?: string; detail?: string; source?: string }>;
   health?: { score?: number; riskLevel?: string; summary?: string; nextBestAction?: string };
   engine?: { name?: string; reason?: string };
   source?: string;
   modelConfigured?: boolean;
+  sourcing?: Record<string, unknown>;
 }
 
 export interface FluxBriefing {
@@ -263,10 +276,219 @@ export const api = {
     return request<FluxStatus>('/flux/status');
   },
 
-  ask(message: string, history: Array<{ role: 'user' | 'assistant'; content: string }> = []): Promise<FluxAnswer> {
+  ask(
+    message: string,
+    history: Array<{ role: 'user' | 'assistant'; content: string }> = [],
+    options?: { imageBase64?: string | undefined; imageMimeType?: string | undefined; scope?: 'india' | 'global' | 'both' | undefined },
+  ): Promise<FluxAnswer> {
     return request<FluxAnswer>('/flux/ask', {
       method: 'POST',
-      body: JSON.stringify({ message, history }),
+      signal: AbortSignal.timeout(60000),
+      body: JSON.stringify({ message, history, ...(options ?? {}) }),
+    });
+  },
+
+  sourcingOverview(): Promise<SourcingOverview> {
+    return request<SourcingOverview>('/flux/sourcing/overview');
+  },
+
+  sourcingSearch(payload: {
+    productName?: string;
+    brand?: string;
+    model?: string;
+    specification?: string;
+    quantity?: number | null;
+    unit?: string;
+    budget?: number | null;
+    deliveryCity?: string;
+    deliveryDate?: string;
+    language?: 'english' | 'hinglish' | 'hindi';
+    scope?: 'india' | 'global' | 'both';
+    imageBase64?: string;
+    imageMimeType?: string;
+  }): Promise<SourcingSearchResult> {
+    return request<SourcingSearchResult>('/flux/sourcing/search', {
+      method: 'POST',
+      signal: AbortSignal.timeout(60000),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  sourcingIdentifyImage(payload: {
+    imageBase64: string;
+    imageMimeType: string;
+    productName?: string;
+    deliveryCity?: string;
+    scope?: 'india' | 'global' | 'both';
+  }): Promise<SourcingSearchResult> {
+    return request<SourcingSearchResult>('/flux/sourcing/identify-image', {
+      method: 'POST',
+      signal: AbortSignal.timeout(60000),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  sourcingCreateEnquiry(payload: {
+    itemName: string;
+    brand?: string | undefined;
+    model?: string | undefined;
+    specification?: string | undefined;
+    quantity?: number | undefined;
+    unit?: string | undefined;
+    budget?: number | null | undefined;
+    deliveryCity?: string | undefined;
+    deliveryDate?: string | undefined;
+    requestedBy?: string | undefined;
+    followUpDate?: string | undefined;
+    notes?: string | undefined;
+    language?: 'english' | 'hinglish' | 'hindi' | undefined;
+    draftMessage?: string | undefined;
+    shortlist?: SourcingEnquiry['shortlist'];
+  }): Promise<SourcingEnquiry> {
+    return request<SourcingEnquiry>('/flux/sourcing/enquiries', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  sourcingUpdateEnquiryStatus(
+    id: string,
+    payload: { status?: EnquiryStatus; selectedSupplier?: string; followUpDate?: string; notes?: string },
+  ): Promise<SourcingEnquiry> {
+    return request<SourcingEnquiry>(`/flux/sourcing/enquiries/${encodeURIComponent(id)}/status`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  sourcingAddQuotation(
+    id: string,
+    payload: {
+      supplierName: string;
+      itemPrice: number;
+      quantity?: number;
+      discount?: number;
+      gstPercent?: number;
+      freight?: number;
+      packing?: number;
+      insurance?: number;
+      customsDuty?: number;
+      deliveryTime?: string;
+      paymentTerms?: string;
+      warranty?: string;
+      priceStatus?: 'Confirmed' | 'Estimated';
+    },
+  ): Promise<SourcingEnquiry> {
+    return request<SourcingEnquiry>(`/flux/sourcing/enquiries/${encodeURIComponent(id)}/quotations`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  sourcingGenerateRfq(
+    id: string,
+    suppliers: SourcingEnquiry['shortlist'],
+  ): Promise<{ enquiry: SourcingEnquiry; bundle: SourcingRfqBundle }> {
+    return request<{ enquiry: SourcingEnquiry; bundle: SourcingRfqBundle }>(
+      `/flux/sourcing/enquiries/${encodeURIComponent(id)}/rfq`,
+      { method: 'POST', body: JSON.stringify({ suppliers }) },
+    );
+  },
+
+  sourcingDispatchEnquiry(
+    id: string,
+    payload: { confirmed: boolean; channel: 'Email' | 'WhatsApp' | 'Website Portal'; recipient: string; message: string; approvedBy?: string },
+  ): Promise<SourcingEnquiry> {
+    return request<SourcingEnquiry>(`/flux/sourcing/enquiries/${encodeURIComponent(id)}/dispatch`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  sourcingLogReply(
+    id: string,
+    payload: { channel: string; sender: string; summary: string; nextStatus?: EnquiryStatus },
+  ): Promise<SourcingEnquiry> {
+    return request<SourcingEnquiry>(`/flux/sourcing/enquiries/${encodeURIComponent(id)}/reply`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  sourcingApproveEnquiry(
+    id: string,
+    payload: { decision: 'approve' | 'reject'; approvedBy?: string; comment?: string },
+  ): Promise<SourcingEnquiry> {
+    return request<SourcingEnquiry>(`/flux/sourcing/enquiries/${encodeURIComponent(id)}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  sourcingCreateAlert(payload: {
+    itemName: string;
+    targetPriceInr?: number | null;
+    deliveryCity?: string;
+  }): Promise<SourcingAlert> {
+    return request<SourcingAlert>('/flux/sourcing/alerts', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  sourcingUpdateAlertStatus(
+    id: string,
+    status: 'watching' | 'triggered' | 'acknowledged' | 'paused',
+  ): Promise<SourcingAlert> {
+    return request<SourcingAlert>(`/flux/sourcing/alerts/${encodeURIComponent(id)}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ status }),
+    });
+  },
+
+  sourcingSaveSupplier(payload: {
+    supplier_id?: string;
+    supplierName: string;
+    city?: string;
+    state?: string;
+    country?: string;
+    marketplace?: string;
+    verified?: boolean;
+    gstin?: string;
+    contactPhone?: string;
+    contactEmail?: string;
+    sourceUrl?: string | null;
+    specialties?: string[];
+    scorecard?: SupplierScorecardMetrics;
+  }): Promise<SourcingSupplier> {
+    return request<SourcingSupplier>('/flux/sourcing/suppliers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  sourcingSaveDoc(payload: {
+    category: DocumentCategory;
+    title: string;
+    supplierName?: string;
+    enquiryId?: string;
+    referenceNumber?: string;
+    fileUrl?: string | null;
+    notes?: string;
+  }): Promise<SourcingDoc> {
+    return request<SourcingDoc>('/flux/sourcing/docs', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  sourcingUpdateConfig(payload: {
+    approvalThresholdInr: number;
+    defaultDeliveryCity?: string | undefined;
+  }): Promise<{ approvalThresholdInr: number; defaultDeliveryCity?: string }> {
+    return request('/flux/sourcing/config', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     });
   },
 };

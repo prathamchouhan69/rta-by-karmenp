@@ -1,7 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 
-const idKeys = { taxes: 'tax_id' };
+const idKeys = {
+  taxes: 'tax_id',
+  sourcing_enquiries: 'enquiry_id',
+  sourcing_suppliers: 'supplier_id',
+  sourcing_alerts: 'alert_id',
+  sourcing_memory: 'memory_id',
+  sourcing_docs: 'doc_id',
+  sourcing_searches: 'search_id',
+  sourcing_settings: 'setting_id',
+};
 const fingerprint = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 export async function createPostgresStore(databaseUrl, seed, injectedPool) {

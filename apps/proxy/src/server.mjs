@@ -8,6 +8,22 @@ import { convertMeasurementText } from './measurements.mjs';
 import { createStore } from './store.mjs';
 import { createWriteApprovalToken, isValidWriteApproval } from './write-approval.mjs';
 import { ZohoApiError, ZohoBooksClient, selectZohoOrganization, validateZohoConfig } from './zoho-client.mjs';
+import { runGroundedProductSearch, validateUploadedImage } from './gemini-sourcing.mjs';
+import {
+  DEFAULT_APPROVAL_THRESHOLD_INR,
+  DOCUMENT_CATEGORIES,
+  ENQUIRY_STATUSES,
+  calculateLandedCost,
+  detectSourcingIntent,
+  formatInrDisplay,
+  generateEnquiryMessage,
+  generateRfqBundle,
+  parseSourcingPrompt,
+  requiresOwnerApproval,
+  round2,
+  sanitizeExternalUrl,
+  scoreSupplier,
+} from './sourcing-engine.mjs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -293,14 +309,19 @@ app.get('/api/v1/flux/briefing', async (c) => {
 });
 
 app.post('/api/v1/flux/ask', async (c) => {
-  const body = await readBody(c);
+  const body = await readBody(c, false, 6_000_000);
   if (!body.ok) return failure(c, body.status, body.code, body.message);
-  if (typeof body.value.message !== 'string' || body.value.message.trim().length < 2 || body.value.message.trim().length > 500) {
+  const rawMessage = typeof body.value.message === 'string' ? body.value.message.trim() : '';
+  const hasImage = typeof body.value.imageBase64 === 'string' && body.value.imageBase64.length > 0;
+  if (!hasImage && (rawMessage.length < 2 || rawMessage.length > 500)) {
     return failure(c, 422, 'INVALID_MESSAGE', 'message must contain 2 to 500 characters');
   }
+  if (rawMessage.length > 500) {
+    return failure(c, 422, 'INVALID_MESSAGE', 'message must contain 500 characters or fewer');
+  }
 
-  const message = body.value.message.trim();
-  const measurement = convertMeasurementText(message);
+  const message = rawMessage || 'Identify this uploaded product and find India & global suppliers';
+  const measurement = rawMessage ? convertMeasurementText(message) : null;
   if (measurement) {
     await store.recordAudit({
       action: 'flux_measurement_conversion',
@@ -325,6 +346,81 @@ app.post('/api/v1/flux/ask', async (c) => {
       },
     });
   }
+
+  if (detectSourcingIntent(message) || hasImage) {
+    const validImage = hasImage
+      ? validateUploadedImage(body.value.imageBase64, body.value.imageMimeType || 'image/jpeg')
+      : { ok: true, value: null };
+    if (!validImage.ok) return failure(c, 422, 'INVALID_IMAGE', validImage.message);
+
+    const parsed = parseSourcingPrompt(message);
+    const memoryList = (await store.list('sourcing_memory', { per_page: 200 })).sourcing_memory ?? [];
+    const memoryMatches = findMemoryMatches(memoryList, parsed.itemName);
+    const threshold = await getSourcingThreshold();
+    const searchResult = await runGroundedProductSearch({
+      productName: parsed.itemName,
+      quantity: parsed.quantity,
+      unit: parsed.unit,
+      deliveryCity: parsed.deliveryCity,
+      budget: parsed.budget,
+      language: parsed.language,
+      scope: ['india', 'global', 'both'].includes(body.value.scope) ? body.value.scope : 'both',
+      image: validImage.value,
+    }, memoryMatches);
+
+    await store.create('sourcing_searches', {
+      query: parsed.itemName,
+      deliveryCity: parsed.deliveryCity,
+      scope: body.value.scope || 'both',
+      resultCount: searchResult.suppliers.length,
+      searchedAt: new Date().toISOString(),
+      imageSearch: Boolean(validImage.value),
+      dataOrigin: searchResult.aiConfigured ? 'grounded_web' : 'local_links',
+    });
+    await store.recordAudit({ action: 'flux_sourcing_ask', resource: 'flux_sourcing', result: 'success' });
+
+    const approvalRequired = requiresOwnerApproval(parsed.budget, threshold);
+    const groundedSources = searchResult.groundingSources.slice(0, 6).map((s) => ({
+      name: s.title,
+      source: s.url,
+    }));
+
+    return c.json({
+      ok: true,
+      data: {
+        answer: searchResult.brief.formattedText,
+        confidence: searchResult.suppliers.length ? 'high' : 'medium',
+        dataSources: groundedSources.length
+          ? groundedSources
+          : [{ name: 'Flux Sourcing Marketplace Registry', source: 'IndiaMART, Justdial, TradeIndia, ExportersIndia, Amazon Business, Alibaba, Google' }],
+        limitations: searchResult.brief.sections.missingInformationOrRisks,
+        recommendedActions: [searchResult.brief.sections.nextAction],
+        draft: searchResult.brief.sections.draftEnquiryMessage,
+        approval: {
+          required: approvalRequired,
+          status: 'requires_human_confirmation',
+          reason: approvalRequired
+            ? `Budget (${formatInrDisplay(parsed.budget)}) meets/exceeds owner approval threshold (${formatInrDisplay(threshold)}). Human approval required before sending RFQ or ordering.`
+            : 'Explicit human review and approval are required before sending any WhatsApp, Email, or portal enquiry.',
+        },
+        source: 'Flux Sourcing Intelligence',
+        modelConfigured: searchResult.aiConfigured,
+        evidence: searchResult.suppliers.slice(0, 6).map((sup) => ({
+          title: `${sup.supplierName} — ${sup.priceDisplay} [${sup.priceStatus}]`,
+          recordId: sup.id,
+          source: sup.sourceUrl || sup.marketplace,
+        })),
+        scope: 'Global & India Product Sourcing',
+        sourcing: {
+          parsed,
+          requiresApproval: approvalRequired,
+          thresholdInr: threshold,
+          ...searchResult,
+        },
+      },
+    });
+  }
+
   const data = await loadFluxBriefing();
   const result = buildFluxAnswer(message, data, body.value.context);
 
@@ -345,6 +441,564 @@ app.post('/api/v1/flux/ask', async (c) => {
       health: result.health,
     },
   });
+});
+
+app.get('/api/v1/flux/sourcing/overview', async (c) => {
+  return c.json({ ok: true, data: await buildSourcingOverview() });
+});
+
+app.post('/api/v1/flux/sourcing/search', async (c) => {
+  const body = await readBody(c, false, 6_000_000);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const v = body.value;
+  const hasImage = typeof v.imageBase64 === 'string' && v.imageBase64.length > 0;
+  const productName = typeof v.productName === 'string' ? v.productName.trim() : '';
+  const brand = typeof v.brand === 'string' ? v.brand.trim() : '';
+  const model = typeof v.model === 'string' ? v.model.trim() : '';
+  const specification = typeof v.specification === 'string' ? v.specification.trim() : '';
+
+  if (!hasImage && [productName, brand, model, specification].join('').trim().length < 2) {
+    return failure(c, 422, 'INVALID_SEARCH', 'Enter product name/brand/model/spec or upload a product photo');
+  }
+
+  const validImage = hasImage
+    ? validateUploadedImage(v.imageBase64, v.imageMimeType || 'image/jpeg')
+    : { ok: true, value: null };
+  if (!validImage.ok) return failure(c, 422, 'INVALID_IMAGE', validImage.message);
+
+  const memoryList = (await store.list('sourcing_memory', { per_page: 200 })).sourcing_memory ?? [];
+  const memoryMatches = findMemoryMatches(memoryList, [productName, brand, model].filter(Boolean).join(' '));
+  const quantity = Number.isFinite(Number(v.quantity)) && Number(v.quantity) > 0 ? Number(v.quantity) : null;
+  const budget = Number.isFinite(Number(v.budget)) && Number(v.budget) > 0 ? Number(v.budget) : null;
+  const deliveryCity = typeof v.deliveryCity === 'string' && v.deliveryCity.trim() ? v.deliveryCity.trim() : 'Bhopal';
+  const scope = ['india', 'global', 'both'].includes(v.scope) ? v.scope : 'both';
+
+  const result = await runGroundedProductSearch({
+    productName,
+    brand,
+    model,
+    specification,
+    quantity,
+    unit: typeof v.unit === 'string' && v.unit.trim() ? v.unit.trim() : 'units',
+    budget,
+    deliveryCity,
+    deliveryDate: typeof v.deliveryDate === 'string' ? v.deliveryDate.trim() : '',
+    language: v.language === 'hinglish' || v.language === 'hindi' ? v.language : 'english',
+    scope,
+    image: validImage.value,
+  }, memoryMatches);
+
+  await store.create('sourcing_searches', {
+    query: productName || result.identifiedProduct?.name || [brand, model].filter(Boolean).join(' ') || 'Image Search',
+    deliveryCity,
+    scope,
+    resultCount: result.suppliers.length,
+    searchedAt: new Date().toISOString(),
+    imageSearch: Boolean(validImage.value),
+    dataOrigin: result.aiConfigured ? 'grounded_web' : 'local_links',
+  });
+
+  // Check active price alerts when numeric grounded prices exist
+  const pricedSuppliers = result.suppliers.filter((s) => typeof s.numericPrice === 'number' && s.numericPrice > 0);
+  if (pricedSuppliers.length && productName) {
+    const lowest = Math.min(...pricedSuppliers.map((s) => s.numericPrice));
+    const alerts = (await store.list('sourcing_alerts', { per_page: 200 })).sourcing_alerts ?? [];
+    for (const alert of alerts) {
+      if (!alert.active) continue;
+      if (String(alert.itemName || '').toLowerCase().includes(productName.toLowerCase()) && Number(alert.targetPriceInr) >= lowest) {
+        await store.update('sourcing_alerts', alert.alert_id, {
+          status: 'triggered',
+          lastCheckedAt: new Date().toISOString(),
+          triggerReason: `Listing found at ${formatInrDisplay(lowest)} vs target ${formatInrDisplay(alert.targetPriceInr)}.`,
+        });
+      }
+    }
+  }
+
+  await store.recordAudit({ action: 'sourcing_search', resource: 'flux_sourcing', result: 'success' });
+  return c.json({ ok: true, data: result });
+});
+
+app.post('/api/v1/flux/sourcing/identify-image', async (c) => {
+  const body = await readBody(c, false, 6_000_000);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const v = body.value;
+  if (typeof v.imageBase64 !== 'string' || !v.imageBase64.trim()) {
+    return failure(c, 422, 'MISSING_IMAGE', 'Upload a PNG, JPEG, or WEBP product photo');
+  }
+  const validImage = validateUploadedImage(v.imageBase64, v.imageMimeType || 'image/jpeg');
+  if (!validImage.ok) return failure(c, 422, 'INVALID_IMAGE', validImage.message);
+
+  const memoryList = (await store.list('sourcing_memory', { per_page: 200 })).sourcing_memory ?? [];
+  const hint = typeof v.productName === 'string' ? v.productName.trim() : '';
+  const memoryMatches = hint ? findMemoryMatches(memoryList, hint) : [];
+  const deliveryCity = typeof v.deliveryCity === 'string' && v.deliveryCity.trim() ? v.deliveryCity.trim() : 'Bhopal';
+
+  const result = await runGroundedProductSearch({
+    productName: hint,
+    deliveryCity,
+    scope: ['india', 'global', 'both'].includes(v.scope) ? v.scope : 'both',
+    image: validImage.value,
+  }, memoryMatches);
+
+  await store.create('sourcing_searches', {
+    query: result.identifiedProduct?.name || hint || 'Photo Identification',
+    deliveryCity,
+    scope: v.scope || 'both',
+    resultCount: result.suppliers.length,
+    searchedAt: new Date().toISOString(),
+    imageSearch: true,
+    dataOrigin: result.aiConfigured ? 'grounded_web' : 'local_links',
+  });
+  await store.recordAudit({ action: 'sourcing_image_identify', resource: 'flux_sourcing', result: 'success' });
+  return c.json({ ok: true, data: result });
+});
+
+app.post('/api/v1/flux/sourcing/enquiries', async (c) => {
+  const body = await readBody(c);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const v = body.value;
+  const itemName = typeof v.itemName === 'string' ? v.itemName.trim() : '';
+  if (itemName.length < 2 || itemName.length > 160) {
+    return failure(c, 422, 'INVALID_ENQUIRY', 'itemName must contain 2 to 160 characters');
+  }
+
+  const existingList = (await store.list('sourcing_enquiries', { per_page: 200 })).sourcing_enquiries ?? [];
+  const year = new Date().getFullYear();
+  const maxSeq = existingList.reduce((max, row) => {
+    const match = String(row.enquiryNumber || row.enquiry_id || '').match(/ENQ-\d{4}-(\d{4})/);
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  const enquiryNumber = `ENQ-${year}-${String(maxSeq + 1).padStart(4, '0')}`;
+
+  const quantity = Number.isFinite(Number(v.quantity)) && Number(v.quantity) > 0 ? Number(v.quantity) : 1;
+  const unit = typeof v.unit === 'string' && v.unit.trim() ? v.unit.trim() : 'units';
+  const budget = Number.isFinite(Number(v.budget)) && Number(v.budget) > 0 ? round2(v.budget) : null;
+  const deliveryCity = typeof v.deliveryCity === 'string' && v.deliveryCity.trim() ? v.deliveryCity.trim() : 'Bhopal';
+  const deliveryDate = typeof v.deliveryDate === 'string' ? v.deliveryDate.trim() : '';
+  const threshold = await getSourcingThreshold();
+  const requiresApproval = requiresOwnerApproval(budget, threshold);
+
+  const shortlist = Array.isArray(v.shortlist)
+    ? v.shortlist.slice(0, 20).map((s) => ({
+        supplierId: String(s.supplierId || s.id || ''),
+        supplierName: String(s.supplierName || 'Supplier'),
+        city: String(s.city || ''),
+        state: String(s.state || ''),
+        country: String(s.country || 'India'),
+        contactPhone: String(s.contactPhone || ''),
+        contactEmail: String(s.contactEmail || ''),
+        sourceUrl: sanitizeExternalUrl(s.sourceUrl),
+        priceStatus: String(s.priceStatus || 'Not available'),
+        numericPrice: Number.isFinite(Number(s.numericPrice)) ? Number(s.numericPrice) : null,
+      }))
+    : [];
+
+  const draftMessage = typeof v.draftMessage === 'string' && v.draftMessage.trim()
+    ? v.draftMessage.trim()
+    : generateEnquiryMessage({
+        itemName,
+        brand: v.brand,
+        model: v.model,
+        specification: v.specification,
+        quantity,
+        unit,
+        deliveryCity,
+        deliveryDate,
+        budget,
+        language: v.language || 'english',
+      });
+
+  const created = await store.create('sourcing_enquiries', {
+    enquiryNumber,
+    date: new Date().toISOString().slice(0, 10),
+    requestedBy: typeof v.requestedBy === 'string' && v.requestedBy.trim() ? v.requestedBy.trim() : 'Procurement Desk',
+    itemName,
+    brand: typeof v.brand === 'string' ? v.brand.trim() : '',
+    model: typeof v.model === 'string' ? v.model.trim() : '',
+    specification: typeof v.specification === 'string' ? v.specification.trim() : '',
+    quantity,
+    unit,
+    budget,
+    deliveryCity,
+    deliveryDate,
+    status: 'New',
+    selectedSupplier: shortlist[0]?.supplierName || null,
+    bestQuotedPrice: null,
+    bestQuotedPriceFormatted: 'Not available',
+    requiresApproval,
+    approvalStatus: requiresApproval ? 'pending_approval' : 'not_required',
+    followUpDate: typeof v.followUpDate === 'string' && isValidDate(v.followUpDate) ? v.followUpDate : '',
+    notes: typeof v.notes === 'string' ? v.notes.trim() : '',
+    dataOrigin: v.dataOrigin === 'practice' ? 'practice' : 'workspace',
+    shortlist,
+    quotations: [],
+    communications: [],
+    draftMessage,
+    rfqs: [],
+  });
+
+  await store.recordAudit({ action: 'sourcing_enquiry_created', resource: 'sourcing_enquiries', resource_id: created.enquiry_id, result: 'success' });
+  return c.json({ ok: true, data: created }, 201);
+});
+
+app.post('/api/v1/flux/sourcing/enquiries/:id/status', async (c) => {
+  const id = c.req.param('id');
+  const body = await readBody(c);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const existing = await findEnquiryById(id);
+  if (!existing) return failure(c, 404, 'NOT_FOUND', 'Enquiry not found');
+
+  const v = body.value;
+  if (v.status !== undefined && !ENQUIRY_STATUSES.includes(v.status)) {
+    return failure(c, 422, 'INVALID_ENQUIRY_STATUS', `status must be one of: ${ENQUIRY_STATUSES.join(', ')}`);
+  }
+
+  const patch = {};
+  if (v.status !== undefined) patch.status = v.status;
+  if (typeof v.selectedSupplier === 'string') patch.selectedSupplier = v.selectedSupplier.trim() || null;
+  if (typeof v.notes === 'string') patch.notes = v.notes.trim();
+  if (typeof v.followUpDate === 'string') patch.followUpDate = v.followUpDate.trim();
+
+  const updated = await store.update('sourcing_enquiries', existing.enquiry_id, patch);
+  if (patch.status === 'Ordered' || patch.status === 'Approved') {
+    await upsertRepeatMemory(updated);
+  }
+  await store.recordAudit({ action: 'sourcing_enquiry_status_updated', resource: 'sourcing_enquiries', resource_id: existing.enquiry_id, result: 'success' });
+  return c.json({ ok: true, data: updated });
+});
+
+app.post('/api/v1/flux/sourcing/enquiries/:id/quotations', async (c) => {
+  const id = c.req.param('id');
+  const body = await readBody(c);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const existing = await findEnquiryById(id);
+  if (!existing) return failure(c, 404, 'NOT_FOUND', 'Enquiry not found');
+
+  const v = body.value;
+  const supplierName = typeof v.supplierName === 'string' ? v.supplierName.trim() : '';
+  const itemPrice = Number(v.itemPrice);
+  if (!supplierName || !Number.isFinite(itemPrice) || itemPrice <= 0) {
+    return failure(c, 422, 'INVALID_QUOTATION', 'supplierName and positive itemPrice are required');
+  }
+
+  const quantity = Number.isFinite(Number(v.quantity)) && Number(v.quantity) > 0 ? Number(v.quantity) : (existing.quantity || 1);
+  const landed = calculateLandedCost({
+    itemPrice,
+    quantity,
+    discount: v.discount,
+    gstPercent: v.gstPercent ?? 18,
+    freight: v.freight ?? 0,
+    packing: v.packing ?? 0,
+    insurance: v.insurance ?? 0,
+    customsDuty: v.customsDuty ?? 0,
+  });
+
+  const quote = {
+    quoteId: `qt-${Date.now().toString(36)}`,
+    supplierName,
+    itemPrice: landed.unitPrice,
+    quantity: landed.quantity,
+    discount: landed.discount,
+    gstPercent: landed.gstPercent,
+    freight: landed.freight,
+    packing: landed.packing,
+    insurance: landed.insurance,
+    customsDuty: landed.customsDuty,
+    totalLandedCost: landed.totalLandedCost,
+    perUnitLandedCost: landed.perUnitLandedCost,
+    deliveryTime: typeof v.deliveryTime === 'string' && v.deliveryTime.trim() ? v.deliveryTime.trim() : 'Not specified',
+    paymentTerms: typeof v.paymentTerms === 'string' && v.paymentTerms.trim() ? v.paymentTerms.trim() : 'Standard 30 days',
+    warranty: typeof v.warranty === 'string' && v.warranty.trim() ? v.warranty.trim() : 'Manufacturer standard',
+    priceStatus: ['Confirmed', 'Estimated'].includes(v.priceStatus) ? v.priceStatus : 'Confirmed',
+    recordedAt: new Date().toISOString(),
+  };
+
+  const quotations = [...(Array.isArray(existing.quotations) ? existing.quotations : []), quote];
+  const bestQuote = [...quotations].sort((a, b) => Number(a.totalLandedCost) - Number(b.totalLandedCost))[0];
+  const threshold = await getSourcingThreshold();
+  const requiresApproval = requiresOwnerApproval(bestQuote.totalLandedCost, threshold);
+  const nextStatus = ['New', 'Sent', 'Awaiting Reply'].includes(existing.status) ? 'Quotation Received' : existing.status;
+
+  const updated = await store.update('sourcing_enquiries', existing.enquiry_id, {
+    quotations,
+    bestQuotedPrice: bestQuote.totalLandedCost,
+    bestQuotedPriceFormatted: formatInrDisplay(bestQuote.totalLandedCost),
+    selectedSupplier: existing.selectedSupplier || bestQuote.supplierName,
+    status: nextStatus,
+    requiresApproval,
+    approvalStatus: requiresApproval ? (existing.approvalStatus === 'approved' ? 'approved' : 'pending_approval') : 'not_required',
+  });
+
+  // Trigger quotation-received alerts
+  const alerts = (await store.list('sourcing_alerts', { per_page: 200 })).sourcing_alerts ?? [];
+  for (const alert of alerts) {
+    if (!alert.active) continue;
+    if (String(existing.itemName || '').toLowerCase().includes(String(alert.itemName || '').toLowerCase())) {
+      await store.update('sourcing_alerts', alert.alert_id, {
+        status: 'triggered',
+        lastCheckedAt: new Date().toISOString(),
+        triggerReason: `Quotation received from ${supplierName}: ${formatInrDisplay(landed.totalLandedCost)} landed cost.`,
+      });
+    }
+  }
+
+  await store.recordAudit({ action: 'sourcing_quotation_added', resource: 'sourcing_enquiries', resource_id: existing.enquiry_id, result: 'success' });
+  return c.json({ ok: true, data: updated }, 201);
+});
+
+app.post('/api/v1/flux/sourcing/enquiries/:id/rfq', async (c) => {
+  const id = c.req.param('id');
+  const body = await readBody(c, true);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const existing = await findEnquiryById(id);
+  if (!existing) return failure(c, 404, 'NOT_FOUND', 'Enquiry not found');
+
+  const suppliers = Array.isArray(body.value.suppliers) && body.value.suppliers.length
+    ? body.value.suppliers
+    : (Array.isArray(existing.shortlist) ? existing.shortlist : []);
+  if (!suppliers.length) {
+    return failure(c, 422, 'NO_SUPPLIERS', 'Select at least one supplier to generate a batch RFQ');
+  }
+
+  const bundle = generateRfqBundle({ enquiry: existing, suppliers });
+  const rfqs = [bundle, ...(Array.isArray(existing.rfqs) ? existing.rfqs : [])].slice(0, 20);
+  const updated = await store.update('sourcing_enquiries', existing.enquiry_id, { rfqs });
+  await store.recordAudit({ action: 'sourcing_rfq_generated', resource: 'sourcing_enquiries', resource_id: existing.enquiry_id, result: 'success' });
+  return c.json({ ok: true, data: { enquiry: updated, bundle } }, 201);
+});
+
+app.post('/api/v1/flux/sourcing/enquiries/:id/dispatch', async (c) => {
+  const id = c.req.param('id');
+  const body = await readBody(c);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const existing = await findEnquiryById(id);
+  if (!existing) return failure(c, 404, 'NOT_FOUND', 'Enquiry not found');
+
+  const v = body.value;
+  if (v.confirmed !== true) {
+    return failure(c, 428, 'CONFIRMATION_REQUIRED', 'Human review and confirmed: true are required before sending any enquiry or WhatsApp/Email message.');
+  }
+
+  const channel = ['Email', 'WhatsApp', 'Website Portal'].includes(v.channel) ? v.channel : 'Email';
+  const recipient = typeof v.recipient === 'string' && v.recipient.trim() ? v.recipient.trim() : (existing.selectedSupplier || 'Shortlisted supplier');
+  const messageBody = typeof v.message === 'string' && v.message.trim() ? v.message.trim() : existing.draftMessage;
+
+  const entry = {
+    commId: `comm-${Date.now().toString(36)}`,
+    channel,
+    direction: 'outbound',
+    recipient,
+    approvedBy: typeof v.approvedBy === 'string' && v.approvedBy.trim() ? v.approvedBy.trim() : 'Workspace Owner',
+    timestamp: new Date().toISOString(),
+    summary: messageBody.slice(0, 600),
+  };
+
+  const communications = [entry, ...(Array.isArray(existing.communications) ? existing.communications : [])];
+  const nextStatus = existing.status === 'New' ? 'Sent' : existing.status;
+  const updated = await store.update('sourcing_enquiries', existing.enquiry_id, {
+    communications,
+    status: nextStatus,
+    draftMessage: messageBody,
+  });
+
+  await store.recordAudit({ action: `sourcing_enquiry_dispatched_${channel.toLowerCase().replace(/\s+/g, '_')}`, resource: 'sourcing_enquiries', resource_id: existing.enquiry_id, result: 'success' });
+  return c.json({ ok: true, data: updated });
+});
+
+app.post('/api/v1/flux/sourcing/enquiries/:id/reply', async (c) => {
+  const id = c.req.param('id');
+  const body = await readBody(c);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const existing = await findEnquiryById(id);
+  if (!existing) return failure(c, 404, 'NOT_FOUND', 'Enquiry not found');
+
+  const v = body.value;
+  const summary = typeof v.summary === 'string' ? v.summary.trim() : '';
+  if (!summary || summary.length > 2000) {
+    return failure(c, 422, 'INVALID_REPLY', 'Reply summary is required (1 to 2000 characters)');
+  }
+  if (v.nextStatus && !ENQUIRY_STATUSES.includes(v.nextStatus)) {
+    return failure(c, 422, 'INVALID_ENQUIRY_STATUS', `nextStatus must be one of: ${ENQUIRY_STATUSES.join(', ')}`);
+  }
+
+  const entry = {
+    commId: `comm-${Date.now().toString(36)}`,
+    channel: ['Email', 'WhatsApp', 'Phone', 'Website Portal'].includes(v.channel) ? v.channel : 'Email',
+    direction: 'inbound',
+    recipient: typeof v.sender === 'string' && v.sender.trim() ? v.sender.trim() : (existing.selectedSupplier || 'Supplier'),
+    approvedBy: 'Logged inbound reply',
+    timestamp: new Date().toISOString(),
+    summary,
+  };
+
+  const communications = [entry, ...(Array.isArray(existing.communications) ? existing.communications : [])];
+  const updated = await store.update('sourcing_enquiries', existing.enquiry_id, {
+    communications,
+    ...(v.nextStatus ? { status: v.nextStatus } : {}),
+  });
+  await store.recordAudit({ action: 'sourcing_reply_logged', resource: 'sourcing_enquiries', resource_id: existing.enquiry_id, result: 'success' });
+  return c.json({ ok: true, data: updated });
+});
+
+app.post('/api/v1/flux/sourcing/enquiries/:id/approve', async (c) => {
+  const id = c.req.param('id');
+  const body = await readBody(c);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const existing = await findEnquiryById(id);
+  if (!existing) return failure(c, 404, 'NOT_FOUND', 'Enquiry not found');
+
+  const decision = body.value.decision;
+  if (!['approve', 'reject'].includes(decision)) {
+    return failure(c, 422, 'INVALID_DECISION', 'decision must be "approve" or "reject"');
+  }
+  const approver = typeof body.value.approvedBy === 'string' && body.value.approvedBy.trim() ? body.value.approvedBy.trim() : 'Owner / Manager';
+  const comment = typeof body.value.comment === 'string' ? body.value.comment.trim() : '';
+  const approved = decision === 'approve';
+
+  const comm = {
+    commId: `comm-${Date.now().toString(36)}`,
+    channel: 'Approval Workflow',
+    direction: 'internal',
+    recipient: approver,
+    approvedBy: approver,
+    timestamp: new Date().toISOString(),
+    summary: `${approved ? 'Approved' : 'Rejected'} purchase workflow${comment ? `: ${comment}` : ''}`,
+  };
+
+  const updated = await store.update('sourcing_enquiries', existing.enquiry_id, {
+    approvalStatus: approved ? 'approved' : 'rejected',
+    status: approved ? 'Approved' : 'Rejected',
+    approvedBy: approver,
+    approvedAt: new Date().toISOString(),
+    communications: [comm, ...(Array.isArray(existing.communications) ? existing.communications : [])],
+  });
+
+  if (approved) {
+    await upsertRepeatMemory(updated);
+  }
+  await store.recordAudit({ action: approved ? 'sourcing_order_approved' : 'sourcing_order_rejected', resource: 'sourcing_enquiries', resource_id: existing.enquiry_id, result: 'success' });
+  return c.json({ ok: true, data: updated });
+});
+
+app.post('/api/v1/flux/sourcing/alerts', async (c) => {
+  const body = await readBody(c);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const v = body.value;
+  const itemName = typeof v.itemName === 'string' ? v.itemName.trim() : '';
+  if (itemName.length < 2 || itemName.length > 160) {
+    return failure(c, 422, 'INVALID_ALERT', 'itemName must contain 2 to 160 characters');
+  }
+  const targetPriceInr = Number.isFinite(Number(v.targetPriceInr)) && Number(v.targetPriceInr) > 0 ? round2(v.targetPriceInr) : null;
+  const created = await store.create('sourcing_alerts', {
+    itemName,
+    targetPriceInr,
+    deliveryCity: typeof v.deliveryCity === 'string' && v.deliveryCity.trim() ? v.deliveryCity.trim() : 'Bhopal',
+    active: true,
+    status: 'watching',
+    triggerReason: 'Watching for price drop, better supplier rating, new listing, or quotation arrival.',
+    createdAt: new Date().toISOString(),
+    lastCheckedAt: new Date().toISOString(),
+  });
+  await store.recordAudit({ action: 'sourcing_alert_created', resource: 'sourcing_alerts', resource_id: created.alert_id, result: 'success' });
+  return c.json({ ok: true, data: created }, 201);
+});
+
+app.post('/api/v1/flux/sourcing/alerts/:id/status', async (c) => {
+  const id = c.req.param('id');
+  const body = await readBody(c);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const status = body.value.status;
+  if (!['watching', 'triggered', 'acknowledged', 'paused'].includes(status)) {
+    return failure(c, 422, 'INVALID_ALERT_STATUS', 'status must be watching, triggered, acknowledged, or paused');
+  }
+  const updated = await store.update('sourcing_alerts', id, {
+    status,
+    active: status !== 'paused',
+    lastCheckedAt: new Date().toISOString(),
+  });
+  if (!updated) return failure(c, 404, 'NOT_FOUND', 'Price alert not found');
+  return c.json({ ok: true, data: updated });
+});
+
+app.post('/api/v1/flux/sourcing/suppliers', async (c) => {
+  const body = await readBody(c);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const v = body.value;
+  const supplierName = typeof v.supplierName === 'string' ? v.supplierName.trim() : '';
+  if (supplierName.length < 2 || supplierName.length > 160) {
+    return failure(c, 422, 'INVALID_SUPPLIER', 'supplierName must contain 2 to 160 characters');
+  }
+  const payload = {
+    supplierName,
+    city: typeof v.city === 'string' ? v.city.trim() : '',
+    state: typeof v.state === 'string' ? v.state.trim() : '',
+    country: typeof v.country === 'string' && v.country.trim() ? v.country.trim() : 'India',
+    isIndia: v.isIndia !== undefined ? Boolean(v.isIndia) : String(v.country || 'India').toLowerCase().includes('india'),
+    marketplace: typeof v.marketplace === 'string' && v.marketplace.trim() ? v.marketplace.trim() : 'Direct Supplier',
+    verified: Boolean(v.verified),
+    verificationStatus: v.verified ? 'Verified' : 'Unverified',
+    gstin: typeof v.gstin === 'string' ? v.gstin.trim().toUpperCase() : '',
+    contactPhone: typeof v.contactPhone === 'string' ? v.contactPhone.trim() : '',
+    contactEmail: typeof v.contactEmail === 'string' ? v.contactEmail.trim() : '',
+    sourceUrl: sanitizeExternalUrl(v.sourceUrl),
+    specialties: Array.isArray(v.specialties) ? v.specialties.map((s) => String(s).trim()).filter(Boolean) : [],
+    scorecard: isRecord(v.scorecard) ? v.scorecard : {},
+  };
+
+  let saved;
+  if (typeof v.supplier_id === 'string' && v.supplier_id.trim()) {
+    saved = await store.update('sourcing_suppliers', v.supplier_id.trim(), payload);
+    if (!saved) return failure(c, 404, 'NOT_FOUND', 'Supplier not found');
+  } else {
+    saved = await store.create('sourcing_suppliers', payload);
+  }
+  await store.recordAudit({ action: 'sourcing_supplier_saved', resource: 'sourcing_suppliers', resource_id: saved.supplier_id, result: 'success' });
+  return c.json({ ok: true, data: { ...saved, score: scoreSupplier(saved.scorecard) } }, 201);
+});
+
+app.post('/api/v1/flux/sourcing/docs', async (c) => {
+  const body = await readBody(c);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const v = body.value;
+  if (!DOCUMENT_CATEGORIES.includes(v.category)) {
+    return failure(c, 422, 'INVALID_DOC_CATEGORY', `category must be one of: ${DOCUMENT_CATEGORIES.join(', ')}`);
+  }
+  const title = typeof v.title === 'string' ? v.title.trim() : '';
+  if (title.length < 2 || title.length > 180) {
+    return failure(c, 422, 'INVALID_DOC', 'title must contain 2 to 180 characters');
+  }
+  const created = await store.create('sourcing_docs', {
+    category: v.category,
+    title,
+    supplierName: typeof v.supplierName === 'string' ? v.supplierName.trim() : '',
+    enquiryId: typeof v.enquiryId === 'string' ? v.enquiryId.trim() : '',
+    referenceNumber: typeof v.referenceNumber === 'string' ? v.referenceNumber.trim() : '',
+    fileUrl: sanitizeExternalUrl(v.fileUrl),
+    notes: typeof v.notes === 'string' ? v.notes.trim() : '',
+    uploadedAt: new Date().toISOString(),
+  });
+  await store.recordAudit({ action: 'sourcing_doc_saved', resource: 'sourcing_docs', resource_id: created.doc_id, result: 'success' });
+  return c.json({ ok: true, data: created }, 201);
+});
+
+app.post('/api/v1/flux/sourcing/config', async (c) => {
+  const body = await readBody(c);
+  if (!body.ok) return failure(c, body.status, body.code, body.message);
+  const threshold = Number(body.value.approvalThresholdInr);
+  if (!Number.isFinite(threshold) || threshold < 1000) {
+    return failure(c, 422, 'INVALID_THRESHOLD', 'approvalThresholdInr must be at least ₹1,000');
+  }
+  const patch = {
+    approvalThresholdInr: round2(threshold),
+    ...(typeof body.value.defaultDeliveryCity === 'string' && body.value.defaultDeliveryCity.trim()
+      ? { defaultDeliveryCity: body.value.defaultDeliveryCity.trim() }
+      : {}),
+    updatedAt: new Date().toISOString(),
+  };
+  const updated = await store.update('sourcing_settings', 'default', patch);
+  const saved = updated ?? await store.create('sourcing_settings', patch);
+  return c.json({ ok: true, data: saved });
 });
 
 app.get('/api/v1/tasks', async (c) => {
@@ -624,14 +1278,14 @@ app.post('/api/v1/invoices/:id/status/:status', async (c) => {
   });
 });
 
-async function readBody(c, optional = false) {
+async function readBody(c, optional = false, maxBytes = 1_000_000) {
   const contentType = c.req.header('Content-Type') ?? '';
   if (optional && !contentType) return { ok: true, value: {} };
   if (!contentType.toLowerCase().includes('application/json')) {
     return { ok: false, status: 415, code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Send a JSON request body' };
   }
   const contentLength = Number(c.req.header('Content-Length') ?? 0);
-  if (contentLength > 1_000_000) return { ok: false, status: 413, code: 'BODY_TOO_LARGE', message: 'Request body exceeds 1 MB' };
+  if (contentLength > maxBytes) return { ok: false, status: 413, code: 'BODY_TOO_LARGE', message: `Request body exceeds ${Math.round(maxBytes / 1_000_000)} MB` };
   const reader = c.req.raw.body?.getReader();
   if (!reader) return { ok: false, status: 400, code: 'INVALID_JSON', message: 'Request body must be valid JSON' };
   const chunks = [];
@@ -640,9 +1294,9 @@ async function readBody(c, optional = false) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > 1_000_000) {
+    if (size > maxBytes) {
       await reader.cancel().catch(() => {});
-      return { ok: false, status: 413, code: 'BODY_TOO_LARGE', message: 'Request body exceeds 1 MB' };
+      return { ok: false, status: 413, code: 'BODY_TOO_LARGE', message: `Request body exceeds ${Math.round(maxBytes / 1_000_000)} MB` };
     }
     chunks.push(value);
   }
@@ -1110,6 +1764,146 @@ async function performIdempotentWrite(c, operation, key, requestBody, run) {
 function idOf(record) {
   if (!record || typeof record !== 'object') return undefined;
   return Object.entries(record).find(([key]) => key.endsWith('_id'))?.[1];
+}
+
+async function getSourcingThreshold() {
+  const settings = await store.get('sourcing_settings', 'default');
+  const configured = Number(settings?.approvalThresholdInr ?? config.env.SOURCING_APPROVAL_THRESHOLD_INR ?? DEFAULT_APPROVAL_THRESHOLD_INR);
+  return Number.isFinite(configured) && configured >= 1000 ? configured : DEFAULT_APPROVAL_THRESHOLD_INR;
+}
+
+async function findEnquiryById(id) {
+  const direct = await store.get('sourcing_enquiries', id);
+  if (direct) return direct;
+  const list = (await store.list('sourcing_enquiries', { per_page: 200 })).sourcing_enquiries ?? [];
+  return list.find((row) => row.enquiryNumber === id || row.enquiry_id === id) ?? null;
+}
+
+function findMemoryMatches(memoryList = [], queryText = '') {
+  const q = String(queryText || '').toLowerCase().trim();
+  if (!q) return memoryList.slice(0, 5);
+  const tokens = q.split(/\s+/).filter((t) => t.length >= 2);
+  return memoryList.filter((mem) => {
+    const haystack = `${mem.itemName || ''} ${mem.brand || ''} ${mem.specification || ''} ${mem.preferredSupplier || ''}`.toLowerCase();
+    return haystack.includes(q) || tokens.some((t) => haystack.includes(t));
+  });
+}
+
+async function upsertRepeatMemory(enquiry) {
+  if (!enquiry?.itemName) return;
+  const key = enquiry.itemName.toLowerCase().trim();
+  const list = (await store.list('sourcing_memory', { per_page: 200 })).sourcing_memory ?? [];
+  const existing = list.find((m) => String(m.normalizedKey || m.itemName || '').toLowerCase().trim() === key);
+  const quotes = Array.isArray(enquiry.quotations) ? enquiry.quotations : [];
+  const lowestUnitQuote = quotes.length
+    ? [...quotes].sort((a, b) => Number(a.itemPrice) - Number(b.itemPrice))[0]
+    : null;
+  const priceInr = lowestUnitQuote?.itemPrice ?? enquiry.bestQuotedPrice ?? existing?.lastPriceInr ?? null;
+  const supplierName = enquiry.selectedSupplier || lowestUnitQuote?.supplierName || existing?.preferredSupplier || 'Pending confirmation';
+
+  if (existing) {
+    await store.update('sourcing_memory', existing.memory_id, {
+      preferredSupplier: supplierName,
+      lastPriceInr: priceInr,
+      lastPriceFormatted: priceInr !== null ? formatInrDisplay(priceInr) : 'Not available',
+      deliveryCity: enquiry.deliveryCity || existing.deliveryCity,
+      specification: enquiry.specification || existing.specification,
+      orderCount: Number(existing.orderCount || 1) + 1,
+      lastOrderedAt: new Date().toISOString().slice(0, 10),
+    });
+  } else {
+    await store.create('sourcing_memory', {
+      itemName: enquiry.itemName,
+      normalizedKey: key,
+      brand: enquiry.brand || '',
+      specification: enquiry.specification || '',
+      preferredSupplier: supplierName,
+      lastPriceInr: priceInr,
+      lastPriceFormatted: priceInr !== null ? formatInrDisplay(priceInr) : 'Not available',
+      unit: enquiry.unit || 'units',
+      deliveryCity: enquiry.deliveryCity || 'Bhopal',
+      orderCount: 1,
+      lastOrderedAt: new Date().toISOString().slice(0, 10),
+      priceStatus: lowestUnitQuote ? lowestUnitQuote.priceStatus : 'Estimated',
+      dataOrigin: 'workspace',
+    });
+  }
+}
+
+async function buildSourcingOverview() {
+  const [enqRes, supRes, alertRes, memRes, docRes, searchRes, thresholdInr] = await Promise.all([
+    store.list('sourcing_enquiries', { per_page: 200 }),
+    store.list('sourcing_suppliers', { per_page: 200 }),
+    store.list('sourcing_alerts', { per_page: 200 }),
+    store.list('sourcing_memory', { per_page: 200 }),
+    store.list('sourcing_docs', { per_page: 200 }),
+    store.list('sourcing_searches', { per_page: 50 }),
+    getSourcingThreshold(),
+  ]);
+
+  const enquiries = (enqRes.sourcing_enquiries ?? []).map((e) => ({
+    ...e,
+    enquiryNumber: e.enquiryNumber ?? e.enquiry_id,
+  }));
+  const suppliers = (supRes.sourcing_suppliers ?? []).map((s) => ({
+    ...s,
+    score: scoreSupplier(s.scorecard),
+  }));
+  const alerts = alertRes.sourcing_alerts ?? [];
+  const memory = memRes.sourcing_memory ?? [];
+  const docs = docRes.sourcing_docs ?? [];
+  const searches = searchRes.sourcing_searches ?? [];
+
+  const pendingStatuses = new Set(['New', 'Sent', 'Awaiting Reply', 'Quotation Received', 'Negotiating']);
+  const pendingEnquiries = enquiries.filter((e) => pendingStatuses.has(e.status)).length;
+  const quotationsReceived = enquiries.reduce((sum, e) => sum + (Array.isArray(e.quotations) ? e.quotations.length : 0), 0);
+  const approvedPurchases = enquiries.filter((e) => ['Approved', 'Ordered'].includes(e.status) || e.approvalStatus === 'approved').length;
+  const bestPricesFound = enquiries.filter((e) => typeof e.bestQuotedPrice === 'number' && e.bestQuotedPrice > 0).length;
+  const scoredSuppliers = suppliers.filter((s) => typeof s.score?.overallScore === 'number');
+  const avgSupplierScore = scoredSuppliers.length
+    ? round2(scoredSuppliers.reduce((sum, s) => sum + s.score.overallScore, 0) / scoredSuppliers.length)
+    : null;
+  const totalEstimatedSavings = round2(enquiries.reduce((sum, e) => {
+    const quotes = Array.isArray(e.quotations) ? e.quotations : [];
+    if (quotes.length >= 2) {
+      const totals = quotes.map((q) => Number(q.totalLandedCost)).filter((n) => Number.isFinite(n) && n > 0);
+      if (totals.length >= 2) return sum + (Math.max(...totals) - Math.min(...totals));
+    }
+    if (typeof e.budget === 'number' && typeof e.bestQuotedPrice === 'number' && e.budget > e.bestQuotedPrice) {
+      return sum + (e.budget - e.bestQuotedPrice);
+    }
+    return sum;
+  }, 0));
+
+  const today = new Date();
+  const cutoff = new Date(today.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const followUpsDue = enquiries.filter((e) => (
+    !['Closed', 'Rejected', 'Ordered'].includes(e.status) &&
+    typeof e.followUpDate === 'string' &&
+    e.followUpDate.length === 10 &&
+    e.followUpDate <= cutoff
+  )).length;
+
+  return {
+    enquiries,
+    suppliers,
+    alerts,
+    memory,
+    docs,
+    searches,
+    thresholdInr,
+    aiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+    metrics: {
+      pendingEnquiries,
+      recentSearches: searches.length,
+      bestPricesFound,
+      quotationsReceived,
+      approvedPurchases,
+      avgSupplierScore,
+      totalEstimatedSavings,
+      followUpsDue,
+    },
+  };
 }
 
 async function closeStorage() {

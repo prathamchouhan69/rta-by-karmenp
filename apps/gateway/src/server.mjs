@@ -9,6 +9,7 @@ import { createAuthBridge, ensureFluxOwner } from './bridge.mjs';
 import { createMetrics } from './metrics.mjs';
 import { measurementAnswer, mergeBriefing, normalizeFluxAnswer } from './unify.mjs';
 import { convertMeasurementText } from '../../proxy/src/measurements.mjs';
+import { detectSourcingIntent } from '../../proxy/src/sourcing-engine.mjs';
 
 const HOP_BY_HOP = new Set([
   'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
@@ -338,13 +339,38 @@ export async function startGateway({ env = process.env, logger = console } = {})
         return sendError(res, 422, 'INVALID_BODY', 'Request body must be a JSON object');
       }
       const message = typeof body.message === 'string' ? body.message.trim() : '';
-      if (message.length < 2 || message.length > 500) {
+      const hasImage = typeof body.imageBase64 === 'string' && body.imageBase64.length > 0;
+      if (!hasImage && (message.length < 2 || message.length > 500)) {
         return sendError(res, 422, 'INVALID_MESSAGE', 'message must contain 2 to 500 characters');
+      }
+      if (message.length > 500) {
+        return sendError(res, 422, 'INVALID_MESSAGE', 'message must contain 500 characters or fewer');
       }
       const context = body.context && typeof body.context === 'object' ? body.context : null;
 
-      const measurement = convertMeasurementText(message);
+      const measurement = message ? convertMeasurementText(message) : null;
       if (measurement) return sendJson(res, 200, { ok: true, data: measurementAnswer(measurement) });
+
+      if (detectSourcingIntent(message) || hasImage) {
+        const sourcingResp = await proxyFetch('/api/v1/flux/ask', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}),
+          },
+          body: raw,
+          ip,
+        });
+        const sourcingData = await safeJson(sourcingResp);
+        if (sourcingResp.ok && sourcingData.ok && sourcingData.data) {
+          sourcingData.data = {
+            ...sourcingData.data,
+            engine: { name: 'flux-sourcing', reason: 'Grounded global & India product sourcing and enquiry assistant.' },
+          };
+          return sendJson(res, sourcingResp.status, sourcingData);
+        }
+        return sendJson(res, sourcingResp.status, sourcingData);
+      }
 
       let reason = '';
       if (!flux.router.enabledProviders.length) {

@@ -288,6 +288,8 @@ export interface FluxMessage {
   confidence?: 'high' | 'medium' | 'low';
   evidence?: string[];
   pending?: boolean;
+  sourcing?: Record<string, unknown>;
+  imagePreview?: string;
 }
 
 export interface LiveEnvelope<T> {
