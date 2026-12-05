@@ -1,4 +1,4 @@
-// Construction cost and quantity intelligence for RTA by KARM.
+// Construction cost and quantity intelligence for ṚTA by KARM.
 // No market rate is built in. Every rate must come from the caller or a dated
 // material-price record. Missing rates are reported, never guessed.
 

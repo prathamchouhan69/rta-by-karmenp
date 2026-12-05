@@ -1,4 +1,12 @@
 import type {
+  DocumentAuditEntry,
+  DocumentNumberSeries,
+  DocumentTemplateJson,
+  KarmCompanySettings,
+  KarmDocument,
+  TermsPreset,
+} from '@karm/shared';
+import type {
   LedgerBill,
   LedgerInvoice,
   InvoiceStatus,
@@ -487,6 +495,101 @@ export const api = {
     defaultDeliveryCity?: string | undefined;
   }): Promise<{ approvalThresholdInr: number; defaultDeliveryCity?: string }> {
     return request('/flux/sourcing/config', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  documentSystemState(): Promise<{
+    template: DocumentTemplateJson;
+    company: KarmCompanySettings;
+    series: DocumentNumberSeries[];
+    presets: TermsPreset[];
+    documents: KarmDocument[];
+    audit: DocumentAuditEntry[];
+  }> {
+    return request('/document-system/state');
+  },
+
+  documentSystemUpdateCompany(payload: Partial<KarmCompanySettings> & { confirmed: boolean; actor?: string; reason?: string }): Promise<KarmCompanySettings> {
+    return request('/document-system/company', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  documentSystemResetTemplate(payload: { confirmed: boolean; actor?: string; reason?: string }): Promise<DocumentTemplateJson> {
+    return request('/document-system/template/reset', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  documentSystemSavePreset(payload: Partial<TermsPreset> & { confirmed: boolean; actor?: string; reason?: string }): Promise<TermsPreset> {
+    return request('/document-system/presets', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  documentSystemCreateSeries(payload: Partial<DocumentNumberSeries> & { confirmed: boolean; actor?: string; reason?: string }): Promise<{ series: DocumentNumberSeries; warnings: string[] }> {
+    return request('/document-system/numbering', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  documentSystemUpdateSeries(id: string, payload: Partial<DocumentNumberSeries> & { confirmed: boolean; actor?: string; reason?: string }): Promise<{ series: DocumentNumberSeries; warnings: string[] }> {
+    return request(`/document-system/numbering/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  documentSystemZohoSync(payload: { action: 'preview' | 'apply'; confirmed?: boolean; actor?: string; reason?: string }): Promise<{
+    mode: string;
+    diffs?: Array<{
+      seriesId: string;
+      seriesName: string;
+      documentType: string;
+      appNextPreview: string;
+      zohoObservedLast: string | null;
+      zohoApiWritable: boolean;
+      zohoSettingsScreen: string;
+      status: string;
+      note: string;
+    }>;
+    results?: unknown[];
+  }> {
+    return request('/document-system/numbering/zoho-sync', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  documentSystemCreateDocument(payload: Partial<KarmDocument> & { confirmed: boolean; actor?: string; reason?: string }): Promise<{ document: KarmDocument }> {
+    return request('/document-system/documents', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  documentSystemUpdateDocument(id: string, payload: Partial<KarmDocument> & { confirmed: boolean; actor?: string; reason?: string; createRevision?: boolean }): Promise<{ document: KarmDocument; revisionCreated?: boolean }> {
+    return request(`/document-system/documents/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  documentSystemIssueDocument(id: string, payload: { confirmed: boolean; status?: string; statusBadgeLabel?: string; actor?: string; reason?: string }): Promise<KarmDocument> {
+    return request(`/document-system/documents/${encodeURIComponent(id)}/issue`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  documentSystemCancelDocument(id: string, payload: { confirmed: boolean; actor?: string; reason?: string }): Promise<KarmDocument> {
+    return request(`/document-system/documents/${encodeURIComponent(id)}/cancel`, {
       method: 'POST',
       body: JSON.stringify(payload),
     });

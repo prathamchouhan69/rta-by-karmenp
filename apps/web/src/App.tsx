@@ -62,7 +62,7 @@ const BootSplash: React.FC = () => {
       style={{ background: studio ? '#eee8f5' : '#07070b', color: studio ? '#221a2e' : '#f6f3ec' }}
       role="status"
       aria-live="polite"
-      aria-label="Opening the RTA by KARM workspace"
+      aria-label="Opening the ṚTA by KARM workspace"
     >
       <div
         className="pointer-events-none absolute inset-0 opacity-80"
@@ -87,7 +87,7 @@ const BootSplash: React.FC = () => {
           />
         </div>
         <div className="mt-6 text-[19px] font-extrabold tracking-[-0.05em]">
-          RTA <span className="font-medium opacity-60">by</span> KARM
+          ṚTA <span className="font-medium opacity-60">by</span> KARM
         </div>
         <div
           className="mt-1.5 font-mono text-[8px] uppercase tracking-[0.24em]"

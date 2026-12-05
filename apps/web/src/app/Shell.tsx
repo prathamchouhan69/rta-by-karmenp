@@ -70,7 +70,7 @@ const BrandMark: React.FC<{ collapsed?: boolean }> = ({ collapsed }) => {
     <button
       onClick={() => navigate('today')}
       className={cx('group flex items-center gap-3 text-left', collapsed && 'justify-center')}
-      aria-label="RTA by KARM · Command deck"
+      aria-label="ṚTA by KARM · Command deck"
     >
       <span
         className={cx(
@@ -86,7 +86,7 @@ const BrandMark: React.FC<{ collapsed?: boolean }> = ({ collapsed }) => {
       {!collapsed ? (
         <span className="min-w-0">
           <span className="block text-[15px] font-extrabold leading-none tracking-[-0.05em] text-[var(--k-t1)]">
-            RTA <span className="font-medium text-[var(--k-t3)]">by</span> KARM
+            ṚTA <span className="font-medium text-[var(--k-t3)]">by</span> KARM
           </span>
           <span className="mt-1 block k-mono text-[7.5px] uppercase tracking-[0.22em] text-[var(--k-cyan)]">
             living business OS
@@ -676,7 +676,7 @@ const Topbar: React.FC<{
         </button>
 
         <div className="hidden min-w-0 items-center gap-2 sm:flex">
-          <span className="k-mono text-[9px] uppercase tracking-[0.14em] text-[var(--k-t3)]">RTA</span>
+          <span className="k-mono text-[9px] uppercase tracking-[0.14em] text-[var(--k-t3)]">ṚTA</span>
           <ChevronRight size={11} className="text-[var(--k-t4)]" />
           <span className="k-mono text-[9px] uppercase tracking-[0.14em] text-[var(--k-t3)]">{organization?.name ?? 'Karm Enterprises'}</span>
           <ChevronRight size={11} className="text-[var(--k-t4)]" />
@@ -989,7 +989,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
         <main id="main-content" className="k-safe-bottom px-4 py-5 md:px-6 md:py-6 xl:px-8">
           <div className="mx-auto w-full max-w-[1540px]">{children}</div>
           <footer className="mx-auto mt-10 flex w-full max-w-[1540px] flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] pt-4 text-[9px] text-[var(--k-t3)]">
-            <span className="k-mono uppercase tracking-[0.12em]">RTA by KARM · Operator console 2.4</span>
+            <span className="k-mono uppercase tracking-[0.12em]">ṚTA by KARM · Operator console 2.4</span>
             <span className="k-mono uppercase tracking-[0.12em]">Ṛta · living order · Bhopal · IST</span>
           </footer>
         </main>

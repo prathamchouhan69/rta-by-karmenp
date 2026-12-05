@@ -91,11 +91,11 @@ export const LoginScreen: React.FC = () => {
                   : 'border-white/10 bg-white/[0.04]',
               )}
             >
-              <img src="/karm-symbol-white.png" alt="RTA by KARM" className="h-7 w-7 object-contain" />
+              <img src="/karm-symbol-white.png" alt="ṚTA by KARM" className="h-7 w-7 object-contain" />
             </div>
             <div className="leading-none">
               <div className={cx('text-[15px] font-extrabold tracking-[-0.05em]', studio ? 'text-[#241a33]' : 'text-[#f6f3ec]')}>
-                RTA <span className="font-medium opacity-60">by</span> KARM
+                ṚTA <span className="font-medium opacity-60">by</span> KARM
               </div>
               <div className={cx('mt-1 k-mono text-[8px] uppercase tracking-[0.24em]', studio ? 'text-[#6d4aff]' : 'text-[#22d3ee]')}>
                 living business OS
@@ -362,7 +362,7 @@ export const LoginScreen: React.FC = () => {
               </div>
 
               <div className={cx('mt-8 flex items-center justify-between border-t pt-4 text-[9px]', studio ? 'border-[#2b1c44]/10 text-[#a79db8]' : 'border-white/[0.07] text-[#4d4a59]')}>
-                <span className="k-mono uppercase tracking-[0.14em]">RTA OS 2.4</span>
+                <span className="k-mono uppercase tracking-[0.14em]">ṚTA OS 2.4</span>
                 <span className="k-mono uppercase tracking-[0.14em]">Bhopal · IST</span>
               </div>
             </div>

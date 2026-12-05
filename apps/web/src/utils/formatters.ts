@@ -1,4 +1,4 @@
-// RTA by KARM — High-Craft Indian Financial & Operational Formatters (UK English)
+// ṚTA by KARM — High-Craft Indian Financial & Operational Formatters (UK English)
 // MONEY LAW: All inputs are Zoho verbatim strings. No parseFloat, no Number(), no arithmetic.
 
 import { 

@@ -18,7 +18,7 @@ export const OPERATIONS_ENTRIES = [
     frameworks: ['Five lean principles', 'Value-stream mapping', 'Flow and pull'],
     practicalLessons: ['Map the steps from enquiry to cash and mark waiting time.', 'Remove one queue or double-entry step.', 'Let downstream demand pull work rather than pushing batches.'],
     mistakesToAvoid: ['Cutting cost without improving flow.', 'Optimising a department at the expense of the whole.', 'Ignoring variation and quality.'],
-    applications: { business: 'Map RTA\'s enquiry-to-cash value stream.', construction: 'Reduce material waiting and rework between trades.', startup: 'Map the customer onboarding path and remove friction.', money: 'Remove unnecessary fees and idle cash.', health: 'Reduce friction in meal and exercise routines.' },
+    applications: { business: 'Map ṚTA\'s enquiry-to-cash value stream.', construction: 'Reduce material waiting and rework between trades.', startup: 'Map the customer onboarding path and remove friction.', money: 'Remove unnecessary fees and idle cash.', health: 'Reduce friction in meal and exercise routines.' },
     limitations: ['Lean originated in manufacturing and needs adaptation to projects.', 'Over-optimisation can reduce resilience.'],
     source: 'Womack, J. P. and Jones, D. T. (1996) Lean Thinking. Simon & Schuster.',
   },

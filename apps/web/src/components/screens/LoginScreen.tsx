@@ -55,12 +55,12 @@ export const LoginScreen: React.FC = () => {
           <div className="w-20 h-20 mx-auto rounded-3xl bg-white/[0.04] border border-white/10 p-2 flex items-center justify-center shadow-[0_0_35px_rgba(255,255,255,0.18)]">
             <img 
               src="/karm-symbol-white.png" 
-              alt="RTA by KARM Official Logo" 
+              alt="ṚTA by KARM Official Logo" 
               className="w-full h-full object-contain filter drop-shadow-[0_0_12px_rgba(255,255,255,0.5)]"
             />
           </div>
           <h1 className="type-display text-2xl md:text-3xl font-black tracking-tight text-white mt-4">
-            RTA by KARM
+            ṚTA by KARM
           </h1>
           <p className="type-label text-cyan-400">
             BUSINESS OS 2.4 · INDUSTRIAL COCKPIT

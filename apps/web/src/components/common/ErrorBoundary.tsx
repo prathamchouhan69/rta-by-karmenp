@@ -34,7 +34,7 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
             <h2 className="type-h2 text-white">Cockpit Boundary Isolated</h2>
             <p className="type-body-sm text-slate-400">
-              A runtime anomaly was isolated by the RTA by KARM protective boundary. Your offline database and Zoho Books staging queue are secure.
+              A runtime anomaly was isolated by the ṚTA by KARM protective boundary. Your offline database and Zoho Books staging queue are secure.
             </p>
             <div className="p-3 bg-black/60 rounded-xl border border-white/5 font-numeric text-xs text-rose-300 text-left overflow-x-auto">
               {this.state.error?.message || 'Unknown runtime error'}

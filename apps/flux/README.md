@@ -1,6 +1,6 @@
 # Flux backend
 
-The server behind Flux, the single AI agent inside RTA by KARM. Node.js 22 or newer.
+The server behind Flux, the single AI agent inside ṚTA by KARM. Node.js 22 or newer.
 
 Flux means flow. This server does the real work; the app only shows it. It:
 

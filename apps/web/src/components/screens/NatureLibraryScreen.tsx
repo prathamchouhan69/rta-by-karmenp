@@ -38,7 +38,7 @@ export const NatureLibraryScreen: React.FC = () => {
           </span>
         </div>
         <p className="type-body-sm text-slate-400 mt-1">
-          Catalog of all 169 biomimetic, Tesla energy, and quantum principles powering the RTA by KARM Business OS
+          Catalog of all 169 biomimetic, Tesla energy, and quantum principles powering the ṚTA by KARM Business OS
         </p>
       </div>
 

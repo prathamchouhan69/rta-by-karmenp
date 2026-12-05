@@ -1,6 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import {
+  DEFAULT_DOCUMENT_TEMPLATE_V1,
+  DEFAULT_NUMBER_SERIES,
+  DEFAULT_TC_PRESETS,
+  KARM_COMPANY_PROFILE,
+  REFERENCE_DOCUMENTS,
+} from '@karm/shared';
 
 const seed = {
   contacts: [
@@ -528,6 +535,24 @@ const seed = {
       dataOrigin: 'practice',
     },
   ],
+  doc_templates: [DEFAULT_DOCUMENT_TEMPLATE_V1],
+  doc_series: DEFAULT_NUMBER_SERIES,
+  doc_presets: DEFAULT_TC_PRESETS,
+  doc_company: [KARM_COMPANY_PROFILE],
+  doc_records: REFERENCE_DOCUMENTS,
+  doc_audit: [
+    {
+      id: 'audit-seed-1',
+      timestampIst: '05/12/2026 20:00',
+      actor: 'Pratham Chouhan',
+      action: 'template_initialized',
+      targetId: 'karm-default-v1',
+      targetNumber: 'v1.0',
+      field: 'Default Document Template',
+      after: 'KARM-Consolidated-Set.pdf (v1.0) seeded with 6 reference documents',
+      reason: 'Initial template registration',
+    },
+  ],
 };
 
 const blankState = () => ({ version: 1, records: structuredClone(seed), idempotency: {}, audit: [] });
@@ -541,6 +566,12 @@ const idKeys = {
   sourcing_docs: 'doc_id',
   sourcing_searches: 'search_id',
   sourcing_settings: 'setting_id',
+  doc_templates: 'id',
+  doc_series: 'id',
+  doc_presets: 'id',
+  doc_company: 'id',
+  doc_records: 'id',
+  doc_audit: 'id',
 };
 
 export async function createStore(directory, databaseUrl, { seedPracticeData = true } = {}) {
@@ -563,7 +594,7 @@ export async function createStore(directory, databaseUrl, { seedPracticeData = t
   }
   if (seedPracticeData) {
     for (const [key, records] of Object.entries(seed)) {
-      if (key.startsWith('sourcing_') && state.records[key] === undefined) {
+      if ((key.startsWith('sourcing_') || key.startsWith('doc_')) && state.records[key] === undefined) {
         state.records[key] = structuredClone(records);
       }
     }

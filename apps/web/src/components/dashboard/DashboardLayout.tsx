@@ -44,12 +44,12 @@ export const DashboardLayout: React.FC = () => {
       <aside className="fixed left-0 top-0 h-full w-72 bg-surface-container-low z-50 flex flex-col pt-10 pb-10 border-r border-outline-variant/20">
         <div className="px-6 mb-10 flex items-center gap-3">
           <img
-            alt="RTA Logo"
+            alt="ṚTA Logo"
             className="h-8 w-auto object-contain"
             src="/karm-symbol-white.png"
           />
           <div className="flex flex-col">
-            <span className="text-headline-sm font-headline text-primary">RTA</span>
+            <span className="text-headline-sm font-headline text-primary">ṚTA</span>
             <span className="text-body-sm text-on-surface-variant font-numeric-data">KARM OS</span>
           </div>
         </div>

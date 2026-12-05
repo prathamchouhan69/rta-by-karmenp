@@ -35,14 +35,14 @@ export const AppHeader: React.FC = () => {
           <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-[#d8b26a]/25 p-1 flex items-center justify-center shadow-[0_0_18px_rgba(216,178,106,0.12)] group-hover:border-cyan-400/40 transition-colors">
             <img 
               src="/karm-symbol-white.png" 
-              alt="RTA by KARM Official Symbol" 
+              alt="ṚTA by KARM Official Symbol" 
               className="w-full h-full object-contain filter drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]"
             />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <span className="font-display font-bold text-sm tracking-tight text-white group-hover:text-cyan-300 transition-colors">
-                RTA by KARM
+                ṚTA by KARM
               </span>
               <span className="karm-chip karm-chip-brass text-[9px]">
                 OS 2.4

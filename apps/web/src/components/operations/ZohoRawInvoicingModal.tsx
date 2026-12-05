@@ -158,7 +158,7 @@ export const ZohoRawInvoicingModal: React.FC<ZohoRawInvoicingModalProps> = ({
         {/* Step 1: Raw Inputs Form */}
         <form onSubmit={handleRequestZohoDraft} className="space-y-4">
           <div className="p-3 rounded-2xl bg-white/[0.02] border border-white/5 text-[11px] font-mono text-slate-400 leading-relaxed">
-            <strong className="text-white">Notice:</strong> You supply raw inputs only. RTA by KARM transmits this uncalculated to Zoho Books, which performs all statutory GST splits, numbering, line arithmetic and round-offs.
+            <strong className="text-white">Notice:</strong> You supply raw inputs only. ṚTA by KARM transmits this uncalculated to Zoho Books, which performs all statutory GST splits, numbering, line arithmetic and round-offs.
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

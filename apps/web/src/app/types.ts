@@ -1,4 +1,4 @@
-/* RTA by KARM — workspace domain types shared by the operator console. */
+/* ṚTA by KARM — workspace domain types shared by the operator console. */
 
 export type SourceMode = 'demo' | 'practice' | 'live';
 export type Tone = 'cyan' | 'violet' | 'amber' | 'rose' | 'sage' | 'neutral';

@@ -1,4 +1,4 @@
-// RTA by KARM — Comprehensive Enterprise Operational Data
+// ṚTA by KARM — Comprehensive Enterprise Operational Data
 export interface Invoice {
   id: string;
   invoice_number: string;

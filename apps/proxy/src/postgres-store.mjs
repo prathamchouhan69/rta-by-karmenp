@@ -10,6 +10,12 @@ const idKeys = {
   sourcing_docs: 'doc_id',
   sourcing_searches: 'search_id',
   sourcing_settings: 'setting_id',
+  doc_templates: 'id',
+  doc_series: 'id',
+  doc_presets: 'id',
+  doc_company: 'id',
+  doc_records: 'id',
+  doc_audit: 'id',
 };
 const fingerprint = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 

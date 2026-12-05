@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   RTA by KARM · OPERATOR CONSOLE
+   ṚTA by KARM · OPERATOR CONSOLE
    A living business operating system. Signal (dark) and Studio (lavender) themes.
    ========================================================================== */
 
@@ -46,9 +46,10 @@
   --k-sidebar: rgba(8, 8, 13, 0.9);
   --k-overlay: rgba(4, 4, 8, 0.72);
   color-scheme: dark;
-  /* Typography System — RTA by KARM */
-  --font-display: 'Syne', ui-sans-serif, system-ui, sans-serif;
-  --font-interface: 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+  /* Typography System — ṚTA by KARM */
+  --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: 'Instrument Serif', Georgia, serif;
+  --font-interface: 'Plus Jakarta Sans', 'Noto Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
   --font-numeric: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -90,9 +91,10 @@
   --k-sidebar: rgba(248, 243, 253, 0.86);
   --k-overlay: rgba(238, 232, 245, 0.75);
   color-scheme: light;
-  /* Typography System — RTA by KARM */
-  --font-display: 'Syne', ui-sans-serif, system-ui, sans-serif;
-  --font-interface: 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+  /* Typography System — ṚTA by KARM */
+  --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: 'Instrument Serif', Georgia, serif;
+  --font-interface: 'Plus Jakarta Sans', 'Noto Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
   --font-numeric: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -112,9 +114,10 @@
   --k-violet: #c7a6ff;
   --k-cream: #f7ecd6;
   color-scheme: dark;
-  /* Typography System — RTA by KARM */
-  --font-display: 'Syne', ui-sans-serif, system-ui, sans-serif;
-  --font-interface: 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+  /* Typography System — ṚTA by KARM */
+  --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: 'Instrument Serif', Georgia, serif;
+  --font-interface: 'Plus Jakarta Sans', 'Noto Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
   --font-numeric: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -209,21 +212,21 @@ a {
 
 /* Typography ------------------------------------------------------------- */
 .k-serif {
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--font-editorial);
   font-optical-sizing: auto;
 }
 .k-display {
-  font-family: 'Manrope', system-ui, sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
   line-height: 0.98;
 }
 .k-mono {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums lining-nums;
 }
 .k-eyebrow {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--font-numeric);
   font-size: 10px;
   line-height: 1.4;
   letter-spacing: 0.18em;
@@ -231,25 +234,33 @@ a {
   color: var(--k-t3);
 }
 .k-label {
+  font-family: var(--font-interface);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--k-t2);
 }
 .k-title {
-  font-family: 'Manrope', system-ui, sans-serif;
-  font-weight: 750;
+  font-family: var(--font-display);
+  font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--k-t1);
 }
 .k-page-title {
+  font-family: var(--font-display);
   transition: font-family 200ms ease;
+}
+.k-page-title em {
+  font-family: var(--font-editorial);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 [data-theme='studio'] .k-page-title,
 [data-theme='day'] .k-page-title {
-  font-family: 'Fraunces', Georgia, serif;
-  font-weight: 480;
-  letter-spacing: -0.035em;
+  font-family: var(--font-editorial);
+  font-weight: 400;
+  letter-spacing: -0.02em;
   line-height: 1.02;
 }
 [data-theme='studio'] .k-page-title em,
@@ -906,12 +917,13 @@ a {
 }
 
 /* ==========================================================================
-   TYPOGRAPHY SYSTEM — RTA by KARM
+   TYPOGRAPHY SYSTEM — ṚTA by KARM
    Complete responsive type scale for Mobile, Tablet, Desktop
    ========================================================================== */
 
 /* Font Family Utility Classes */
 .font-display { font-family: var(--font-display); }
+.font-editorial { font-family: var(--font-editorial); }
 .font-interface { font-family: var(--font-interface); }
 .font-numeric { font-family: var(--font-numeric); font-variant-numeric: tabular-nums lining-nums; }
 
@@ -1122,7 +1134,7 @@ a {
 }
 
 /* ==========================================================================
-   FLUX AI TYPOGRAPHY — Distinct sub-styles inheriting RTA system
+   FLUX AI TYPOGRAPHY — Distinct sub-styles inheriting ṚTA system
    ========================================================================== */
 
 .type-flux-response {

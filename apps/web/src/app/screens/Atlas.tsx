@@ -287,7 +287,7 @@ export const AtlasScreen: React.FC = () => {
             onClick={() => {
               const content = formatSummaryDocumentText(
                 'KARM ATLAS · OPERATING PATTERNS & FIELD NOTES',
-                { Edition: 'Rta living order', Patterns: String(PATTERNS.length), Charts: String(CHARTS.length) },
+                { Edition: 'ṚTA living order', Patterns: String(PATTERNS.length), Charts: String(CHARTS.length) },
                 [
                   {
                     heading: 'Operating Patterns',

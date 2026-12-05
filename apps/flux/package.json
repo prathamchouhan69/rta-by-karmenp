@@ -2,7 +2,7 @@
   "name": "flux-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Server for Flux, the single AI agent inside RTA by KARM.",
+  "description": "Server for Flux, the single AI agent inside ṚTA by KARM.",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"

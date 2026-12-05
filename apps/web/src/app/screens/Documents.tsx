@@ -12,8 +12,22 @@ import {
   Upload,
   LayoutGrid,
   List,
+  Hash,
+  Eye,
+  Lock,
+  AlertTriangle,
 } from 'lucide-react';
+import {
+  KARM_COLOR_TOKENS,
+  calculateDocumentTotals,
+  evaluateDocumentSignals,
+  formatIndianCurrency,
+  formatSeriesNumber,
+  type KarmDocument,
+  type TemplateDocumentType,
+} from '@karm/shared';
 import { useWorkspace } from '../workspace';
+import { useRouter } from '../router';
 import {
   Button,
   Chip,
@@ -31,6 +45,9 @@ import { cx, shortDate, timeStamp } from '../format';
 import type { DocumentKind, DocumentRecord } from '../types';
 import { GlassFolderCards } from '../components/GlassFolderCards';
 import { ConnectedIntelligenceNode } from '../components/ConnectedIntelligenceNode';
+import { DocumentStudioModal } from '../components/documents/DocumentStudioModal';
+import { useDocumentSystem } from '../../lib/useDocumentSystem';
+import { createBlankDocument } from '../../lib/document-system-store';
 import {
   formatFileSize,
   formatSummaryDocumentText,
@@ -83,6 +100,18 @@ const GROUP_LABELS: Array<{ id: DocTab; label: string }> = [
 
 export const DocumentsScreen: React.FC = () => {
   const { snapshot, addDocument, notify } = useWorkspace();
+  const { navigate } = useRouter();
+  const docSystem = useDocumentSystem();
+  const [studioDoc, setStudioDoc] = useState<KarmDocument | null>(null);
+  const [newTplOpen, setNewTplOpen] = useState(false);
+  const [newTplType, setNewTplType] = useState<TemplateDocumentType>('Quotation');
+  const [newTplSeriesId, setNewTplSeriesId] = useState<string>('');
+  const [newTplParty, setNewTplParty] = useState('Dilip Buildcon Ltd.');
+  const [newTplSite, setNewTplSite] = useState('DBL Site, Mandideep');
+  const [newTplSubject, setNewTplSubject] = useState('');
+  const [newTplReason, setNewTplReason] = useState('Created new document on Default Template v1.0');
+  const [tplTypeFilter, setTplTypeFilter] = useState<'All' | TemplateDocumentType>('All');
+
   const [tab, setTab] = useState<DocTab>('all');
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState<DocumentRecord | null>(null);
@@ -196,14 +225,14 @@ export const DocumentsScreen: React.FC = () => {
         Updated: doc.updated,
       },
       [
-        {
-          heading: 'Ledger Verification',
-          lines: [
-            'Entity: KARM Enterprises · Kolar Quarry, Sehore, Madhya Pradesh',
-            'GSTIN: 23AAGCK9921D1Z4',
-            'Source of truth: RTA by KARM · Zoho Books series',
-          ],
-        },
+          {
+            heading: 'Ledger Verification',
+            lines: [
+              `Entity: ${docSystem.state.company.legalName} · ${docSystem.state.company.footerAddress}`,
+              `GSTIN: ${docSystem.state.company.gstin}`,
+              'Source of truth: ṚTA by KARM · Zoho Books series',
+            ],
+          },
       ],
     );
     triggerBrowserDownload(
@@ -242,15 +271,121 @@ export const DocumentsScreen: React.FC = () => {
         }
         actions={
           <>
+            <Button
+              onClick={() => {
+                if (typeof window !== 'undefined') window.sessionStorage.setItem('karm:settings-tab', 'numbering');
+                navigate('settings');
+              }}
+            >
+              <Hash size={14} /> Numbering &amp; Legend
+            </Button>
             <Button onClick={() => setUploadOpen(true)}>
               <Upload size={14} /> Upload
             </Button>
-            <Button variant="primary" onClick={() => setGenerateOpen(true)}>
-              <FilePlus2 size={14} /> Generate
+            <Button variant="primary" onClick={() => setNewTplOpen(true)}>
+              <FilePlus2 size={14} /> New Document (v1.0)
             </Button>
           </>
         }
       />
+
+      {/* KARM Consolidated Default Document Template v1.0 Studio */}
+      <Panel className="p-5 space-y-4">
+        <SectionHead
+          eyebrow={`Default Document Template ${docSystem.state.template.version} · KARM-Consolidated-Set.pdf`}
+          title="Formatted A4 Documents & Reference Set"
+          subtitle="Every Tax Invoice, Delivery Challan, Quotation, PO, and Credit Note uses one shared v1.0 template with 7% swirl watermark, strict colour-meaning tokens, and Zoho Books numbering."
+          action={
+            <div className="flex flex-wrap gap-1.5">
+              {(['All', 'Tax Invoice', 'Delivery Challan', 'Quotation', 'Purchase Order', 'Credit Note'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTplTypeFilter(t)}
+                  className={cx(
+                    'rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition-colors',
+                    tplTypeFilter === t
+                      ? 'border-transparent bg-[var(--k-cyan)] text-[#07070b]'
+                      : 'border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t2)] hover:border-[var(--k-line-strong)]',
+                  )}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          }
+        />
+
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {docSystem.state.documents
+            .filter((d) => tplTypeFilter === 'All' || d.documentType === tplTypeFilter)
+            .map((d) => {
+              const totals = calculateDocumentTotals(d.lines, d.taxMode);
+              const evalRes = evaluateDocumentSignals(d, docSystem.state.documents);
+              const isChallan = d.showRateColumns === false || d.documentType === 'Delivery Challan';
+
+              return (
+                <div
+                  key={d.id}
+                  onClick={() => setStudioDoc(d)}
+                  className="cursor-pointer rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4 transition-all hover:border-[var(--k-cyan)]/60 hover:bg-[var(--k-raised)]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="k-mono text-[12px] font-bold text-[var(--k-cyan)]">{d.documentNumber}</span>
+                        {d.lockedAfterIssue ? <Lock size={11} className="text-[var(--k-t3)]" /> : null}
+                      </div>
+                      <div className="mt-0.5 text-[11px] font-semibold text-[var(--k-t1)]">{d.documentType} {d.titleQualifier || ''}</div>
+                    </div>
+                    <span className="k-mono text-[10px] k-faint">{d.documentDate}</span>
+                  </div>
+
+                  <div className="mt-2 truncate text-[11px] k-muted">{d.billTo.name} · {d.shipTo.name}</div>
+                  <div className="mt-1 line-clamp-2 text-[10.5px] k-faint">{d.subtitle}</div>
+
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {evalRes.tags.slice(0, 3).map((tag, idx) => {
+                      const tok = KARM_COLOR_TOKENS[tag.tokenKey];
+                      return (
+                        <span
+                          key={idx}
+                          className="rounded px-2 py-0.5 text-[9.5px] font-bold"
+                          style={{ backgroundColor: tok.hex, color: tok.textOnBadgeHex }}
+                        >
+                          {tag.icon} {tag.label}
+                        </span>
+                      );
+                    })}
+                    {evalRes.warnings.length > 0 && !evalRes.hasAnyRed ? (
+                      <span
+                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[9.5px] font-bold"
+                        style={{
+                          backgroundColor: KARM_COLOR_TOKENS.amber.fillHex,
+                          color: KARM_COLOR_TOKENS.amber.textOnFillHex,
+                          border: `1px solid ${KARM_COLOR_TOKENS.amber.borderHex}`,
+                        }}
+                      >
+                        <AlertTriangle size={10} /> {evalRes.warnings.length} attention
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between border-t border-[var(--k-line)] pt-2.5 text-[11px]">
+                    <span className="k-mono font-bold text-[var(--k-t1)]">
+                      {isChallan
+                        ? `${totals.totalQty} Nos delivered`
+                        : formatIndianCurrency(totals.grandTotal, d.currencyDisplaySymbol ?? '₹')}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[var(--k-cyan)]">
+                      <Eye size={12} /> Open A4 Studio
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      </Panel>
 
       {/* Connected Intelligence — Files & Recovery references */}
       <ConnectedIntelligenceNode
@@ -473,8 +608,8 @@ export const DocumentsScreen: React.FC = () => {
               </div>
               <div className="flex items-start justify-between border-b border-[var(--k-line)] pb-4">
                 <div>
-                  <div className="text-[15px] font-extrabold tracking-[-0.03em] text-[var(--k-t1)]">KARM ENTERPRISES</div>
-                  <div className="mt-1 text-[8.5px] k-faint">Kolar Quarry · Sehore, Madhya Pradesh · GSTIN 23AAGCK9921D1Z4</div>
+                  <div className="text-[15px] font-extrabold tracking-[-0.03em] text-[var(--k-t1)]">{docSystem.state.company.legalName}</div>
+                  <div className="mt-1 text-[8.5px] k-faint">{docSystem.state.company.footerAddress} · GSTIN {docSystem.state.company.gstin}</div>
                 </div>
                 <div className="text-right">
                   <div className="k-mono text-[8px] uppercase tracking-[0.14em] k-faint">{preview.kind}</div>
@@ -504,7 +639,7 @@ export const DocumentsScreen: React.FC = () => {
                 <div className="text-[9px] k-faint">Original PDF preview · generated from the workspace record</div>
               </div>
               <div className="mt-3 flex items-center justify-between text-[8px] k-faint">
-                <span>KARM · RTA OS 2.4</span>
+                <span>KARM · ṚTA OS 2.4</span>
                 <span className="k-mono">page 1 of 1</span>
               </div>
             </div>
@@ -657,6 +792,142 @@ export const DocumentsScreen: React.FC = () => {
           </div>
         </div>
       </Modal>
+
+      {/* Create New Document on Template v1.0 */}
+      <Modal
+        open={newTplOpen}
+        onClose={() => setNewTplOpen(false)}
+        title="New Document on KARM Default Template (v1.0)"
+        eyebrow="Zoho Books Series · Approval Required"
+        width={540}
+      >
+        <div className="space-y-3.5 text-[12px]">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-[10.5px] font-semibold k-faint">Document Type</label>
+              <select
+                value={newTplType}
+                onChange={(e) => {
+                  const t = e.target.value as TemplateDocumentType;
+                  setNewTplType(t);
+                  const defSeries =
+                    docSystem.state.series.find((s) => s.documentType === t && s.isDefault) ??
+                    docSystem.state.series.find((s) => s.documentType === t);
+                  setNewTplSeriesId(defSeries?.id ?? '');
+                }}
+                className="k-input mt-1"
+              >
+                {docSystem.state.template.supportedTypes.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10.5px] font-semibold k-faint">Number Series</label>
+              <select
+                value={
+                  newTplSeriesId ||
+                  (docSystem.state.series.find((s) => s.documentType === newTplType && s.isDefault)?.id ??
+                    docSystem.state.series.find((s) => s.documentType === newTplType)?.id ??
+                    '')
+                }
+                onChange={(e) => setNewTplSeriesId(e.target.value)}
+                className="k-input mt-1"
+              >
+                {docSystem.state.series
+                  .filter((s) => s.documentType === newTplType)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.seriesName} ({formatSeriesNumber(s)})
+                    </option>
+                  ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-[10.5px] font-semibold k-faint">Bill To Party</label>
+              <input value={newTplParty} onChange={(e) => setNewTplParty(e.target.value)} className="k-input mt-1" />
+            </div>
+            <div>
+              <label className="block text-[10.5px] font-semibold k-faint">Ship To / Site</label>
+              <input value={newTplSite} onChange={(e) => setNewTplSite(e.target.value)} className="k-input mt-1" />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[10.5px] font-semibold k-faint">Subject / Title</label>
+            <input
+              value={newTplSubject}
+              onChange={(e) => setNewTplSubject(e.target.value)}
+              placeholder={`e.g. ${newTplType} for supply of construction materials`}
+              className="k-input mt-1"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[10.5px] font-semibold k-faint">Audit Trail Reason</label>
+            <input value={newTplReason} onChange={(e) => setNewTplReason(e.target.value)} className="k-input mt-1" />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setNewTplOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                const targetSeries =
+                  docSystem.state.series.find((s) => s.id === newTplSeriesId) ??
+                  docSystem.state.series.find((s) => s.documentType === newTplType && s.isDefault) ??
+                  docSystem.state.series.find((s) => s.documentType === newTplType) ??
+                  docSystem.state.series[0]!;
+                const blank = createBlankDocument(
+                  newTplType,
+                  targetSeries,
+                  docSystem.state.company,
+                  docSystem.state.presets,
+                );
+                blank.billTo.name = newTplParty.trim() || 'Dilip Buildcon Ltd.';
+                blank.shipTo.name = newTplSite.trim() || 'DBL Site, Mandideep';
+                if (newTplSubject.trim()) {
+                  blank.subject = newTplSubject.trim();
+                  blank.subtitle = newTplSubject.trim();
+                }
+                void docSystem.createDocument(blank, newTplReason).then((created) => {
+                  setNewTplOpen(false);
+                  setStudioDoc(created);
+                });
+              }}
+            >
+              <FilePlus2 size={13} /> Approve &amp; Open A4 Studio
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Full A4 Document Studio & Live Preview */}
+      {studioDoc ? (
+        <DocumentStudioModal
+          doc={studioDoc}
+          allDocs={docSystem.state.documents}
+          seriesList={docSystem.state.series}
+          presets={docSystem.state.presets}
+          company={docSystem.state.company}
+          onClose={() => setStudioDoc(null)}
+          onSaveDraft={docSystem.saveDraft}
+          onIssueDocument={docSystem.issueDocument}
+          onCreateRevision={async (d, r) => {
+            const rev = await docSystem.createRevision(d, r);
+            if (rev) setStudioDoc(rev);
+          }}
+          onCancelDocument={docSystem.cancelDocument}
+          onSavePreset={docSystem.savePreset}
+        />
+      ) : null}
     </div>
   );
 };

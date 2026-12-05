@@ -9,6 +9,7 @@ import { createStore } from './store.mjs';
 import { createWriteApprovalToken, isValidWriteApproval } from './write-approval.mjs';
 import { ZohoApiError, ZohoBooksClient, selectZohoOrganization, validateZohoConfig } from './zoho-client.mjs';
 import { runGroundedProductSearch, validateUploadedImage } from './gemini-sourcing.mjs';
+import { registerDocumentSystemRoutes } from './document-system.mjs';
 import {
   DEFAULT_APPROVAL_THRESHOLD_INR,
   DOCUMENT_CATEGORIES,
@@ -1046,6 +1047,8 @@ app.get('/api/v1/documents', async (c) => {
   const result = await store.list('documents', { per_page: 200 });
   return c.json({ ok: true, data: result.documents ?? [] });
 });
+
+registerDocumentSystemRoutes(app, { config, store, failure, readBody });
 
 app.post('/api/v1/documents', async (c) => {
   const body = await readBody(c);

@@ -17,7 +17,7 @@ export const NotificationsScreen: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="type-flux-technical text-cyan-400">RTA TELEMETRY STREAM</span>
+            <span className="type-flux-technical text-cyan-400">ṚTA TELEMETRY STREAM</span>
             <span className="text-[10px] text-slate-500 font-mono">/</span>
             <span className="text-[10px] text-slate-400 font-mono">UK STAMPED</span>
           </div>

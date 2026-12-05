@@ -1,7 +1,7 @@
 import React from 'react';
 
 // ==========================================================================
-// RTA by KARM — PROPRIETARY ICONOGRAPHY SYSTEM (UK ENGLISH)
+// ṚTA by KARM — PROPRIETARY ICONOGRAPHY SYSTEM (UK ENGLISH)
 // Original, World-Class, Living Organic-Tech Icon Language for Indian Industrial OS
 // No Lucide, No Feather, No Material, No FontAwesome, No Third-Party Packs
 // ==========================================================================

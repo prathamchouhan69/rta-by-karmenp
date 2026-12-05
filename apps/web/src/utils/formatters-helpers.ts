@@ -1,4 +1,4 @@
-// RTA by KARM — Private formatter helpers
+// ṚTA by KARM — Private formatter helpers
 // MONEY LAW: All inputs are Zoho verbatim strings. No parseFloat, no Number(), no arithmetic.
 
 /** Clean money string: remove currency symbols, commas, spaces */

@@ -121,10 +121,10 @@ export const PWAInstallButton: React.FC<{
         onClick={() => void handleClick()}
         data-testid="pwa-install-button"
         className={`k-btn ${compact ? '!min-h-[34px] !px-3 !text-[11px]' : ''} ${className}`}
-        aria-label="Install RTA by KARM app"
+        aria-label="Install ṚTA by KARM app"
       >
         <Download size={compact ? 13 : 15} className="text-[var(--k-cyan)]" />
-        <span>{compact ? 'Install app' : 'Install RTA KARM'}</span>
+        <span>{compact ? 'Install app' : 'Install ṚTA KARM'}</span>
       </button>
 
       {guideOpen ? (
@@ -132,7 +132,7 @@ export const PWAInstallButton: React.FC<{
           className="fixed inset-0 z-[140] flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Install RTA by KARM"
+          aria-label="Install ṚTA by KARM"
         >
           <button
             type="button"
@@ -145,7 +145,7 @@ export const PWAInstallButton: React.FC<{
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="k-eyebrow">Install app</div>
-                <h2 className="k-title mt-1 text-[18px]">Add RTA by KARM to your device</h2>
+                <h2 className="k-title mt-1 text-[18px]">Add ṚTA by KARM to your device</h2>
               </div>
               <button
                 type="button"
@@ -171,7 +171,7 @@ export const PWAInstallButton: React.FC<{
             ) : (
               <div className="mt-4 space-y-3 text-[12.5px] leading-relaxed text-[var(--k-t2)]">
                 <p>
-                  Open your browser menu (or address bar install icon) and choose &ldquo;Install RTA by KARM&rdquo; to run in standalone app mode with offline fallback.
+                  Open your browser menu (or address bar install icon) and choose &ldquo;Install ṚTA by KARM&rdquo; to run in standalone app mode with offline fallback.
                 </p>
               </div>
             )}

@@ -90,7 +90,7 @@ export const INDIA_ENTRIES = [
     frameworks: ['Public procurement', 'Reverse auction', 'Seller registration'],
     practicalLessons: ['Register with accurate business and bank details.', 'Read the bid terms, delivery period and penalty clauses.', 'Keep quality, tax and delivery documents ready.'],
     mistakesToAvoid: ['Bidding below a sustainable cost.', 'Missing delivery or documentation deadlines.', 'Assuming a listing guarantees orders.'],
-    applications: { business: 'Monitor relevant categories and bid selectively.', construction: 'Check whether RTA goods or services fit a listed category.', startup: 'Use procurement as a wedge only with delivery capacity.', money: 'Model payment timing and working capital.', health: 'Not applicable.' },
+    applications: { business: 'Monitor relevant categories and bid selectively.', construction: 'Check whether ṚTA goods or services fit a listed category.', startup: 'Use procurement as a wedge only with delivery capacity.', money: 'Model payment timing and working capital.', health: 'Not applicable.' },
     limitations: [verify],
     source: 'GeM official portal: https://gem.gov.in',
   },

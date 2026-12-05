@@ -52,7 +52,7 @@ export const ReferenceDetail: React.FC = () => {
 
         {/* Exact Business OS Workflow */}
         <div className="p-4 rounded-2xl bg-cyan-950/30 border border-cyan-500/30 text-xs font-interface space-y-1.5">
-          <span className="type-label text-cyan-300 block">EXACT RTA BY KARM BUSINESS OS WORKFLOW</span>
+          <span className="type-label text-cyan-300 block">EXACT ṚTA BY KARM BUSINESS OS WORKFLOW</span>
           <p className="text-white font-medium leading-relaxed">{refItem.business}</p>
         </div>
 

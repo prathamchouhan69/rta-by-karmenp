@@ -16,12 +16,15 @@ import {
   CircleHelp,
   SlidersHorizontal,
   MoonStar,
+  Hash,
 } from 'lucide-react';
 import { useAuth } from '../auth';
 import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
 import { useApp } from '../../context/AppContext';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
+import { NumberingAndTemplateSettingsPanel } from '../components/documents/NumberingAndTemplateSettingsPanel';
+import { useDocumentSystem } from '../../lib/useDocumentSystem';
 import { PWAInstallButton } from '../../components/InstallPrompt';
 import { getAccessToken, getFirebaseUser, googleSignIn, googleSignOut, initGoogleAuth } from '../../lib/firebase';
 import {
@@ -35,7 +38,7 @@ import {
 import { cx } from '../format';
 import type { Tone } from '../types';
 
-type SettingsTab = 'appearance' | 'workspace' | 'security' | 'data' | 'about';
+type SettingsTab = 'appearance' | 'numbering' | 'workspace' | 'security' | 'data' | 'about';
 
 const Switch: React.FC<{ checked: boolean; onChange: (value: boolean) => void; label: string }> = ({ checked, onChange, label }) => (
   <button
@@ -62,8 +65,19 @@ export const SettingsScreen: React.FC = () => {
   const { themeMode, setThemeMode, isLocked, setIsLocked, reducedMotion, setReducedMotion } = useApp();
   const { mode, organization, signOut, exitDemo } = useAuth();
   const { source, refresh, loading, ledgerConnected, live, snapshot, notify } = useWorkspace();
+  const docSystem = useDocumentSystem();
   const { navigate } = useRouter();
-  const [tab, setTab] = useState<SettingsTab>('appearance');
+  const [tab, setTab] = useState<SettingsTab>(() => {
+    if (typeof window === 'undefined') return 'appearance';
+    const presetTab = window.sessionStorage.getItem('karm:settings-tab');
+    if (presetTab) {
+      window.sessionStorage.removeItem('karm:settings-tab');
+      if (['appearance', 'numbering', 'workspace', 'security', 'data', 'about'].includes(presetTab)) {
+        return presetTab as SettingsTab;
+      }
+    }
+    return 'appearance';
+  });
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleConnected, setGoogleConnected] = useState<boolean>(() => Boolean(getAccessToken()));
   const [googleUser, setGoogleUser] = useState<User | null>(() => getFirebaseUser());
@@ -144,7 +158,7 @@ export const SettingsScreen: React.FC = () => {
             <Chip tone={source === 'live' ? 'cyan' : source === 'practice' ? 'violet' : 'neutral'} dot>
               {source === 'live' ? 'Zoho live' : source === 'practice' ? 'Practice mode' : 'Demo workspace'}
             </Chip>
-            <Chip tone="neutral">RTA OS 2.4</Chip>
+            <Chip tone="neutral">ṚTA OS 2.4</Chip>
             <Chip tone="violet">{studio ? 'Studio theme' : 'Signal theme'}</Chip>
           </>
         }
@@ -160,10 +174,11 @@ export const SettingsScreen: React.FC = () => {
           <Panel className="p-2">
             {[
               { id: 'appearance' as const, label: 'Appearance', icon: Palette },
+              { id: 'numbering' as const, label: 'Numbering & templates', icon: Hash },
               { id: 'workspace' as const, label: 'Workspace', icon: Building2 },
               { id: 'security' as const, label: 'Security & session', icon: ShieldCheck },
               { id: 'data' as const, label: 'Data & sync', icon: Database },
-              { id: 'about' as const, label: 'About RTA', icon: CircleHelp },
+              { id: 'about' as const, label: 'About ṚTA', icon: CircleHelp },
             ].map((item) => (
               <button
                 key={item.id}
@@ -299,7 +314,7 @@ export const SettingsScreen: React.FC = () => {
                   <div className="flex items-center justify-between gap-4 py-3 last:pb-0">
                     <div>
                       <div className="text-[11px] font-semibold text-[var(--k-t1)]">Desktop &amp; mobile app</div>
-                      <div className="mt-0.5 text-[9.5px] k-faint">Install RTA by KARM for full-screen standalone access.</div>
+                      <div className="mt-0.5 text-[9.5px] k-faint">Install ṚTA by KARM for full-screen standalone access.</div>
                     </div>
                     <PWAInstallButton compact />
                   </div>
@@ -554,7 +569,7 @@ export const SettingsScreen: React.FC = () => {
                         <img src="/karm-symbol-white.png" alt="" className="h-7 w-7 object-contain" />
                       </span>
                       <div>
-                        <div className="text-[16px] font-extrabold tracking-[-0.04em] text-[var(--k-t1)]">RTA <span className="font-medium text-[var(--k-t3)]">by</span> KARM</div>
+                        <div className="text-[16px] font-extrabold tracking-[-0.04em] text-[var(--k-t1)]">ṚTA <span className="font-medium text-[var(--k-t3)]">by</span> KARM</div>
                         <div className="k-mono text-[8px] uppercase tracking-[0.2em] text-[var(--k-cyan)]">living business operating system</div>
                       </div>
                     </div>
@@ -613,7 +628,7 @@ export const SettingsScreen: React.FC = () => {
                   </div>
                   <div className="flex items-start gap-2">
                     <Palette size={11} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
-                    <span>Types: Fraunces, Manrope and JetBrains Mono.</span>
+                    <span>Types: Bricolage Grotesque, Instrument Serif, Plus Jakarta Sans, Noto Sans Devanagari and JetBrains Mono.</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <SlidersHorizontal size={11} className="mt-0.5 shrink-0 text-[var(--k-amber)]" />
@@ -626,13 +641,26 @@ export const SettingsScreen: React.FC = () => {
                 </div>
               </Panel>
             </div>
+          ) : tab === 'numbering' ? (
+            <NumberingAndTemplateSettingsPanel
+              template={docSystem.state.template}
+              company={docSystem.state.company}
+              seriesList={docSystem.state.series}
+              audit={docSystem.state.audit}
+              onUpdateSeries={docSystem.updateSeries}
+              onCreateSeries={docSystem.createSeries}
+              onUpdateCompany={docSystem.updateCompany}
+              onResetTemplate={docSystem.resetTemplate}
+              onZohoSyncPreview={docSystem.zohoSyncPreview}
+              onZohoSyncApply={docSystem.zohoSyncApply}
+            />
           ) : null}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[8.5px] k-faint">
         <span className="flex items-center gap-1.5"><ShieldCheck size={10} /> Settings apply to this session and device.</span>
-        <span className="k-mono uppercase tracking-[0.12em]">RTA OS 2.4 · Bhopal · IST</span>
+        <span className="k-mono uppercase tracking-[0.12em]">ṚTA OS 2.4 · Bhopal · IST</span>
       </div>
 
       <Modal
