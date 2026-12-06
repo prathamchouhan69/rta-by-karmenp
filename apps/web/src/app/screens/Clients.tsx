@@ -138,7 +138,7 @@ export const ClientsScreen: React.FC = () => {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-2.5">
                     <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-[11px] font-bold"
+                      className="font-display flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-[11px] font-bold"
                       style={{
                         color: toneVar(healthTone(client.health)),
                         background: `color-mix(in srgb, ${toneVar(healthTone(client.health))} 10%, transparent)`,
@@ -148,7 +148,7 @@ export const ClientsScreen: React.FC = () => {
                       {client.name.split(' ').slice(0, 2).map((part) => part[0]).join('')}
                     </span>
                     <div className="min-w-0">
-                      <h3 className="truncate text-[12.5px] font-bold text-[var(--k-t1)]">{client.name}</h3>
+                      <h3 className="k-title truncate text-[13px]">{client.name}</h3>
                       <div className="mt-0.5 truncate text-[9px] k-faint">{client.contact}</div>
                       <div className="mt-1 flex items-center gap-1 text-[8.5px] k-faint">
                         <MapPin size={8} /> {client.city}

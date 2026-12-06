@@ -189,7 +189,7 @@ export const GatesScreen: React.FC = () => {
                         <Chip tone={tone}>{SEVERITY_LABEL[gate.severity]}</Chip>
                         <span className="k-mono text-[8.5px] uppercase tracking-[0.12em] k-faint">{gate.reference}</span>
                       </div>
-                      <h3 className="mt-2 text-[14px] font-bold leading-snug text-[var(--k-t1)]">{gate.title}</h3>
+                      <h3 className="k-title mt-2 text-[14.5px] leading-snug">{gate.title}</h3>
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9.5px] k-faint">
                         <span>{gate.authority}</span>
                         <span className="flex items-center gap-1"><CalendarDays size={9} /> {gate.due}</span>

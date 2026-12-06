@@ -246,7 +246,7 @@ export const WebVitalsScreen: React.FC = () => {
                     <div className="k-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--k-t3)]">
                       {spec.name}
                     </div>
-                    <h2 className="mt-0.5 text-[15px] font-bold text-[var(--k-t1)]">{spec.fullName}</h2>
+                    <h2 className="k-title mt-0.5 text-[15.5px]">{spec.fullName}</h2>
                   </div>
                   <span
                     className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold whitespace-nowrap"

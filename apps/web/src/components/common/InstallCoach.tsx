@@ -44,7 +44,7 @@ export const InstallCoach: React.FC = () => {
               </svg>
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">Install Ṛta-BY-KARM</h3>
+              <h3 className="font-display text-sm font-bold text-white">Install ṚTA by KARM</h3>
               <p className="text-xs text-slate-400 mt-0.5">Add to Home Screen for instant access</p>
             </div>
           </div>

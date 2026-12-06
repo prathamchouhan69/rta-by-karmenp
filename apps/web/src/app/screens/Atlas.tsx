@@ -410,7 +410,7 @@ export const AtlasScreen: React.FC = () => {
               </div>
               <div className="p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-[13px] font-bold text-[var(--k-t1)]">{pattern.name}</h3>
+                  <h3 className="k-title text-[13.5px]">{pattern.name}</h3>
                   <ArrowUpRight size={13} className="mt-0.5 shrink-0 text-[var(--k-t4)] transition-transform group-hover:-translate-y-0.5" />
                 </div>
                 <p className="mt-1.5 k-serif-italic text-[12px] leading-snug text-[var(--k-t2)]">{pattern.principle}</p>
@@ -431,7 +431,7 @@ export const AtlasScreen: React.FC = () => {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="k-mono text-[8px] uppercase tracking-[0.12em]" style={{ color: toneVar(chart.tone) }}>{chart.kind}</div>
-                  <h3 className="mt-1.5 text-[11.5px] font-bold text-[var(--k-t1)]">{chart.name}</h3>
+                  <h3 className="k-title mt-1.5 text-[12px]">{chart.name}</h3>
                 </div>
                 <span className="k-mono text-[8px] k-faint">{chart.id.toUpperCase()}</span>
               </div>

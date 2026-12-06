@@ -963,7 +963,7 @@ export const FluxScreen: React.FC = () => {
               <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5">
                 <div className="flex items-start gap-2">
                   <ShieldCheck size={13} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
-                  <p className="text-[9.5px] leading-relaxed k-muted">
+                  <p className="k-fineprint text-[var(--k-t2)]">
                     Answers are grounded in loaded records &amp; verified supplier lookups. No prices are invented, Zoho stays read-only, and every WhatsApp/Email enquiry requires explicit approval.
                   </p>
                 </div>
@@ -1070,7 +1070,7 @@ export const FluxScreen: React.FC = () => {
                           </div>
                         ) : null}
                       </div>
-                      <div className={cx('mt-1 text-[8px] k-faint', message.role === 'user' && 'text-right')}>
+                      <div className={cx('mt-1 k-mono text-[10px] k-faint', message.role === 'user' && 'text-right')}>
                         {message.role === 'assistant' ? 'Flux' : snapshot.operator} · {message.time}
                       </div>
                     </div>
@@ -1210,13 +1210,13 @@ export const FluxScreen: React.FC = () => {
                     </span>
                     <div className="min-w-0">
                       <div className="text-[10px] font-semibold text-[var(--k-t1)]">{sourceItem.name}</div>
-                      <div className="mt-0.5 text-[8.5px] k-faint">{sourceItem.detail}</div>
+                      <div className="mt-0.5 k-caption">{sourceItem.detail}</div>
                     </div>
                   </div>
                 ))}
               </div>
               <div className="mt-3 border-t border-[var(--k-line)] pt-2.5">
-                <div className="flex items-center gap-1.5 text-[8.5px] k-faint">
+                <div className="flex items-center gap-1.5 k-caption">
                   <UserRound size={9} /> Last refreshed {snapshot.syncedAt}
                 </div>
               </div>
@@ -1241,7 +1241,7 @@ export const FluxScreen: React.FC = () => {
 
             <Panel className="p-5">
               <SectionHead eyebrow="Guardrails" title="What Flux will not do." />
-              <ul className="mt-2.5 space-y-2 text-[9.5px] leading-relaxed k-muted">
+              <ul className="mt-2.5 space-y-2 k-fineprint text-[var(--k-t2)]">
                 <li className="flex gap-2"><span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-[var(--k-rose)]" />It will not invent supplier prices, ratings, or GST numbers.</li>
                 <li className="flex gap-2"><span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-[var(--k-amber)]" />It will not send WhatsApp/Email enquiries or post to Zoho without explicit approval.</li>
                 <li className="flex gap-2"><span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-[var(--k-cyan)]" />It clearly separates confirmed quotes from estimated or unavailable listings.</li>

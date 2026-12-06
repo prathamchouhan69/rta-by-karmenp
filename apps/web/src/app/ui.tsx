@@ -57,7 +57,7 @@ export const PageHeader: React.FC<{
         {title}
       </h1>
       {description ? (
-        <p className="mt-2.5 max-w-[680px] text-[12.5px] leading-relaxed k-muted">{description}</p>
+        <p className="mt-2.5 max-w-[680px] text-[13px] leading-[1.65] k-muted">{description}</p>
       ) : null}
       {meta ? <div className="mt-3.5 flex flex-wrap items-center gap-2">{meta}</div> : null}
     </div>
@@ -76,7 +76,7 @@ export const SectionHead: React.FC<{
     <div className="min-w-0">
       {eyebrow ? <div className="k-eyebrow mb-2">{eyebrow}</div> : null}
       <h2 className="k-title text-[19px] md:text-[21px] leading-tight">{title}</h2>
-      {subtitle ? <p className="mt-1 text-[12px] leading-relaxed k-muted max-w-2xl">{subtitle}</p> : null}
+      {subtitle ? <p className="mt-1 max-w-2xl text-[12.5px] leading-[1.6] k-muted">{subtitle}</p> : null}
     </div>
     {action ? <div className="shrink-0">{action}</div> : null}
   </div>
@@ -495,8 +495,8 @@ export const EmptyState: React.FC<{
 }> = ({ title, detail, action, icon }) => (
   <div className="k-dashed flex flex-col items-center justify-center px-6 py-10 text-center">
     {icon ? <div className="mb-3 text-[var(--k-t3)]">{icon}</div> : null}
-    <div className="text-[14px] font-semibold text-[var(--k-t1)]">{title}</div>
-    <p className="mt-1 max-w-sm text-[12px] k-muted">{detail}</p>
+    <div className="k-title text-[15.5px]">{title}</div>
+    <p className="mt-1.5 max-w-sm text-[12.5px] leading-[1.6] k-muted">{detail}</p>
     {action ? <div className="mt-4">{action}</div> : null}
   </div>
 );

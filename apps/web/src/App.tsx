@@ -86,11 +86,11 @@ const BootSplash: React.FC = () => {
             style={{ background: studio ? '#6d4aff' : '#22d3ee', boxShadow: '0 0 12px rgba(34,211,238,0.5)' }}
           />
         </div>
-        <div className="mt-6 text-[19px] font-extrabold tracking-[-0.05em]">
-          ṚTA <span className="font-medium opacity-60">by</span> KARM
+        <div className="k-brand mt-6 text-[20px]">
+          ṚTA <span className="k-brand-by opacity-65">by</span> KARM
         </div>
         <div
-          className="mt-1.5 font-mono text-[8px] uppercase tracking-[0.24em]"
+          className="font-numeric mt-1.5 text-[8.5px] uppercase tracking-[0.24em]"
           style={{ color: studio ? '#6d4aff' : '#22d3ee' }}
         >
           living business operating system
@@ -104,7 +104,7 @@ const BootSplash: React.FC = () => {
             }}
           />
         </div>
-        <p className="mt-4 text-[10px] opacity-50">Opening the operating deck…</p>
+        <p className="font-interface mt-4 text-[11px] opacity-55">Opening the operating deck…</p>
       </div>
     </div>
   );

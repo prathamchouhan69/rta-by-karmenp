@@ -86,8 +86,8 @@ const BrandMark: React.FC<{ collapsed?: boolean }> = ({ collapsed }) => {
       </span>
       {!collapsed ? (
         <span className="min-w-0">
-          <span className="block text-[15px] font-extrabold leading-none tracking-[-0.05em] text-[var(--k-t1)]">
-            ṚTA <span className="font-medium text-[var(--k-t3)]">by</span> KARM
+          <span className="k-brand block text-[15px] text-[var(--k-t1)]">
+            ṚTA <span className="k-brand-by text-[var(--k-t3)]">by</span> KARM
           </span>
           <span className="mt-1 block k-mono text-[7.5px] uppercase tracking-[0.22em] text-[var(--k-cyan)]">
             living business OS
@@ -522,8 +522,8 @@ const NotificationsPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ 
       <div className="k-fade absolute right-0 top-[calc(100%+10px)] z-[100] w-[360px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[var(--k-line)] px-4 py-3">
           <div>
-            <div className="text-[12px] font-bold">Attention signal</div>
-            <div className="mt-0.5 text-[9.5px] text-[var(--k-t3)]">{urgentGates.length + overdue.length} live items</div>
+            <div className="k-title text-[13px]">Attention signal</div>
+            <div className="k-mono mt-0.5 text-[9.5px] text-[var(--k-t3)]">{urgentGates.length + overdue.length} live items</div>
           </div>
           <Chip tone="rose" dot>live</Chip>
         </div>
@@ -661,7 +661,7 @@ const Topbar: React.FC<{
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--k-line)] bg-[var(--k-bg)]/82 backdrop-blur-2xl">
       <DynamicIsland />
-      <div className="flex h-[58px] items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-6">
+      <div className="k-landscape-header flex h-[58px] items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-6">
         <button
           onClick={onMenu}
           className="k-icon-btn lg:!hidden"
@@ -682,7 +682,7 @@ const Topbar: React.FC<{
           <ChevronRight size={11} className="text-[var(--k-t4)]" />
           <span className="k-mono text-[9px] uppercase tracking-[0.14em] text-[var(--k-t3)]">{organization?.name ?? 'Karm Enterprises'}</span>
           <ChevronRight size={11} className="text-[var(--k-t4)]" />
-          <span className="truncate text-[11.5px] font-semibold text-[var(--k-t1)]">{ROUTE_LABELS[route.key]}</span>
+          <span className="font-display truncate text-[12px] font-semibold tracking-[-0.015em] text-[var(--k-t1)]">{ROUTE_LABELS[route.key]}</span>
         </div>
 
         <div className="ml-auto flex items-center gap-2">
@@ -991,7 +991,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
         <main id="main-content" className="k-safe-bottom px-4 py-5 md:px-6 md:py-6 xl:px-8">
           <div className="mx-auto w-full max-w-[1540px]">{children}</div>
           <footer className="mx-auto mt-10 flex w-full max-w-[1540px] flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] pt-4 text-[9px] text-[var(--k-t3)]">
-            <span className="k-mono uppercase tracking-[0.12em]">ṚTA by KARM · Operator console 2.4</span>
+            <span className="k-mono tracking-[0.12em]">ṚTA by KARM <span className="uppercase">· Operator console 2.4</span></span>
             <span className="k-mono uppercase tracking-[0.12em]">Ṛta · living order · Bhopal · IST</span>
           </footer>
         </main>

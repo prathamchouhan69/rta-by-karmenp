@@ -288,7 +288,7 @@ export const MaterialsScreen: React.FC = () => {
           <Panel className="flex flex-col justify-between p-4">
             <div>
               <div className="k-eyebrow">rate discipline</div>
-              <h3 className="mt-2 text-[14px] font-bold text-[var(--k-t1)]">Every rate has a reason.</h3>
+              <h3 className="k-title mt-2 text-[14.5px]">Every rate has a reason.</h3>
               <p className="mt-2 text-[10.5px] leading-relaxed k-muted">
                 Rates are reviewed against royalty, diesel, crusher power and freight. A rate is never changed inside a
                 running work order without a credit or debit note.

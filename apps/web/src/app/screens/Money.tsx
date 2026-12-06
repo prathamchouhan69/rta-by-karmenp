@@ -382,7 +382,7 @@ export const MoneyScreen: React.FC = () => {
                       <span className="block truncate text-[11.5px] font-semibold text-[var(--k-t1)]">
                         {invoice.customer} · {inrCompact(invoice.balance)}
                       </span>
-                      <span className="mt-0.5 block text-[9.5px] k-faint">
+                      <span className="mt-0.5 block k-caption">
                         {invoice.number} · {dueLabel(invoice.dueDate)}
                       </span>
                     </span>
@@ -400,7 +400,7 @@ export const MoneyScreen: React.FC = () => {
                     <span className="block text-[11.5px] font-semibold text-[var(--k-t1)]">
                       Three unmatched purchase invoices
                     </span>
-                    <span className="mt-0.5 block text-[9.5px] k-faint">
+                    <span className="mt-0.5 block k-caption">
                       ₹1.18 L ITC · books close 30 November
                     </span>
                   </span>
@@ -501,7 +501,7 @@ export const MoneyScreen: React.FC = () => {
                     </td>
                     <td>
                       <div className="text-[11.5px] font-semibold text-[var(--k-t1)]">{invoice.customer}</div>
-                      <div className="mt-0.5 text-[9.5px] k-faint">{invoice.project}</div>
+                      <div className="mt-0.5 k-caption">{invoice.project}</div>
                     </td>
                     <td className="whitespace-nowrap text-[10.5px]">{shortDate(invoice.date)}</td>
                     <td className="whitespace-nowrap">
@@ -625,7 +625,7 @@ export const MoneyScreen: React.FC = () => {
                   <Chip tone="cyan">feed live</Chip>
                 </div>
                 <div className="mt-3 k-num text-[18px] font-semibold text-[var(--k-t1)]">{account.balance}</div>
-                <div className="mt-1 text-[9.5px] k-faint">Available balance · auto-fetched</div>
+                <div className="mt-1 k-caption">Available balance · auto-fetched</div>
               </Panel>
             ))}
           </div>
@@ -724,7 +724,7 @@ export const MoneyScreen: React.FC = () => {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="text-[11.5px] font-semibold text-[var(--k-t1)]">{report.name}</div>
-                      <div className="mt-0.5 text-[9.5px] k-faint">{report.detail}</div>
+                      <div className="mt-0.5 k-caption">{report.detail}</div>
                     </div>
                     <span className="h-1.5 w-1.5 rounded-full" style={{ background: toneVar(report.tone) }} />
                   </div>
@@ -770,7 +770,7 @@ export const MoneyScreen: React.FC = () => {
                     <div className={cx('text-[11px] font-semibold', item.done ? 'text-[var(--k-t3)] line-through' : 'text-[var(--k-t1)]')}>
                       {item.title}
                     </div>
-                    <div className="mt-0.5 text-[9.5px] k-faint">{item.detail}</div>
+                    <div className="mt-0.5 k-caption">{item.detail}</div>
                   </div>
                 </div>
               ))}
@@ -884,7 +884,7 @@ export const MoneyScreen: React.FC = () => {
               <p className="text-[11px] leading-relaxed k-muted">{selected.note}</p>
             </div>
 
-            <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5 text-[9.5px] leading-relaxed k-faint">
+            <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5 k-fineprint">
               Source: {source === 'demo' ? 'demo workspace record' : 'Zoho Books'}. Marking paid here updates this console
               only; the accounting entry must still be posted in Zoho.
             </div>

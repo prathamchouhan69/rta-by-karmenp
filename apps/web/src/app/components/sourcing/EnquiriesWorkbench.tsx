@@ -369,7 +369,7 @@ export const EnquiriesWorkbench: React.FC<Props> = ({
                       <Chip tone="amber">{active.dataOrigin} record</Chip>
                     ) : null}
                   </div>
-                  <h3 className="mt-1 text-[18px] font-bold text-[var(--k-t1)]">{active.itemName}</h3>
+                  <h3 className="k-title mt-1 text-[18.5px]">{active.itemName}</h3>
                   <div className="mt-1 text-[11.5px] k-muted">
                     {active.quantity} {active.unit} · Delivery: {active.deliveryCity}
                     {active.deliveryDate ? ` by ${active.deliveryDate}` : ''} · Requested by {active.requestedBy}

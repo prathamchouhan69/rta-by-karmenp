@@ -594,7 +594,7 @@ async function main() {
       root: webRoot,
       server: {
         middlewareMode: true,
-        hmr: { server },
+        hmr: false,
       },
       appType: 'spa',
     });

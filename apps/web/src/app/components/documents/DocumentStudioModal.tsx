@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowDown,
@@ -93,6 +94,20 @@ export const DocumentStudioModal: React.FC<Props> = ({
   } | null>(null);
 
   const previewRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (confirmState) setConfirmState(null);
+      else onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+    };
+  }, [confirmState, onClose]);
 
   const matchingSeries = useMemo(
     () => seriesList.filter((s) => s.documentType === draft.documentType),
@@ -272,8 +287,13 @@ export const DocumentStudioModal: React.FC<Props> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-4">
+  const modalNode = (
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Document studio for ${draft.documentNumber}`}
+    >
       <div className="flex h-[94vh] w-full max-w-[1440px] flex-col overflow-hidden rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-bg)] shadow-2xl">
         {/* Top Studio Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--k-line)] bg-[var(--k-panel-solid)] px-4 py-3">
@@ -1072,7 +1092,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
 
       {/* Explicit Approval Modal */}
       {confirmState ? (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4">
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/75 p-4">
           <Panel className="w-full max-w-md space-y-4 p-5">
             <div className="k-eyebrow">Explicit Approval Required</div>
             <h3 className="k-title text-[16px]">{confirmState.title}</h3>
@@ -1098,4 +1118,6 @@ export const DocumentStudioModal: React.FC<Props> = ({
       ) : null}
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 };

@@ -81,11 +81,8 @@ export const SettingsScreen: React.FC = () => {
   const [tab, setTab] = useState<SettingsTab>(() => {
     if (typeof window === 'undefined') return 'appearance';
     const presetTab = window.sessionStorage.getItem('karm:settings-tab');
-    if (presetTab) {
-      window.sessionStorage.removeItem('karm:settings-tab');
-      if (['appearance', 'numbering', 'workspace', 'security', 'data', 'about'].includes(presetTab)) {
-        return presetTab as SettingsTab;
-      }
+    if (presetTab && ['appearance', 'numbering', 'workspace', 'security', 'data', 'about'].includes(presetTab)) {
+      return presetTab as SettingsTab;
     }
     return 'appearance';
   });
@@ -95,6 +92,15 @@ export const SettingsScreen: React.FC = () => {
   const [signOutModalOpen, setSignOutModalOpen] = useState(false);
   const [versionTaps, setVersionTaps] = useState(0);
   const studio = themeMode === 'studio' || themeMode === 'day';
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const presetTab = window.sessionStorage.getItem('karm:settings-tab');
+    if (presetTab && ['appearance', 'numbering', 'workspace', 'security', 'data', 'about'].includes(presetTab)) {
+      setTab(presetTab as SettingsTab);
+      window.sessionStorage.removeItem('karm:settings-tab');
+    }
+  }, []);
 
   useEffect(() => {
     const syncGoogle = () => {
@@ -213,7 +219,7 @@ export const SettingsScreen: React.FC = () => {
               {studio ? <Palette size={14} className="text-[var(--k-violet)]" /> : <MoonStar size={14} className="text-[var(--k-cyan)]" />}
               <span className="text-[12px] font-semibold text-[var(--k-t1)]">{studio ? 'Studio' : 'Signal'}</span>
             </div>
-            <p className="mt-1.5 text-[9.5px] leading-relaxed k-faint">
+            <p className="mt-1.5 k-caption">
               {studio ? 'Built for reading, thinking and client-facing work.' : 'Built for operations, dispatch and the night shift.'}
             </p>
           </Panel>
@@ -285,7 +291,7 @@ export const SettingsScreen: React.FC = () => {
                           <span className="text-[12px] font-bold text-[var(--k-t1)]">{option.name}</span>
                           {active ? <Chip tone="cyan" dot>active</Chip> : null}
                         </div>
-                        <div className="mt-0.5 text-[9px] k-faint">{option.tagline}</div>
+                        <div className="mt-0.5 k-caption">{option.tagline}</div>
                         <p className="mt-2 text-[10px] leading-relaxed k-muted">{option.detail}</p>
                         <div className="mt-3 flex items-center gap-1.5">
                           {option.swatches.map((swatch) => (
@@ -304,28 +310,28 @@ export const SettingsScreen: React.FC = () => {
                   <div className="flex items-center justify-between gap-4 py-3 first:pt-0">
                     <div>
                       <div className="text-[11px] font-semibold text-[var(--k-t1)]">Reduced motion</div>
-                      <div className="mt-0.5 text-[9.5px] k-faint">Calm the marquee and decorative transitions.</div>
+                      <div className="mt-0.5 k-caption">Calm the marquee and decorative transitions.</div>
                     </div>
                     <Switch checked={reducedMotion} onChange={setReducedMotion} label="Reduced motion" />
                   </div>
                   <div className="flex items-center justify-between gap-4 py-3">
                     <div>
                       <div className="text-[11px] font-semibold text-[var(--k-t1)]">Interface density</div>
-                      <div className="mt-0.5 text-[9.5px] k-faint">Comfortable spacing is used across the console.</div>
+                      <div className="mt-0.5 k-caption">Comfortable spacing is used across the console.</div>
                     </div>
                     <Chip tone="neutral">comfortable</Chip>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-3">
                     <div>
                       <div className="text-[11px] font-semibold text-[var(--k-t1)]">Numeric style</div>
-                      <div className="mt-0.5 text-[9.5px] k-faint">Indian grouping and lakh/crore compaction.</div>
+                      <div className="mt-0.5 k-caption">Indian grouping and lakh/crore compaction.</div>
                     </div>
                     <Chip tone="cyan">en-IN</Chip>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-3 last:pb-0">
                     <div>
                       <div className="text-[11px] font-semibold text-[var(--k-t1)]">Desktop &amp; mobile app</div>
-                      <div className="mt-0.5 text-[9.5px] k-faint">Install ṚTA by KARM for full-screen standalone access.</div>
+                      <div className="mt-0.5 k-caption">Install ṚTA by KARM for full-screen standalone access.</div>
                     </div>
                     <PWAInstallButton compact />
                   </div>
@@ -360,7 +366,7 @@ export const SettingsScreen: React.FC = () => {
                 </div>
                 <div className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5">
                   <Building2 size={13} className="text-[var(--k-t3)]" />
-                  <span className="text-[9.5px] k-muted">Changes to legal identity require a fresh Zoho Books sync and a document series review.</span>
+                  <span className="k-caption text-[var(--k-t2)]">Changes to legal identity require a fresh Zoho Books sync and a document series review.</span>
                 </div>
               </Panel>
 
@@ -373,7 +379,7 @@ export const SettingsScreen: React.FC = () => {
                     </span>
                     <div>
                       <div className="text-[12px] font-bold text-[var(--k-t1)]">{operatorFullName}</div>
-                      <div className="mt-0.5 text-[9.5px] k-faint">Owner · full operating authority</div>
+                      <div className="mt-0.5 k-caption">Owner · full operating authority</div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -399,7 +405,7 @@ export const SettingsScreen: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5">
                     <div>
                       <div className="text-[11px] font-semibold text-[var(--k-t1)]">Lock this session</div>
-                      <div className="mt-0.5 text-[9.5px] k-faint">Demo passcode 1234 · the overlay stays until unlocked.</div>
+                      <div className="mt-0.5 k-caption">Demo passcode 1234 · the overlay stays until unlocked.</div>
                     </div>
                     <Button onClick={() => setIsLocked(true)} disabled={isLocked}>
                       <Lock size={13} /> Lock now
@@ -408,7 +414,7 @@ export const SettingsScreen: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5">
                     <div>
                       <div className="text-[11px] font-semibold text-[var(--k-t1)]">Sign out</div>
-                      <div className="mt-0.5 text-[9.5px] k-faint">
+                      <div className="mt-0.5 k-caption">
                         Returns to the workspace gate. {mode === 'demo' ? 'Leaves the demo workspace.' : 'Clears the local session token.'}
                       </div>
                     </div>
@@ -420,7 +426,7 @@ export const SettingsScreen: React.FC = () => {
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--k-amber)]/20 bg-[var(--k-amber-soft)] p-3.5">
                       <div>
                         <div className="text-[11px] font-semibold text-[var(--k-amber)]">You are in the demo workspace</div>
-                        <div className="mt-0.5 text-[9.5px] k-faint">All records are sample data. Sign in with a setup code for the practice ledger.</div>
+                        <div className="mt-0.5 k-caption">All records are sample data. Sign in with a setup code for the practice ledger.</div>
                       </div>
                       <Button size="sm" onClick={() => { exitDemo(); navigate('login'); }}>
                         Leave demo
@@ -448,7 +454,7 @@ export const SettingsScreen: React.FC = () => {
                 </div>
                 <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5">
                   <Smartphone size={13} className="text-[var(--k-t3)]" />
-                  <span className="text-[9px] k-faint">
+                  <span className="k-caption">
                     This session · {browserLabel} · {isStandalone ? 'Installed PWA standalone' : 'Web browser'} · Bhopal · synced {snapshot.syncedAt}
                   </span>
                 </div>
@@ -466,7 +472,7 @@ export const SettingsScreen: React.FC = () => {
                       Notification permission:{' '}
                       <span className="k-mono text-[var(--k-cyan)]">{notificationPermission}</span>
                     </div>
-                    <div className="mt-0.5 text-[9.5px] k-faint">
+                    <div className="mt-0.5 k-caption">
                       {notificationPermission === 'unsupported'
                         ? 'Notifications require an installed Home Screen PWA on iPhone or a desktop browser.'
                         : notificationPermission === 'granted'
@@ -522,7 +528,7 @@ export const SettingsScreen: React.FC = () => {
                     <div key={row.name} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
                       <div>
                         <div className="text-[11px] font-semibold text-[var(--k-t1)]">{row.name}</div>
-                        <div className="mt-0.5 text-[9px] k-faint">{row.role}</div>
+                        <div className="mt-0.5 k-caption">{row.role}</div>
                       </div>
                       <Chip tone={row.tone}>{row.status}</Chip>
                     </div>
@@ -533,7 +539,7 @@ export const SettingsScreen: React.FC = () => {
                     <div className="text-[11.5px] font-semibold text-[var(--k-t1)]">
                       {googleConnected ? `Google connected (${googleUser?.email ?? 'active session'})` : 'Google Workspace account'}
                     </div>
-                    <div className="mt-0.5 text-[9.5px] k-faint">
+                    <div className="mt-0.5 k-caption">
                       Connect your Google account to open Drive, Sheets, Docs, Gmail, Calendar, Tasks, Forms, Chat, and Contacts.
                     </div>
                   </div>
@@ -605,12 +611,12 @@ export const SettingsScreen: React.FC = () => {
 
                 <Panel className="p-5">
                   <SectionHead eyebrow="Boundary" title="What this console will not do." />
-                  <ul className="mt-3 space-y-2 text-[9.5px] leading-relaxed k-muted">
+                  <ul className="mt-3 space-y-2 k-fineprint text-[var(--k-t2)]">
                     <li className="flex gap-2"><span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-[var(--k-rose)]" />It does not file GST returns or sign documents.</li>
                     <li className="flex gap-2"><span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-[var(--k-amber)]" />It does not move money or approve payments.</li>
                     <li className="flex gap-2"><span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-[var(--k-cyan)]" />It does not train on your data or share it with a third party.</li>
                   </ul>
-                  <div className="mt-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5 text-[9px] leading-relaxed k-faint">
+                  <div className="mt-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5 k-fineprint">
                     Tax positions are management views only until the chartered accountant files them. Always verify live
                     figures against Zoho Books before a statutory submission.
                   </div>
@@ -629,7 +635,7 @@ export const SettingsScreen: React.FC = () => {
                         <img src="/karm-symbol-white.png" alt="" className="h-7 w-7 object-contain" />
                       </span>
                       <div>
-                        <div className="text-[16px] font-extrabold tracking-[-0.04em] text-[var(--k-t1)]">ṚTA <span className="font-medium text-[var(--k-t3)]">by</span> KARM</div>
+                        <div className="k-brand text-[16px] text-[var(--k-t1)]">ṚTA <span className="k-brand-by text-[var(--k-t3)]">by</span> KARM</div>
                         <div className="k-mono text-[8px] uppercase tracking-[0.2em] text-[var(--k-cyan)]">living business operating system</div>
                       </div>
                     </div>
@@ -688,14 +694,14 @@ export const SettingsScreen: React.FC = () => {
                   </div>
                   <div className="flex items-start gap-2">
                     <Palette size={11} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
-                    <span>Types: Bricolage Grotesque, Instrument Serif, Plus Jakarta Sans, Noto Sans Devanagari and JetBrains Mono.</span>
+                    <span>Types: Syne, Bricolage Grotesque, Instrument Serif, Plus Jakarta Sans, Noto Sans Devanagari and JetBrains Mono.</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <SlidersHorizontal size={11} className="mt-0.5 shrink-0 text-[var(--k-amber)]" />
                     <span>Data: demonstration workspace shaped on central-Indian aggregates operations.</span>
                   </div>
                 </div>
-                <div className="mt-3 border-t border-[var(--k-line)] pt-2.5 text-[8.5px] leading-relaxed k-faint">
+                <div className="mt-3 border-t border-[var(--k-line)] pt-2.5 k-fineprint">
                   All company names, invoice numbers and amounts in the demo workspace are illustrative. Live data comes
                   only from the connected Zoho organisation.
                 </div>
@@ -718,7 +724,7 @@ export const SettingsScreen: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[8.5px] k-faint">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 k-caption">
         <span className="flex items-center gap-1.5"><ShieldCheck size={10} /> Settings apply to this session and device.</span>
         <span className="k-mono uppercase tracking-[0.12em]">ṚTA OS 2.4 · Bhopal · IST</span>
       </div>

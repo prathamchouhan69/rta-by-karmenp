@@ -215,7 +215,7 @@ export const CommandDeckScreen: React.FC = () => {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[11.5px] font-semibold text-[var(--k-t1)]">{item.title}</span>
-                        <span className="mt-0.5 block truncate text-[9.5px] k-faint">{item.detail}</span>
+                        <span className="mt-0.5 block truncate k-caption">{item.detail}</span>
                       </span>
                       <ChevronRight size={13} className="mt-1 shrink-0 text-[var(--k-t4)] transition-transform group-hover:translate-x-0.5" />
                     </button>
@@ -285,7 +285,7 @@ export const CommandDeckScreen: React.FC = () => {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11.5px] font-semibold leading-snug text-[var(--k-t1)]">{item.title}</span>
-                  <span className="mt-1 block text-[9.5px] k-faint">{item.detail}</span>
+                  <span className="mt-1 block k-caption">{item.detail}</span>
                 </span>
                 <item.icon size={14} className="mt-1 shrink-0" style={{ color: toneVar(item.tone) }} />
               </button>
@@ -304,7 +304,7 @@ export const CommandDeckScreen: React.FC = () => {
                   </span>
                 ))}
               </span>
-              <span className="text-[9.5px] k-faint">{liveFleet} units moving</span>
+              <span className="k-caption">{liveFleet} units moving</span>
             </div>
             <button
               onClick={() => navigate('people')}
@@ -506,7 +506,7 @@ export const CommandDeckScreen: React.FC = () => {
                     <span className="truncate text-[11px] font-semibold text-[var(--k-t1)]">{dispatch.vehicle}</span>
                     <StatusChip status={dispatch.status} />
                   </span>
-                  <span className="mt-0.5 flex items-center gap-1 truncate text-[9.5px] k-faint">
+                  <span className="mt-0.5 flex items-center gap-1 truncate k-caption">
                     <MapPin size={9} /> {dispatch.from} → {dispatch.to}
                   </span>
                 </span>

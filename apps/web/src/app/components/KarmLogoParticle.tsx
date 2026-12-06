@@ -1,9 +1,19 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 interface KarmLogoParticleProps {
   className?: string;
   size?: number;
   onInteraction?: boolean;
+}
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  opacity: number;
+  color: string;
 }
 
 export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
@@ -12,172 +22,100 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
   onInteraction = true,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const animationRef = useRef<number>();
-  const [isActive, setIsActive] = useState(false);
-  const [particles, setParticles] = useState<Array<{
-    x: number;
-    y: number;
-    vx: number;
-    vy: number;
-    radius: number;
-    opacity: number;
-    color: string;
-  }>>([]);
+  const animationRef = useRef<number | undefined>(undefined);
+  const particlesRef = useRef<Particle[]>([]);
+  const isActiveRef = useRef(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-    ctx.scale(dpr, dpr);
+    const width = rect.width || size;
+    const height = rect.height || size;
+    canvas.width = Math.max(1, Math.round(width * dpr));
+    canvas.height = Math.max(1, Math.round(height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const width = rect.width;
-    const height = rect.height;
     const centerX = width / 2;
     const centerY = height / 2;
+    const particleCount = 64;
+    const initial: Particle[] = [];
+    for (let i = 0; i < particleCount; i++) {
+      const angle = (i / particleCount) * Math.PI * 2;
+      const radius = (0.45 + ((i * 37) % 50) / 100) * Math.min(width, height) * 0.35;
+      initial.push({
+        x: centerX + Math.cos(angle) * radius,
+        y: centerY + Math.sin(angle) * radius,
+        vx: (Math.cos(angle + 1.5) * 0.15),
+        vy: (Math.sin(angle + 1.5) * 0.15),
+        radius: ((i % 3) * 0.45) + 0.65,
+        opacity: 0.28 + ((i % 5) * 0.09),
+        color: i % 2 === 0 ? '#22d3ee' : '#818cf8',
+      });
+    }
+    particlesRef.current = initial;
 
-    // Initialize particles in logo shape
-    const initParticles = () => {
-      const newParticles = [];
-      const particleCount = 80;
-      
-      for (let i = 0; i < particleCount; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const radius = (Math.random() * 0.5 + 0.5) * Math.min(width, height) * 0.35;
-        const px = centerX + Math.cos(angle) * radius;
-        const py = centerY + Math.sin(angle) * radius;
-        
-        newParticles.push({
-          x: px,
-          y: py,
-          vx: (Math.random() - 0.5) * 0.3,
-          vy: (Math.random() - 0.5) * 0.3,
-          radius: Math.random() * 1.5 + 0.5,
-          opacity: Math.random() * 0.4 + 0.2,
-          color: Math.random() > 0.5 ? '#22d3ee' : '#818cf8',
-        });
-      }
-      setParticles(newParticles);
-    };
+    const reducedMotion =
+      !onInteraction || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
 
-    initParticles();
-
-    let lastTime = 0;
-    const animate = (time: number) => {
-      const dt = (time - lastTime) / 1000;
+    let lastTime = performance.now();
+    const drawFrame = (time: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (time - lastTime) / 1000));
       lastTime = time;
+      const active = isActiveRef.current;
+      const particles = particlesRef.current;
 
-      if (!ctx) return;
       ctx.clearRect(0, 0, width, height);
 
-      // Draw subtle background grid
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.02)';
-      ctx.lineWidth = 0.5;
-      const gridSize = 40;
-      for (let x = 0; x <= width; x += gridSize) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-        ctx.stroke();
-      }
-      for (let y = 0; y <= height; y += gridSize) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-        ctx.stroke();
-      }
-
-      // Update and draw particles
-      particles.forEach((p) => {
-        if (isActive) {
-          // Attract to center when active
-          const dx = centerX - p.x;
-          const dy = centerY - p.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist > 1) {
-            p.vx += (dx / dist) * 0.8 * dt * 60;
-            p.vy += (dy / dist) * 0.8 * dt * 60;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        if (!reducedMotion) {
+          if (active) {
+            const dx = centerX - p.x;
+            const dy = centerY - p.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist > 1) {
+              p.vx += (dx / dist) * 0.7 * dt * 60;
+              p.vy += (dy / dist) * 0.7 * dt * 60;
+            }
+          } else {
+            p.vx += Math.cos(time * 0.002 + i) * 0.015;
+            p.vy += Math.sin(time * 0.002 + i) * 0.015;
           }
-        } else {
-          // Gentle drift
-          p.vx += (Math.random() - 0.5) * 0.02;
-          p.vy += (Math.random() - 0.5) * 0.02;
+          p.vx *= 0.96;
+          p.vy *= 0.96;
+          if (p.x < 2 || p.x > width - 2) p.vx *= -0.7;
+          if (p.y < 2 || p.y > height - 2) p.vy *= -0.7;
+          p.x = Math.max(2, Math.min(width - 2, p.x + p.vx));
+          p.y = Math.max(2, Math.min(height - 2, p.y + p.vy));
         }
 
-        // Damping
-        p.vx *= 0.98;
-        p.vy *= 0.98;
-
-        // Boundary
-        if (p.x < 0 || p.x > width) p.vx *= -0.5;
-        if (p.y < 0 || p.y > height) p.vy *= -0.5;
-
-        p.x += p.vx;
-        p.y += p.vy;
-
-        // Draw particle
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.globalAlpha = p.opacity;
         ctx.fill();
-        ctx.globalAlpha = 1;
-
-        // Glow effect for active particles
-        if (isActive && p.opacity > 0.5) {
-          ctx.shadowColor = p.color;
-          ctx.shadowBlur = 8;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.radius * 1.5, 0, Math.PI * 2);
-          ctx.fillStyle = p.color;
-          ctx.globalAlpha = p.opacity * 0.3;
-          ctx.fill();
-          ctx.shadowBlur = 0;
-          ctx.globalAlpha = 1;
-        }
-      });
-
-      // Draw connecting lines for nearby particles
-      if (isActive) {
-        ctx.strokeStyle = 'rgba(34, 211, 238, 0.08)';
-        ctx.lineWidth = 0.5;
-        for (let i = 0; i < particles.length; i++) {
-          for (let j = i + 1; j < particles.length; j++) {
-            const dx = particles[i].x - particles[j].x;
-            const dy = particles[i].y - particles[j].y;
-            const dist = Math.sqrt(dx * dx + dy * dy);
-            if (dist < 80) {
-              ctx.globalAlpha = (1 - dist / 80) * 0.15;
-              ctx.beginPath();
-              ctx.moveTo(particles[i].x, particles[i].y);
-              ctx.lineTo(particles[j].x, particles[j].y);
-              ctx.stroke();
-              ctx.globalAlpha = 1;
-            }
-          }
-        }
       }
+      ctx.globalAlpha = 1;
 
-      animationRef.current = requestAnimationFrame(animate);
+      if (!reducedMotion) {
+        animationRef.current = requestAnimationFrame(drawFrame);
+      }
     };
 
-    animationRef.current = requestAnimationFrame(animate);
+    drawFrame(lastTime);
+    if (!reducedMotion) {
+      animationRef.current = requestAnimationFrame(drawFrame);
+    }
 
     return () => {
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
     };
-  }, [particles, isActive]);
-
-  const handleMouseEnter = () => onInteraction && setIsActive(true);
-  const handleMouseLeave = () => onInteraction && setIsActive(false);
-  const handleTouchStart = () => onInteraction && setIsActive(true);
-  const handleTouchEnd = () => onInteraction && setIsActive(false);
+  }, [size, onInteraction]);
 
   return (
     <canvas
@@ -190,13 +128,19 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
         height: size,
         touchAction: 'none',
       }}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
+      onMouseEnter={() => {
+        if (onInteraction) isActiveRef.current = true;
+      }}
+      onMouseLeave={() => {
+        isActiveRef.current = false;
+      }}
+      onTouchStart={() => {
+        if (onInteraction) isActiveRef.current = true;
+      }}
+      onTouchEnd={() => {
+        isActiveRef.current = false;
+      }}
       aria-hidden="true"
-      role="img"
-      aria-label="KARM logo particle field"
     />
   );
 };

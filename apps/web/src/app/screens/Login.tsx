@@ -94,8 +94,8 @@ export const LoginScreen: React.FC = () => {
               <img src="/karm-symbol-white.png" alt="ṚTA by KARM" className="h-7 w-7 object-contain" />
             </div>
             <div className="leading-none">
-              <div className={cx('text-[15px] font-extrabold tracking-[-0.05em]', studio ? 'text-[#241a33]' : 'text-[#f6f3ec]')}>
-                ṚTA <span className="font-medium opacity-60">by</span> KARM
+              <div className={cx('k-brand text-[15px]', studio ? 'text-[#241a33]' : 'text-[#f6f3ec]')}>
+                ṚTA <span className="k-brand-by opacity-65">by</span> KARM
               </div>
               <div className={cx('mt-1 k-mono text-[8px] uppercase tracking-[0.24em]', studio ? 'text-[#6d4aff]' : 'text-[#22d3ee]')}>
                 living business OS
@@ -152,7 +152,7 @@ export const LoginScreen: React.FC = () => {
                   <br />
                   Make the decision.
                   <br />
-                  <span className="text-[#22d3ee]">Move the work.</span>
+                  <span className="k-serif-italic font-normal tracking-[-0.025em] text-[#22d3ee]">Move the work.</span>
                 </h1>
               )}
 
@@ -192,7 +192,7 @@ export const LoginScreen: React.FC = () => {
                   studio ? 'border-[#6d4aff]/25' : 'border-[#22d3ee]/25',
                 )}
               >
-                <p className={cx('k-serif-italic text-[19px] leading-[1.35] md:text-[22px]', studio ? 'text-[#3b2d50]' : 'text-[#ddd6c9]')}>
+                <p className={cx('k-editorial-quote text-[19px] md:text-[22px]', studio ? 'text-[#3b2d50]' : 'text-[#ddd6c9]')}>
                   {studio
                     ? '“A river never fights the rock; it carves through it with persistent gentle grace.”'
                     : '“The order that makes motion meaningful is not imposed. It is recognised.”'}
@@ -229,7 +229,7 @@ export const LoginScreen: React.FC = () => {
                   <div className={cx('k-mono text-[9px] uppercase tracking-[0.24em]', studio ? 'text-[#6d4aff]' : 'text-[#a78bfa]')}>
                     Secure workspace
                   </div>
-                  <h2 className={cx('mt-2 text-[34px] font-extrabold tracking-[-0.05em]', studio ? 'text-[#241a33]' : 'text-[#f6f3ec]')}>
+                  <h2 className={cx('font-display mt-2 text-[32px] sm:text-[34px] font-extrabold leading-[1.05] tracking-[-0.035em]', studio ? 'text-[#241a33]' : 'text-[#f6f3ec]')}>
                     {studio ? 'Enter the studio' : 'Welcome back'}
                   </h2>
                 </div>

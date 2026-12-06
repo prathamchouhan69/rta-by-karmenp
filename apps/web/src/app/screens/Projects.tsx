@@ -358,7 +358,7 @@ export const ProjectsScreen: React.FC = () => {
                       <span className="k-mono text-[8.5px] uppercase tracking-[0.14em] text-[var(--k-cyan)]">{project.code}</span>
                       <StatusChip status={project.status} />
                     </div>
-                    <h2 className="mt-2 text-[15px] font-bold leading-tight text-[var(--k-t1)]">{project.name}</h2>
+                    <h2 className="k-title mt-2 text-[15.5px] leading-tight">{project.name}</h2>
                     <div className="mt-1 flex items-center gap-2 text-[9.5px] k-faint">
                       <MapPin size={9} /> {project.location} · {project.client}
                     </div>

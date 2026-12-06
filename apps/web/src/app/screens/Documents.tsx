@@ -636,7 +636,7 @@ export const DocumentsScreen: React.FC = () => {
                 ))}
               </div>
               <div className="mt-4 rounded-lg border border-dashed border-[var(--k-line-strong)] p-3 text-center">
-                <div className="text-[9px] k-faint">Original PDF preview · generated from the workspace record</div>
+                <div className="k-caption">Original PDF preview · generated from the workspace record</div>
               </div>
               <div className="mt-3 flex items-center justify-between text-[8px] k-faint">
                 <span>KARM · ṚTA OS 2.4</span>
@@ -707,7 +707,7 @@ export const DocumentsScreen: React.FC = () => {
               className="k-input"
             />
           </div>
-          <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-[9.5px] leading-relaxed k-faint">
+          <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 k-fineprint">
             A draft is created locally. Numbering and tax fields are validated again in Zoho Books before the document is
             sent. Nothing is posted automatically.
           </div>
