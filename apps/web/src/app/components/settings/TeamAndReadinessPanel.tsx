@@ -80,7 +80,8 @@ interface SecretsStatusPayload {
 export const TeamAndReadinessPanel: React.FC<{
   operatorName: string;
   notify: (message: string, tone?: 'success' | 'warning' | 'info') => void;
-}> = ({ operatorName, notify }) => {
+  onOpenSecrets?: () => void;
+}> = ({ operatorName, notify, onOpenSecrets }) => {
   const [members, setMembers] = useState<WorkspaceMemberRow[]>([]);
   const [readiness, setReadiness] = useState<ReadinessPayload | null>(null);
   const [secretsStatus, setSecretsStatus] = useState<SecretsStatusPayload | null>(null);
@@ -314,72 +315,27 @@ export const TeamAndReadinessPanel: React.FC<{
         </div>
       </Panel>
 
-      {/* Server-Side Secrets & Zoho OAuth Status (Read-Only Monitor) */}
-      <Panel className="p-5">
-        <SectionHead
-          eyebrow="Secrets Management · Server-Side Only"
-          title="Zoho Books OAuth environment status."
-          subtitle="Private OAuth credentials are never entered or stored in the browser. Configure these keys in AI Studio → Settings → Secrets (or server .env) and verify live readiness here."
-          action={
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                onClick={() => {
-                  const template = [
-                    'ZOHO_MODE=live',
-                    'ZOHO_DC=in',
-                    'ZOHO_ORG_ID=',
-                    'ZOHO_CLIENT_ID=',
-                    'ZOHO_CLIENT_SECRET=',
-                    'ZOHO_REFRESH_TOKEN=',
-                    'ZOHO_WRITE_ENABLED=false',
-                  ].join('\n');
-                  void navigator.clipboard
-                    ?.writeText(template)
-                    .then(() => notify('Copied Zoho env template (no secrets). Paste keys into AI Studio Settings → Secrets.', 'success'))
-                    .catch(() => notify('Set ZOHO_* keys in AI Studio Settings → Secrets.', 'info'));
-                }}
-              >
-                <Copy size={12} /> Copy env template
-              </Button>
-              <Button size="sm" onClick={() => void loadAll()} disabled={loading}>
-                <RefreshCw size={12} className={loading ? 'k-spin' : ''} /> Verify
-              </Button>
-            </div>
-          }
-        />
-
-        {secretsStatus ? (
-          <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            {secretsStatus.variables.map((item) => (
-              <div
-                key={item.key}
-                className="flex items-center justify-between gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <KeyRound size={12} className="shrink-0 text-[var(--k-cyan)]" />
-                    <span className="k-mono text-[12px] font-semibold text-[var(--k-t1)] truncate">
-                      {item.key}
-                    </span>
-                  </div>
-                  <div className="mt-0.5 k-caption">{item.summary}</div>
-                </div>
-                <Chip tone={item.configured ? 'sage' : 'amber'} dot>
-                  {item.configured ? 'Configured' : 'Missing'}
-                </Chip>
+      {/* Link to dedicated Secrets Management tab */}
+      <Panel className="p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <KeyRound size={15} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
+            <div>
+              <div className="text-[12.5px] font-semibold text-[var(--k-t1)]">
+                Zoho Books OAuth Secrets Management
               </div>
-            ))}
+              <div className="mt-0.5 k-caption">
+                {secretsStatus?.allRequiredLiveSet
+                  ? 'All live Zoho OAuth server secrets are active and isolated on the backend.'
+                  : 'Inspect masked server-side status for ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, and ZOHO_REFRESH_TOKEN.'}
+              </div>
+            </div>
           </div>
-        ) : null}
-
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5">
-          <ShieldCheck size={14} className="shrink-0 text-[var(--k-cyan)]" />
-          <span className="k-caption">
-            {secretsStatus?.allRequiredLiveSet
-              ? 'All live Zoho OAuth server secrets are active and isolated on the backend.'
-              : 'Running in safe practice mode until ZOHO_MODE=live and OAuth credentials are configured in server Secrets.'}
-          </span>
+          {onOpenSecrets ? (
+            <Button size="sm" onClick={onOpenSecrets}>
+              <KeyRound size={12} /> Open Secrets Management
+            </Button>
+          ) : null}
         </div>
       </Panel>
 

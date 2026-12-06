@@ -805,10 +805,100 @@ export function createBusinessOsRouter(): express.Router {
     res.json({
       ok: true,
       zohoMode,
+      zohoDc,
       allRequiredLiveSet,
       variables,
       checkedAt: new Date().toISOString(),
     });
+  });
+
+  // Safe server-side Zoho OAuth token refresh check (strictly allowlisted Zoho DC hosts; never returns tokens or secrets)
+  const ZOHO_ACCOUNTS_HOSTS: Record<string, string> = {
+    in: 'https://accounts.zoho.in/oauth/v2/token',
+    com: 'https://accounts.zoho.com/oauth/v2/token',
+    eu: 'https://accounts.zoho.eu/oauth/v2/token',
+    'com.au': 'https://accounts.zoho.com.au/oauth/v2/token',
+    jp: 'https://accounts.zoho.jp/oauth/v2/token',
+  };
+
+  router.post('/secrets/test-zoho', async (_req: Request, res: Response) => {
+    const isSet = (key: string) => {
+      const val = process.env[key]?.trim();
+      return Boolean(val && !val.startsWith('replace-'));
+    };
+
+    const mode = process.env.ZOHO_MODE === 'live' ? 'live' : 'practice';
+    const rawDc = (process.env.ZOHO_DC?.trim() || 'in').toLowerCase();
+    const dc = Object.prototype.hasOwnProperty.call(ZOHO_ACCOUNTS_HOSTS, rawDc) ? rawDc : 'in';
+    const requiredKeys = ['ZOHO_CLIENT_ID', 'ZOHO_CLIENT_SECRET', 'ZOHO_REFRESH_TOKEN', 'ZOHO_ORG_ID'];
+    const missingKeys = requiredKeys.filter((k) => !isSet(k));
+
+    if (missingKeys.length > 0) {
+      res.json({
+        ok: true,
+        connected: false,
+        mode,
+        dc,
+        missingKeys,
+        message: `Add ${missingKeys.join(', ')} in server Secrets (process.env) to test live Zoho OAuth.`,
+        testedAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    if (mode !== 'live') {
+      res.json({
+        ok: true,
+        connected: false,
+        mode,
+        dc,
+        missingKeys: [],
+        message: 'All Zoho OAuth secrets are present in server env. Set ZOHO_MODE=live to enable live OAuth token exchange.',
+        testedAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    const tokenUrl = ZOHO_ACCOUNTS_HOSTS[dc];
+    try {
+      const body = new URLSearchParams({
+        refresh_token: process.env.ZOHO_REFRESH_TOKEN!.trim(),
+        client_id: process.env.ZOHO_CLIENT_ID!.trim(),
+        client_secret: process.env.ZOHO_CLIENT_SECRET!.trim(),
+        grant_type: 'refresh_token',
+      });
+
+      const response = await fetch(tokenUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+        signal: AbortSignal.timeout(6000),
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as { access_token?: string; error?: string };
+      const connected = response.ok && Boolean(payload.access_token);
+      res.json({
+        ok: true,
+        connected,
+        mode,
+        dc,
+        missingKeys: [],
+        message: connected
+          ? `Live Zoho OAuth token exchange succeeded against accounts.zoho.${dc}.`
+          : `Zoho OAuth rejected the credentials (${payload.error || `HTTP ${response.status}`}). Verify your server Secrets.`,
+        testedAt: new Date().toISOString(),
+      });
+    } catch {
+      res.json({
+        ok: true,
+        connected: false,
+        mode,
+        dc,
+        missingKeys: [],
+        message: `Could not reach accounts.zoho.${dc} within timeout. Check server network access and ZOHO_DC.`,
+        testedAt: new Date().toISOString(),
+      });
+    }
   });
 
   return router;

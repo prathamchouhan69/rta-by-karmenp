@@ -18,6 +18,7 @@ import {
   MoonStar,
   Hash,
   Users,
+  KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../auth';
 import { useRouter } from '../router';
@@ -26,6 +27,7 @@ import { useApp } from '../../context/AppContext';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { NumberingAndTemplateSettingsPanel } from '../components/documents/NumberingAndTemplateSettingsPanel';
 import { TeamAndReadinessPanel } from '../components/settings/TeamAndReadinessPanel';
+import { SecretsManagementPanel } from '../components/settings/SecretsManagementPanel';
 import { useDocumentSystem } from '../../lib/useDocumentSystem';
 import { PWAInstallButton } from '../../components/InstallPrompt';
 import { getAccessToken, getFirebaseUser, googleSignIn, googleSignOut, initGoogleAuth } from '../../lib/firebase';
@@ -40,7 +42,7 @@ import {
 import { cx } from '../format';
 import type { Tone } from '../types';
 
-type SettingsTab = 'appearance' | 'numbering' | 'workspace' | 'team' | 'security' | 'data' | 'about';
+type SettingsTab = 'appearance' | 'numbering' | 'workspace' | 'team' | 'secrets' | 'security' | 'data' | 'about';
 
 const Switch: React.FC<{ checked: boolean; onChange: (value: boolean) => void; label: string }> = ({ checked, onChange, label }) => (
   <button
@@ -83,7 +85,7 @@ export const SettingsScreen: React.FC = () => {
   const [tab, setTab] = useState<SettingsTab>(() => {
     if (typeof window === 'undefined') return 'appearance';
     const presetTab = window.sessionStorage.getItem('karm:settings-tab');
-    if (presetTab && ['appearance', 'numbering', 'workspace', 'team', 'security', 'data', 'about'].includes(presetTab)) {
+    if (presetTab && ['appearance', 'numbering', 'workspace', 'team', 'secrets', 'security', 'data', 'about'].includes(presetTab)) {
       return presetTab as SettingsTab;
     }
     return 'appearance';
@@ -98,7 +100,7 @@ export const SettingsScreen: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const presetTab = window.sessionStorage.getItem('karm:settings-tab');
-    if (presetTab && ['appearance', 'numbering', 'workspace', 'team', 'security', 'data', 'about'].includes(presetTab)) {
+    if (presetTab && ['appearance', 'numbering', 'workspace', 'team', 'secrets', 'security', 'data', 'about'].includes(presetTab)) {
       setTab(presetTab as SettingsTab);
       window.sessionStorage.removeItem('karm:settings-tab');
     }
@@ -196,6 +198,7 @@ export const SettingsScreen: React.FC = () => {
               { id: 'numbering' as const, label: 'Numbering & templates', icon: Hash },
               { id: 'workspace' as const, label: 'Workspace', icon: Building2 },
               { id: 'team' as const, label: 'Team & Go-Live', icon: Users },
+              { id: 'secrets' as const, label: 'Secrets Management', icon: KeyRound },
               { id: 'security' as const, label: 'Security & session', icon: ShieldCheck },
               { id: 'data' as const, label: 'Data & sync', icon: Database },
               { id: 'about' as const, label: 'About ṚTA', icon: CircleHelp },
@@ -711,7 +714,13 @@ export const SettingsScreen: React.FC = () => {
               </Panel>
             </div>
           ) : tab === 'team' ? (
-            <TeamAndReadinessPanel operatorName={operatorFullName} notify={notify} />
+            <TeamAndReadinessPanel
+              operatorName={operatorFullName}
+              notify={notify}
+              onOpenSecrets={() => setTab('secrets')}
+            />
+          ) : tab === 'secrets' ? (
+            <SecretsManagementPanel notify={notify} />
           ) : tab === 'numbering' ? (
             <NumberingAndTemplateSettingsPanel
               template={docSystem.state.template}
