@@ -9,6 +9,9 @@ export default defineConfig({
       '@karm/shared': resolve(__dirname, '../../packages/shared/src/index.ts'),
     },
   },
+  optimizeDeps: {
+    include: ['react', 'react-dom', 'react/jsx-runtime', 'lucide-react', 'recharts', 'zod'],
+  },
   plugins: [
     react(),
     VitePWA({
@@ -17,9 +20,7 @@ export default defineConfig({
       manifest: false,
       filename: 'sw.js',
       devOptions: {
-        enabled: true,
-        type: 'module',
-        navigateFallbackAllowlist: [/^\/$/],
+        enabled: false,
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],

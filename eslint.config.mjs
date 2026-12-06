@@ -2,14 +2,17 @@ import tsParser from '@typescript-eslint/parser';
 import tsPlugin from '@typescript-eslint/eslint-plugin';
 import reactPlugin from 'eslint-plugin-react';
 import reactHooksPlugin from 'eslint-plugin-react-hooks';
+import firebaseRulesPlugin from '@firebase/eslint-plugin-security-rules';
 
 export default [
+  firebaseRulesPlugin.configs['flat/recommended'],
   {
     ignores: [
       '**/node_modules/**',
       '**/dist/**',
       '**/build/**',
       '**/.tscache/**',
+      '.gmp_cache/**',
       '*.config.*',
       '*.md',
       'apps/web/src/components/charts/**',

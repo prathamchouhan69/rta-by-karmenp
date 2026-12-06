@@ -130,7 +130,7 @@ export const PeopleScreen: React.FC = () => {
                 key={value}
                 onClick={() => setPod(value)}
                 className={cx(
-                  'rounded-full border px-3 py-1.5 text-[9.5px] font-semibold transition-colors',
+                  'rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors',
                   pod === value
                     ? 'border-[var(--k-cyan)]/30 bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]'
                     : 'border-[var(--k-line)] text-[var(--k-t3)] hover:text-[var(--k-t1)]',
@@ -154,19 +154,19 @@ export const PeopleScreen: React.FC = () => {
                     <Avatar name={member.name} size={38} tone={member.load >= 84 ? 'amber' : 'violet'} />
                     <div className="min-w-0">
                       <div className="truncate text-[12px] font-bold text-[var(--k-t1)]">{member.name}</div>
-                      <div className="mt-0.5 truncate text-[9px] k-faint">{member.role}</div>
+                      <div className="mt-0.5 truncate text-[11px] k-faint">{member.role}</div>
                     </div>
                   </div>
                   <StatusChip status={member.status} />
                 </div>
 
-                <div className="mt-3 flex items-center justify-between text-[9px] k-faint">
+                <div className="mt-3 flex items-center justify-between text-[11px] k-faint">
                   <span className="flex items-center gap-1"><MapPin size={9} /> {member.location}</span>
                   <span>{member.pod}</span>
                 </div>
 
                 <div className="mt-3">
-                  <div className="flex items-center justify-between text-[9px]">
+                  <div className="flex items-center justify-between text-[11px]">
                     <span className="k-faint">load</span>
                     <span className="k-mono font-semibold" style={{ color: toneVar(loadTone(member.load)) }}>{member.load}%</span>
                   </div>
@@ -175,12 +175,12 @@ export const PeopleScreen: React.FC = () => {
 
                 <div className="mt-3 flex flex-wrap gap-1">
                   {member.skills.slice(0, 2).map((skill) => (
-                    <span key={skill} className="rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] px-2 py-0.5 text-[8px] k-faint">
+                    <span key={skill} className="rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] px-2 py-0.5 text-[10.5px] k-faint">
                       {skill}
                     </span>
                   ))}
                   {member.skills.length > 2 ? (
-                    <span className="px-1 py-0.5 text-[8px] k-faint">+{member.skills.length - 2}</span>
+                    <span className="px-1 py-0.5 text-[10.5px] k-faint">+{member.skills.length - 2}</span>
                   ) : null}
                 </div>
               </button>
@@ -211,14 +211,14 @@ export const PeopleScreen: React.FC = () => {
                           <BriefcaseBusiness size={11} />
                         </span>
                         {podName}
-                        <span className="k-mono text-[8.5px] font-normal k-faint">{members.length} people</span>
+                        <span className="k-mono text-[10.5px] font-normal k-faint">{members.length} people</span>
                       </span>
                       <span className="k-mono text-[10px] font-semibold" style={{ color: toneVar(loadTone(podLoad)) }}>{podLoad}%</span>
                     </div>
                     <Progress value={podLoad} tone={loadTone(podLoad)} className="mt-1.5" />
                     <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5">
                       {members.map((member) => (
-                        <span key={member.id} className="text-[8.5px] k-faint">{member.name.split(' ')[0]} {member.load}%</span>
+                        <span key={member.id} className="text-[10.5px] k-faint">{member.name.split(' ')[0]} {member.load}%</span>
                       ))}
                     </div>
                   </div>
@@ -237,7 +237,7 @@ export const PeopleScreen: React.FC = () => {
                       <Avatar name={member.name} size={28} tone="amber" />
                       <div>
                         <div className="text-[10.5px] font-semibold text-[var(--k-t1)]">{member.name}</div>
-                        <div className="mt-0.5 text-[8.5px] k-faint">{member.role}</div>
+                        <div className="mt-0.5 text-[10.5px] k-faint">{member.role}</div>
                       </div>
                     </div>
                     <span className="k-num text-[12px] font-semibold text-[var(--k-amber)]">{member.load}%</span>
@@ -270,7 +270,7 @@ export const PeopleScreen: React.FC = () => {
             <Panel key={group.site} className="p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="k-eyebrow !text-[8px]">{group.site}</div>
+                  <div className="k-eyebrow">{group.site}</div>
                   <div className="mt-1.5 text-[13px] font-bold text-[var(--k-t1)]">{group.people.length} present</div>
                 </div>
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${toneVar(group.tone)} 12%, transparent)`, color: toneVar(group.tone) }}>
@@ -288,7 +288,7 @@ export const PeopleScreen: React.FC = () => {
                       <Avatar name={member.name} size={24} tone={group.tone} />
                       <span>
                         <span className="block text-[10px] font-semibold text-[var(--k-t1)]">{member.name}</span>
-                        <span className="block text-[8.5px] k-faint">{member.role}</span>
+                        <span className="block text-[10.5px] k-faint">{member.role}</span>
                       </span>
                     </span>
                     <StatusChip status={member.status} />
@@ -326,11 +326,11 @@ export const PeopleScreen: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
-                <div className="k-eyebrow !text-[8px]">location</div>
+                <div className="k-eyebrow">location</div>
                 <div className="mt-1 flex items-center gap-1.5 text-[10.5px] text-[var(--k-t1)]"><MapPin size={11} /> {selected.location}</div>
               </div>
               <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
-                <div className="k-eyebrow !text-[8px]">joined</div>
+                <div className="k-eyebrow">joined</div>
                 <div className="mt-1 flex items-center gap-1.5 text-[10.5px] text-[var(--k-t1)]"><CalendarDays size={11} /> {longDate(selected.joined)}</div>
               </div>
             </div>
@@ -346,7 +346,7 @@ export const PeopleScreen: React.FC = () => {
               <div className="k-rule mb-2">skills</div>
               <div className="flex flex-wrap gap-1.5">
                 {selected.skills.map((skill) => (
-                  <span key={skill} className="rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] px-2.5 py-1 text-[9px] text-[var(--k-t2)]">
+                  <span key={skill} className="rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] px-2.5 py-1 text-[11px] text-[var(--k-t2)]">
                     {skill}
                   </span>
                 ))}
@@ -360,7 +360,7 @@ export const PeopleScreen: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <div>
                       <div className="text-[11px] font-semibold text-[var(--k-t1)]">{selectedProject.name}</div>
-                      <div className="mt-0.5 text-[9px] k-faint">{selectedProject.code} · {shortDate(selectedProject.end)}</div>
+                      <div className="mt-0.5 text-[11px] k-faint">{selectedProject.code} · {shortDate(selectedProject.end)}</div>
                     </div>
                     <span className="k-num text-[13px] font-semibold text-[var(--k-cyan)]">{selectedProject.progress}%</span>
                   </div>
@@ -379,7 +379,7 @@ export const PeopleScreen: React.FC = () => {
                 Review load
               </Button>
             </div>
-            <p className="text-[9px] k-faint">
+            <p className="text-[11px] k-faint">
               Personal contact detail is visible to the workspace owner only. It is never included in exports.
             </p>
           </div>

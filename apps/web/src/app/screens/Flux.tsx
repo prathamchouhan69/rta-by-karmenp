@@ -38,6 +38,9 @@ import { SourcingSearchPanel, type SearchFormInput } from '../components/sourcin
 import { EnquiriesWorkbench } from '../components/sourcing/EnquiriesWorkbench';
 import { DatabaseMemoryPanel } from '../components/sourcing/DatabaseMemoryPanel';
 import { SuppliersDocsDashboardPanel } from '../components/sourcing/SuppliersDocsDashboardPanel';
+import { FluxCommandCenter, type CommandCenterSection } from '../components/command-center/FluxCommandCenter';
+import { AiResearchLabPanel } from '../components/ai-suite/AiResearchLabPanel';
+import { MapsAndGroundingPanel } from '../components/ai-suite/MapsAndGroundingPanel';
 import {
   calculateLandedCost,
   compressImageFile,
@@ -73,7 +76,21 @@ const CONFIDENCE_TONE = {
   low: 'rose',
 } as const;
 
-type FluxTab = 'chat' | 'search' | 'enquiries' | 'database' | 'suppliers' | 'dashboard';
+type SourcingSubTab = 'search' | 'enquiries' | 'database' | 'suppliers' | 'dashboard';
+type FluxTab = CommandCenterSection | 'chat' | 'ai-lab' | 'maps-search' | SourcingSubTab;
+
+const COMMAND_CENTER_SECTIONS: CommandCenterSection[] = [
+  'overview',
+  'bi',
+  'plans',
+  'sales',
+  'research',
+  'outreach',
+  'meetings',
+  'reviews',
+];
+
+const SOURCING_SUB_TABS: SourcingSubTab[] = ['search', 'enquiries', 'database', 'suppliers', 'dashboard'];
 
 export const FluxScreen: React.FC = () => {
   const { authMethod } = useAuth();
@@ -81,7 +98,8 @@ export const FluxScreen: React.FC = () => {
 
   const isServerBacked = authMethod === 'setup_code';
 
-  const [activeTab, setActiveTab] = useState<FluxTab>('chat');
+  const [activeTab, setActiveTab] = useState<FluxTab>('overview');
+  const [lastSourcingTab, setLastSourcingTab] = useState<SourcingSubTab>('search');
   const [draft, setDraft] = useState('');
   const [chatPhoto, setChatPhoto] = useState<{
     imageBase64: string;
@@ -877,8 +895,26 @@ export const FluxScreen: React.FC = () => {
     setActiveTab('search');
   };
 
-  const tabItems = [
-    { id: 'chat', label: 'Command Chat' },
+  const isCommandTab = COMMAND_CENTER_SECTIONS.includes(activeTab as CommandCenterSection);
+  const isSourcingTab = SOURCING_SUB_TABS.includes(activeTab as SourcingSubTab);
+  const topActiveId = isSourcingTab ? 'sourcing' : activeTab;
+
+  const topTabItems = [
+    { id: 'overview', label: 'Command Center' },
+    { id: 'bi', label: 'BI & Forecast' },
+    { id: 'plans', label: 'Plans' },
+    { id: 'sales', label: 'Sales' },
+    { id: 'research', label: 'Research' },
+    { id: 'outreach', label: 'Outreach' },
+    { id: 'meetings', label: 'Meetings & AI' },
+    { id: 'reviews', label: 'Reviews & Memory' },
+    { id: 'chat', label: 'Flux Chat' },
+    { id: 'ai-lab', label: 'AI Lab' },
+    { id: 'maps-search', label: 'Maps & Search' },
+    { id: 'sourcing', label: 'Sourcing', count: overview.enquiries.length },
+  ];
+
+  const sourcingSubItems = [
     { id: 'search', label: 'Product & Image Search' },
     { id: 'enquiries', label: 'Enquiries & RFQ', count: overview.enquiries.length },
     { id: 'database', label: 'Database & Alerts', count: overview.alerts.filter((a) => a.status === 'triggered').length },
@@ -886,57 +922,94 @@ export const FluxScreen: React.FC = () => {
     { id: 'dashboard', label: 'Sourcing Dashboard', count: overview.metrics.followUpsDue },
   ];
 
-  const triggeredCount = overview.alerts.filter((a) => a.status === 'triggered').length;
-
   return (
     <div className="space-y-5 xl:space-y-6">
       <PageHeader
-        eyebrow="Flux · operating & procurement intelligence"
+        eyebrow="Flux Business Command Center"
         title={
           <>
-            See the signal. <em>Source &amp; decide.</em>
+            Plan deeply. Execute daily. <em>Adapt automatically.</em>
           </>
         }
-        description="Flux combines KARM operating intelligence (invoices, gates, dispatch, projects) with Global & India Product Sourcing, Supplier Comparison, Enquiry Approvals, and Landed Cost tracking."
-        meta={
-          <>
-            <Chip tone="violet" dot>Flux ready</Chip>
-            <Chip tone={isServerBacked ? 'cyan' : 'amber'}>
-              {isServerBacked ? 'Server Connected' : 'Demo / Local Session'}
-            </Chip>
-            <Chip tone={overview.aiConfigured ? 'cyan' : 'neutral'}>
-              {overview.aiConfigured ? 'Gemini Web & Vision Active' : 'Marketplace Links + Verification'}
-            </Chip>
-            {triggeredCount > 0 ? <Chip tone="amber">{triggeredCount} price alert(s)</Chip> : null}
-          </>
-        }
+        description="Strategic annual-to-daily planning, dynamic sales recovery, verified account intelligence, personalized outreach with human approval, and adaptive reviews."
         actions={
-          <>
-            <Button onClick={() => void refreshSourcingOverview()} disabled={loadingOverview}>
-              <RefreshCw size={14} className={loadingOverview ? 'animate-spin' : ''} /> Sync Sourcing
-            </Button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isSourcingTab ? (
+              <Button onClick={() => void refreshSourcingOverview()} disabled={loadingOverview}>
+                <RefreshCw size={14} className={loadingOverview ? 'animate-spin' : ''} /> Sync Sourcing
+              </Button>
+            ) : null}
             {activeTab === 'chat' ? (
               <Button onClick={() => clearConversation()}>
                 <Eraser size={14} /> Clear thread
               </Button>
             ) : null}
             <Button
-              variant="primary"
-              onClick={() => {
-                setActiveTab('search');
-              }}
+              variant="default"
+              onClick={() => setActiveTab('research')}
+              className="whitespace-nowrap shrink-0"
             >
-              <Sparkles size={14} /> Source Product
+              Research Target
             </Button>
-          </>
+            <Button
+              variant="primary"
+              onClick={() => setActiveTab('outreach')}
+              className="whitespace-nowrap shrink-0"
+            >
+              <Sparkles size={14} /> Outreach Studio
+            </Button>
+          </div>
         }
       />
 
       <Tabs
-        items={tabItems}
-        active={activeTab}
-        onChange={(id) => setActiveTab(id as FluxTab)}
+        items={topTabItems}
+        active={topActiveId}
+        onChange={(id) => {
+          if (id === 'sourcing') {
+            setActiveTab(lastSourcingTab);
+          } else {
+            setActiveTab(id as FluxTab);
+          }
+        }}
       />
+
+      {isSourcingTab ? (
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--k-line)] pb-2.5">
+          {sourcingSubItems.map((sub) => (
+            <button
+              key={sub.id}
+              type="button"
+              onClick={() => {
+                const target = sub.id as SourcingSubTab;
+                setLastSourcingTab(target);
+                setActiveTab(target);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-[12px] font-medium whitespace-nowrap shrink-0 border transition-colors ${
+                activeTab === sub.id
+                  ? 'bg-[var(--k-cyan)]/15 border-[var(--k-cyan)]/45 text-[var(--k-t1)]'
+                  : 'bg-[var(--k-inset)] border-[var(--k-line)] text-[var(--k-t2)] hover:text-[var(--k-t1)]'
+              }`}
+            >
+              {sub.label}
+              {typeof sub.count === 'number' && sub.count > 0 ? ` (${sub.count})` : ''}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {isCommandTab ? (
+        <FluxCommandCenter
+          activeSection={activeTab as CommandCenterSection}
+          onChangeSection={(section) => setActiveTab(section)}
+          isServerBacked={isServerBacked}
+          notify={notify}
+        />
+      ) : null}
+
+      {activeTab === 'ai-lab' ? <AiResearchLabPanel notify={notify} /> : null}
+
+      {activeTab === 'maps-search' ? <MapsAndGroundingPanel notify={notify} /> : null}
 
       {activeTab === 'chat' ? (
         <div className="grid gap-3 xl:grid-cols-[1.55fr_1fr]">
@@ -948,13 +1021,13 @@ export const FluxScreen: React.FC = () => {
                   <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-[var(--k-cyan)] shadow-[0_0_7px_var(--k-cyan)]" />
                 </span>
                 <div>
-                  <div className="text-[11.5px] font-bold text-[var(--k-t1)]">Flux operating &amp; sourcing layer</div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[8.5px] k-faint">
+                  <div className="text-[13px] font-bold tracking-[-0.01em] text-[var(--k-t1)]">Flux operating &amp; sourcing layer</div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] k-faint">
                     <span className="k-dot k-dot-pulse text-[var(--k-cyan)]" /> reading {snapshot.invoices.length} invoices · {snapshot.gates.length} gates · {overview.enquiries.length} sourcing enquiries
                   </div>
                 </div>
               </div>
-              <span className="k-mono hidden text-[8px] uppercase tracking-[0.12em] k-faint sm:block">
+              <span className="k-mono hidden text-[10.5px] font-semibold uppercase tracking-[0.1em] k-faint sm:block">
                 {source === 'demo' ? 'demo mode' : 'live context'}
               </span>
             </div>
@@ -1010,10 +1083,10 @@ export const FluxScreen: React.FC = () => {
                             <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--k-violet)] [animation-delay:-0.2s]" />
                             <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--k-violet)] [animation-delay:-0.1s]" />
                             <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--k-violet)]" />
-                            <span className="ml-1.5 text-[10px] k-faint">{message.content}</span>
+                            <span className="ml-1.5 text-[11.5px] k-faint">{message.content}</span>
                           </div>
                         ) : (
-                          <p className="whitespace-pre-wrap text-[11.5px] leading-[1.8] text-[var(--k-t1)]">{message.content}</p>
+                          <p className="whitespace-pre-wrap text-[13.5px] leading-[1.72] text-[var(--k-t1)]">{message.content}</p>
                         )}
 
                         {message.role === 'assistant' && !message.pending && sourcingData ? (
@@ -1043,7 +1116,7 @@ export const FluxScreen: React.FC = () => {
                                       href={safe}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] px-2.5 py-1 text-[9.5px] font-medium text-[var(--k-cyan)] hover:border-[var(--k-cyan)]/40"
+                                      className="inline-flex items-center gap-1 rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] px-2.5 py-1 text-[11px] font-medium text-[var(--k-cyan)] hover:border-[var(--k-cyan)]/40"
                                     >
                                       <ExternalLink size={10} /> {l.marketplace}
                                     </a>
@@ -1062,7 +1135,7 @@ export const FluxScreen: React.FC = () => {
                             {message.evidence?.map((item) => (
                               <span
                                 key={item}
-                                className="rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] px-2 py-0.5 text-[8px] k-faint"
+                                className="rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] px-2.5 py-0.5 text-[10.5px] font-medium k-faint"
                               >
                                 {item}
                               </span>
@@ -1070,7 +1143,7 @@ export const FluxScreen: React.FC = () => {
                           </div>
                         ) : null}
                       </div>
-                      <div className={cx('mt-1 k-mono text-[10px] k-faint', message.role === 'user' && 'text-right')}>
+                      <div className={cx('mt-1 k-mono text-[10.5px] k-faint', message.role === 'user' && 'text-right')}>
                         {message.role === 'assistant' ? 'Flux' : snapshot.operator} · {message.time}
                       </div>
                     </div>
@@ -1086,7 +1159,7 @@ export const FluxScreen: React.FC = () => {
                       <button
                         key={question}
                         onClick={() => ask(question)}
-                        className="group flex items-center justify-between gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5 text-left text-[10px] text-[var(--k-t2)] transition-colors hover:border-[var(--k-violet)]/30 hover:text-[var(--k-t1)]"
+                        className="group flex items-center justify-between gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5 text-left text-[12px] leading-[1.45] text-[var(--k-t2)] transition-colors hover:border-[var(--k-violet)]/30 hover:text-[var(--k-t1)]"
                       >
                         <span className="flex items-center gap-2">
                           <Quote size={11} className="shrink-0 text-[var(--k-violet)]" />
@@ -1138,7 +1211,7 @@ export const FluxScreen: React.FC = () => {
                   }}
                   rows={2}
                   placeholder="Ask about cash, gates, or type 'new enquiry 25 MT TMT steel Bhopal' (English / Hinglish)…"
-                  className="k-input k-textarea min-h-[64px] !py-3 pr-24 text-[12px]"
+                  className="k-input k-textarea min-h-[64px] !py-3 pr-24 text-[13.5px]"
                   aria-label="Ask Flux a question"
                 />
                 <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
@@ -1161,7 +1234,7 @@ export const FluxScreen: React.FC = () => {
                   </button>
                 </div>
               </form>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[8.5px] k-faint">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] k-faint">
                 <span className="flex items-center gap-1.5">
                   <ShieldCheck size={10} /> Supports English, Hindi &amp; Hinglish · no send without approval
                 </span>
@@ -1178,16 +1251,16 @@ export const FluxScreen: React.FC = () => {
               </div>
               <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[var(--k-line)] pt-3">
                 <div>
-                  <div className="k-eyebrow !text-[7.5px]">records</div>
-                  <div className="mt-1 k-num text-[13px] font-semibold">{snapshot.invoices.length + snapshot.gates.length + snapshot.projects.length}</div>
+                  <div className="k-eyebrow">records</div>
+                  <div className="mt-1 k-num text-[14.5px] font-bold">{snapshot.invoices.length + snapshot.gates.length + snapshot.projects.length}</div>
                 </div>
                 <div>
-                  <div className="k-eyebrow !text-[7.5px]">enquiries</div>
-                  <div className="mt-1 k-num text-[13px] font-semibold text-[var(--k-cyan)]">{overview.metrics.pendingEnquiries} pending</div>
+                  <div className="k-eyebrow">enquiries</div>
+                  <div className="mt-1 k-num text-[14.5px] font-bold text-[var(--k-cyan)]">{overview.metrics.pendingEnquiries} pending</div>
                 </div>
                 <div>
-                  <div className="k-eyebrow !text-[7.5px]">source</div>
-                  <div className="mt-1 k-num text-[13px] font-semibold capitalize">{source}</div>
+                  <div className="k-eyebrow">source</div>
+                  <div className="mt-1 k-num text-[14.5px] font-bold capitalize">{source}</div>
                 </div>
               </div>
             </Panel>
@@ -1209,7 +1282,7 @@ export const FluxScreen: React.FC = () => {
                       <sourceItem.icon size={11} />
                     </span>
                     <div className="min-w-0">
-                      <div className="text-[10px] font-semibold text-[var(--k-t1)]">{sourceItem.name}</div>
+                      <div className="text-[12.5px] font-semibold tracking-[-0.008em] text-[var(--k-t1)]">{sourceItem.name}</div>
                       <div className="mt-0.5 k-caption">{sourceItem.detail}</div>
                     </div>
                   </div>
@@ -1230,7 +1303,7 @@ export const FluxScreen: React.FC = () => {
                     key={question}
                     onClick={() => ask(question)}
                     disabled={asking}
-                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-2.5 py-2 text-left text-[9.5px] text-[var(--k-t2)] transition-colors hover:border-[var(--k-violet)]/30 hover:text-[var(--k-t1)] disabled:opacity-50"
+                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2 text-left text-[12px] leading-[1.45] text-[var(--k-t2)] transition-colors hover:border-[var(--k-violet)]/30 hover:text-[var(--k-t1)] disabled:opacity-50"
                   >
                     {question}
                     <ArrowRight size={10} className="shrink-0 text-[var(--k-t4)]" />

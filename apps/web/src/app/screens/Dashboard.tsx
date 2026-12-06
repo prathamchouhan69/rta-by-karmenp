@@ -9,6 +9,7 @@ import {
   PageHeader, Panel, Chip, KpiCard, SectionHead,
 } from '../ui';
 import { CashFlowArea } from '../charts';
+import { ExecutiveBiSuite } from '../components/bi/ExecutiveBiSuite';
 import type { Tone } from '../types';
 
 const THROUGHPUT_SERIES: Record<'1H' | '24H' | '7D', Array<{ month: string; inflow: number; outflow: number; net: number }>> = {
@@ -89,7 +90,7 @@ export const DashboardScreen: React.FC = () => {
         eyebrow={`${snapshot.syncedAt} · Bhopal`}
         title={
           <>
-            {dayGreeting()}, <em className="not-italic" style={{ color: 'var(--k-cyan)' }}>{snapshot.operator}</em>.
+            {dayGreeting()}, <em style={{ color: 'var(--k-cyan)' }}>{snapshot.operator}</em>.
             <br className="hidden sm:block" /> Here is the live operating picture.
           </>
         }
@@ -99,7 +100,7 @@ export const DashboardScreen: React.FC = () => {
             <Chip tone={source === 'live' ? 'cyan' : source === 'practice' ? 'violet' : 'neutral'} dot>
               {source === 'live' ? 'Zoho live' : source === 'practice' ? 'Practice ledger' : 'Demo workspace'}
             </Chip>
-            <span className="k-mono text-[10px] uppercase tracking-[0.14em] text-[var(--k-t3)]">{snapshot.syncedAt}</span>
+            <span className="k-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--k-t3)]">{snapshot.syncedAt}</span>
           </div>
         }
         actions={
@@ -182,7 +183,7 @@ export const DashboardScreen: React.FC = () => {
             ))}
           </div>
           <div className="mt-6 flex items-center justify-between px-4 py-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)]">
-            <span className="k-mono text-[8px] uppercase tracking-[0.14em] text-[var(--k-t3)]">Optimization state</span>
+            <span className="k-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--k-t3)]">Optimization state</span>
             <Chip tone="cyan" dot>AUTONOMOUS</Chip>
           </div>
         </Panel>
@@ -202,15 +203,15 @@ export const DashboardScreen: React.FC = () => {
             <div className="p-4 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] flex items-start gap-3">
               <IconLightbulb size={16} style={{ color: 'var(--k-amber)' }} className="mt-0.5" />
               <div>
-                <p className="text-[12px] font-semibold text-[var(--k-t1)]">Rebalance sub-routing for node cluster AP-09</p>
-                <p className="mt-0.5 text-[11px] text-[var(--k-t3)]">Reduce jitter by 4.2% across 124 worker instances.</p>
+                <p className="text-[13px] font-semibold text-[var(--k-t1)]">Rebalance sub-routing for node cluster AP-09</p>
+                <p className="mt-0.5 text-[12px] text-[var(--k-t3)]">Reduce jitter by 4.2% across 124 worker instances.</p>
               </div>
             </div>
             <div className="p-4 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] flex items-start gap-3">
               <IconAutoAwesome size={16} style={{ color: 'var(--k-cyan)' }} className="mt-0.5" />
               <div>
-                <p className="text-[12px] font-semibold text-[var(--k-t1)]">Workflow automated</p>
-                <p className="mt-0.5 text-[11px] text-[var(--k-t3)]">Auto-scaled memory allocation across all zones.</p>
+                <p className="text-[13px] font-semibold text-[var(--k-t1)]">Workflow automated</p>
+                <p className="mt-0.5 text-[12px] text-[var(--k-t3)]">Auto-scaled memory allocation across all zones.</p>
               </div>
             </div>
           </div>
@@ -230,7 +231,7 @@ export const DashboardScreen: React.FC = () => {
               value={fluxPrompt}
               onChange={(e) => setFluxPrompt(e.target.value)}
               placeholder="Prompt Flux AI command…"
-              className="w-full bg-[var(--k-inset)] text-[var(--k-t1)] pl-4 pr-12 py-3 rounded-xl text-[12px] outline-none focus:ring-1 focus:ring-[var(--k-cyan)] border border-[var(--k-line)]"
+              className="w-full bg-[var(--k-inset)] text-[var(--k-t1)] pl-4 pr-12 py-3 rounded-xl text-[13.5px] outline-none focus:ring-1 focus:ring-[var(--k-cyan)] border border-[var(--k-line)]"
               aria-label="Prompt Flux AI command"
             />
             <button
@@ -252,7 +253,7 @@ export const DashboardScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowAllMatrices((prev) => !prev)}
-                className="text-[var(--k-cyan)] text-[11px] font-bold hover:underline flex items-center gap-1"
+                className="text-[var(--k-cyan)] text-[12px] font-semibold tracking-[-0.008em] hover:underline flex items-center gap-1"
               >
                 {showAllMatrices ? 'Collapse matrices' : 'View all matrices'}
                 <IconArrowForward size={12} />
@@ -262,7 +263,7 @@ export const DashboardScreen: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="text-[10px] uppercase tracking-[0.1em] text-[var(--k-t3)] border-b border-[var(--k-line)]">
+                <tr className="k-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--k-t3)] border-b border-[var(--k-line)]">
                   <th className="py-3 px-5">NODE ID</th>
                   <th className="py-3 px-5">CLUSTER</th>
                   <th className="py-3 px-5">STATUS</th>
@@ -270,7 +271,7 @@ export const DashboardScreen: React.FC = () => {
                   <th className="py-3 px-5 text-right">ACTIONS</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--k-line)] text-[12px] k-mono">
+              <tbody className="divide-y divide-[var(--k-line)] text-[12.5px] k-mono">
                 {visibleNodes.map((node) => {
                   const statusConfig = STATUS_CHIPS[node.status];
                   return (
@@ -322,6 +323,16 @@ export const DashboardScreen: React.FC = () => {
           </div>
         </Panel>
       </div>
+
+      {/* Additive Executive BI, Multi-Scenario Forecasting & AI Intelligence Suite */}
+      <ExecutiveBiSuite
+        workspaceSnapshot={snapshot}
+        onNavigate={(target) => {
+          if (target === 'money') navigate('money');
+          else navigate('flux');
+        }}
+        notify={notify}
+      />
     </div>
   );
 };

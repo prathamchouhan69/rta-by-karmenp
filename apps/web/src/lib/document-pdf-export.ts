@@ -17,9 +17,28 @@ export function exportDocumentAsSelectableA4Pdf(containerEl: HTMLElement | null,
     el.style.breakAfter = idx === pages.length - 1 ? 'auto' : 'page';
   });
 
-  const popup = window.open('', '_blank', 'width=900,height=1100');
-  if (!popup) {
-    // Fallback to in-window print if popup blocked
+  const origin = window.location.origin;
+  clone.querySelectorAll('img').forEach((img) => {
+    const src = img.getAttribute('src');
+    if (src && src.startsWith('/')) {
+      img.setAttribute('src', `${origin}${src}`);
+    }
+  });
+
+  // Safe hidden iframe print flow (works inside iframes and iOS Safari without popup blockers)
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const frameDoc = iframe.contentDocument || iframe.contentWindow?.document;
+  if (!frameDoc || !iframe.contentWindow) {
+    iframe.remove();
     const prevTitle = document.title;
     document.title = safeFilename;
     window.print();
@@ -29,62 +48,30 @@ export function exportDocumentAsSelectableA4Pdf(containerEl: HTMLElement | null,
     return true;
   }
 
-  const origin = window.location.origin;
-  // Convert relative image paths to absolute URLs so popup loads them cleanly
-  clone.querySelectorAll('img').forEach((img) => {
-    const src = img.getAttribute('src');
-    if (src && src.startsWith('/')) {
-      img.setAttribute('src', `${origin}${src}`);
-    }
-  });
+  frameDoc.title = safeFilename;
+  const styleEl = frameDoc.createElement('style');
+  styleEl.textContent = `
+    @page { size: A4 portrait; margin: 0; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    html, body { margin: 0; padding: 0; background: #ffffff; font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif; }
+    .karm-a4-page { width: 210mm !important; min-height: 297mm !important; box-shadow: none !important; margin: 0 !important; }
+  `;
+  frameDoc.head.appendChild(styleEl);
+  frameDoc.body.appendChild(frameDoc.importNode(clone, true));
 
-  popup.document.open();
-  popup.document.write(`<!DOCTYPE html>
-<html lang="en-GB">
-<head>
-  <meta charset="UTF-8" />
-  <title>${safeFilename}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <style>
-    @page {
-      size: A4 portrait;
-      margin: 0;
+  const prevTitle = document.title;
+  document.title = safeFilename;
+  setTimeout(() => {
+    try {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    } finally {
+      setTimeout(() => {
+        document.title = prevTitle;
+        iframe.remove();
+      }, 1000);
     }
-    * {
-      box-sizing: border-box;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-      color-adjust: exact !important;
-    }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: #ffffff;
-      font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif;
-    }
-    .karm-a4-page {
-      width: 210mm !important;
-      min-height: 297mm !important;
-      box-shadow: none !important;
-      margin: 0 !important;
-    }
-  </style>
-</head>
-<body>
-  ${clone.outerHTML}
-  <script>
-    window.addEventListener('load', function () {
-      setTimeout(function () {
-        window.focus();
-        window.print();
-      }, 350);
-    });
-  </script>
-</body>
-</html>`);
-  popup.document.close();
+  }, 250);
   return true;
 }
 

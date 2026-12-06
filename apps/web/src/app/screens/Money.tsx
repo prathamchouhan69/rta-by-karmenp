@@ -213,7 +213,7 @@ export const MoneyScreen: React.FC = () => {
               {source === 'live' ? 'Zoho live' : source === 'practice' ? 'Zoho practice' : 'Demo ledger'}
             </Chip>
             <Chip tone="neutral">FY 2026–27 · November cycle</Chip>
-            <span className="k-mono text-[8.5px] uppercase tracking-[0.12em] k-faint">
+            <span className="k-mono text-[10.5px] uppercase tracking-[0.12em] k-faint">
               last sync {snapshot.syncedAt}
             </span>
           </>
@@ -289,15 +289,15 @@ export const MoneyScreen: React.FC = () => {
               </div>
               <div className="mt-4 grid grid-cols-3 gap-3 border-t border-[var(--k-line)] pt-4">
                 <div>
-                  <div className="k-eyebrow !text-[8px]">inflow · November</div>
+                  <div className="k-eyebrow">inflow · November</div>
                   <div className="mt-1 k-num text-[15px] font-semibold text-[var(--k-cyan)]">₹1.86 Cr</div>
                 </div>
                 <div>
-                  <div className="k-eyebrow !text-[8px]">outflow · November</div>
+                  <div className="k-eyebrow">outflow · November</div>
                   <div className="mt-1 k-num text-[15px] font-semibold text-[var(--k-violet)]">₹1.18 Cr</div>
                 </div>
                 <div>
-                  <div className="k-eyebrow !text-[8px]">DSO</div>
+                  <div className="k-eyebrow">DSO</div>
                   <div className="mt-1 k-num text-[15px] font-semibold text-[var(--k-t1)]">46 days</div>
                 </div>
               </div>
@@ -331,7 +331,7 @@ export const MoneyScreen: React.FC = () => {
                       <span className="flex items-center gap-2 text-[11px] font-semibold text-[var(--k-t1)]">
                         <Landmark size={12} style={{ color: toneVar(account.tone) }} />
                         {account.name}
-                        <span className="k-mono text-[8.5px] k-faint">{account.number}</span>
+                        <span className="k-mono text-[10.5px] k-faint">{account.number}</span>
                       </span>
                       <span className="k-num text-[11px] text-[var(--k-t1)]">{account.balance}</span>
                     </div>
@@ -427,7 +427,7 @@ export const MoneyScreen: React.FC = () => {
                     <div key={bill.id} className="flex items-center justify-between gap-3 rounded-lg px-2 py-2">
                       <div className="min-w-0">
                         <div className="truncate text-[11px] font-semibold text-[var(--k-t1)]">{bill.vendor}</div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-[9px] k-faint">
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] k-faint">
                           <span>{bill.category}</span>
                           <span>·</span>
                           <span>{shortDate(bill.dueDate)}</span>
@@ -471,7 +471,7 @@ export const MoneyScreen: React.FC = () => {
                   )}
                 >
                   {label}
-                  <span className="k-mono text-[8.5px] opacity-70">{count}</span>
+                  <span className="k-mono text-[10.5px] opacity-70">{count}</span>
                 </button>
               ))}
             </div>
@@ -497,7 +497,7 @@ export const MoneyScreen: React.FC = () => {
                   <tr key={invoice.id} className="k-row-clickable" onClick={() => openInvoice(invoice)}>
                     <td>
                       <div className="k-mono text-[10px] font-medium text-[var(--k-t1)]">{invoice.number}</div>
-                      <div className="mt-0.5 k-mono text-[8px] uppercase tracking-[0.1em] k-faint">{invoice.gstin}</div>
+                      <div className="mt-0.5 k-mono text-[10.5px] uppercase tracking-[0.1em] k-faint">{invoice.gstin}</div>
                     </td>
                     <td>
                       <div className="text-[11.5px] font-semibold text-[var(--k-t1)]">{invoice.customer}</div>
@@ -508,7 +508,7 @@ export const MoneyScreen: React.FC = () => {
                       <span className={invoice.status === 'overdue' ? 'text-[var(--k-rose)]' : ''}>
                         {shortDate(invoice.dueDate)}
                       </span>
-                      <div className="mt-0.5 text-[8.5px] k-faint">{dueLabel(invoice.dueDate)}</div>
+                      <div className="mt-0.5 text-[10.5px] k-faint">{dueLabel(invoice.dueDate)}</div>
                     </td>
                     <td className="text-right"><Amount value={invoice.amount} className="text-[10.5px]" /></td>
                     <td className="text-right">
@@ -579,7 +579,7 @@ export const MoneyScreen: React.FC = () => {
                     <td className="text-[10px]">{bill.category}</td>
                     <td className="whitespace-nowrap text-[10.5px]">
                       {shortDate(bill.dueDate)}
-                      <div className="mt-0.5 text-[8.5px] k-faint">{dueLabel(bill.dueDate)}</div>
+                      <div className="mt-0.5 text-[10.5px] k-faint">{dueLabel(bill.dueDate)}</div>
                     </td>
                     <td className="text-right"><Amount value={bill.amount} className="text-[10.5px]" /></td>
                     <td className="text-right"><Amount value={bill.balance} className="text-[10.5px] font-semibold" /></td>
@@ -593,7 +593,7 @@ export const MoneyScreen: React.FC = () => {
                           Pay
                         </Button>
                       ) : (
-                        <span className="text-[9px] k-faint">settled</span>
+                        <span className="text-[11px] k-faint">settled</span>
                       )}
                     </td>
                   </tr>
@@ -619,7 +619,7 @@ export const MoneyScreen: React.FC = () => {
                     </span>
                     <span>
                       <span className="block text-[11px] font-semibold text-[var(--k-t1)]">{account.name}</span>
-                      <span className="k-mono text-[8.5px] k-faint">{account.number}</span>
+                      <span className="k-mono text-[10.5px] k-faint">{account.number}</span>
                     </span>
                   </span>
                   <Chip tone="cyan">feed live</Chip>
@@ -663,10 +663,10 @@ export const MoneyScreen: React.FC = () => {
                         <td className="text-[10.5px]">{line.account}</td>
                         <td>
                           <div className="text-[11px] font-semibold text-[var(--k-t1)]">{line.party}</div>
-                          <div className="k-mono mt-0.5 text-[8.5px] k-faint">{line.reference}</div>
+                          <div className="k-mono mt-0.5 text-[10.5px] k-faint">{line.reference}</div>
                         </td>
                         <td>
-                          <span className={cx('inline-flex items-center gap-1 text-[9.5px]', line.direction === 'credit' ? 'text-[var(--k-cyan)]' : 'text-[var(--k-violet)]')}>
+                          <span className={cx('inline-flex items-center gap-1 text-[11px]', line.direction === 'credit' ? 'text-[var(--k-cyan)]' : 'text-[var(--k-violet)]')}>
                             {line.direction === 'credit' ? <ArrowDownLeft size={11} /> : <ArrowUpRight size={11} />}
                             {line.direction}
                           </span>
@@ -799,7 +799,7 @@ export const MoneyScreen: React.FC = () => {
             <div className="rounded-2xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="k-eyebrow !text-[8px]">balance due</div>
+                  <div className="k-eyebrow">balance due</div>
                   <div className="mt-1.5 k-number-hero text-[30px] text-[var(--k-t1)]">
                     {inr(selected.balance)}
                   </div>
@@ -810,7 +810,7 @@ export const MoneyScreen: React.FC = () => {
                 <div className="flex flex-col items-end gap-2">
                   <StatusChip status={selected.status} />
                   <span
-                    className="rounded-full px-2 py-0.5 text-[8.5px] font-semibold uppercase tracking-[0.1em]"
+                    className="rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.1em]"
                     style={{ background: 'var(--k-rose-soft)', color: 'var(--k-rose)' }}
                   >
                     risk {selected.risk}
@@ -846,7 +846,7 @@ export const MoneyScreen: React.FC = () => {
                     {selected.lines.map((line, index) => (
                       <tr key={`${line.name}-${index}`}>
                         <td className="text-[10.5px] text-[var(--k-t1)]">{line.name}</td>
-                        <td className="k-mono text-[9.5px]">{line.hsn}</td>
+                        <td className="k-mono text-[11px]">{line.hsn}</td>
                         <td className="text-right text-[10px]">
                           {line.qty} {line.unit}
                         </td>
@@ -937,7 +937,7 @@ export const MoneyScreen: React.FC = () => {
                 <Download size={14} /> Summary
               </Button>
             </div>
-            <div className="flex items-center gap-1 text-[9.5px] k-faint">
+            <div className="flex items-center gap-1 text-[11px] k-faint">
               <ReceiptText size={11} /> GST invoice · e-invoice reference applies above ₹5 Cr turnover.
             </div>
           </div>

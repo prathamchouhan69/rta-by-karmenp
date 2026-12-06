@@ -53,7 +53,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'clients', label: 'Clients', short: 'Clients', icon: Handshake, group: 'Record', hint: 'Relationships & receivables' },
   { key: 'documents', label: 'Documents', short: 'Docs', icon: Files, group: 'Record', hint: '13 document kinds' },
   { key: 'workspace', label: 'Google Workspace', short: 'Workspace', icon: Globe, group: 'Operate', hint: 'Drive, Gmail, Calendar, Sheets & Docs' },
-  { key: 'flux', label: 'Flux AI', short: 'Flux', icon: Sparkles, group: 'Intelligence', hint: 'Source-grounded decisions' },
+  { key: 'flux', label: 'Flux', short: 'Flux', icon: Sparkles, group: 'Intelligence', hint: 'Plan deeply. Execute daily. Adapt automatically.' },
   { key: 'settings', label: 'Settings', short: 'Settings', icon: Settings, group: 'Intelligence', hint: 'Workspace, theme & security' },
 ];
 
@@ -75,7 +75,7 @@ export const ROUTE_LABELS: Record<RouteKey, string> = {
   clients: 'Clients',
   documents: 'Documents',
   workspace: 'Google Workspace',
-  flux: 'Flux AI',
+  flux: 'Flux',
   settings: 'Settings',
   vitals: 'Web Vitals',
   login: 'Sign in',

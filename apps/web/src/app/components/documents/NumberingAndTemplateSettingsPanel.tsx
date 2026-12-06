@@ -131,7 +131,7 @@ export const NumberingAndTemplateSettingsPanel: React.FC<Props> = ({
 
         {creatingNew ? (
           <div className="rounded-xl border border-[var(--k-cyan)]/40 bg-[var(--k-inset)] p-4 space-y-3">
-            <div className="k-eyebrow !text-[8.5px]">New Custom Number Series</div>
+            <div className="k-eyebrow">New Custom Number Series</div>
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label className="block text-[10px] k-faint">Series Name</label>
@@ -440,7 +440,7 @@ export const NumberingAndTemplateSettingsPanel: React.FC<Props> = ({
           <div className="rounded-xl border border-[var(--k-cyan)]/40 bg-[var(--k-panel-solid)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="k-eyebrow !text-[8.5px]">Zoho Books Numbering Alignment ({zohoDiffs.mode} mode)</div>
+                <div className="k-eyebrow">Zoho Books Numbering Alignment ({zohoDiffs.mode} mode)</div>
                 <div className="text-[11.5px] k-muted">
                   Review differences before approving Zoho Books sync. Screens where Zoho API is read-only are flagged clearly.
                 </div>

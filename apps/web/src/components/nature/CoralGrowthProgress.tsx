@@ -19,7 +19,7 @@ export const CoralGrowthProgress: React.FC<CoralGrowthProgressProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <h4 className="text-xs font-bold text-white">{title}</h4>
-            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/30">
+            <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/30">
               Ref #6 Coral Calcification
             </span>
           </div>

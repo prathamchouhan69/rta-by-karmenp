@@ -68,7 +68,7 @@ interface Props {
 const ProductPlaceholderSvg: React.FC<{ label: string }> = ({ label }) => (
   <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t3)]">
     <ImageOff size={16} />
-    <span className="mt-1 max-w-[54px] truncate text-[7px] uppercase tracking-wider">{label}</span>
+    <span className="mt-1 max-w-[54px] truncate text-[10.5px] uppercase tracking-wider">{label}</span>
   </div>
 );
 
@@ -217,19 +217,19 @@ export const SourcingSearchPanel: React.FC<Props> = ({
 
         <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--k-line)] pt-3 text-[10.5px] sm:grid-cols-4">
           <div>
-            <div className="k-eyebrow !text-[7.5px]">GST Status</div>
+            <div className="k-eyebrow">GST Status</div>
             <div className="mt-0.5 font-medium text-[var(--k-t1)]">{sup.gstApplicable}</div>
           </div>
           <div>
-            <div className="k-eyebrow !text-[7.5px]">MOQ</div>
+            <div className="k-eyebrow">MOQ</div>
             <div className="mt-0.5 k-num font-medium text-[var(--k-t1)]">{sup.moqDisplay}</div>
           </div>
           <div>
-            <div className="k-eyebrow !text-[7.5px]">Delivery / Lead Time</div>
+            <div className="k-eyebrow">Delivery / Lead Time</div>
             <div className="mt-0.5 font-medium text-[var(--k-t1)]">{sup.deliveryTime}</div>
           </div>
           <div>
-            <div className="k-eyebrow !text-[7.5px]">Freight & Warranty</div>
+            <div className="k-eyebrow">Freight & Warranty</div>
             <div className="mt-0.5 truncate font-medium text-[var(--k-t1)]">
               {sup.freightDisplay} · {sup.warrantyCert}
             </div>
@@ -547,7 +547,7 @@ export const SourcingSearchPanel: React.FC<Props> = ({
                 <SectionHead eyebrow="Comparison Matrix" title="Best supplier options across criteria" />
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full text-left text-[11px]">
-                    <thead className="border-b border-[var(--k-line)] text-[9.5px] uppercase tracking-wider k-faint">
+                    <thead className="border-b border-[var(--k-line)] text-[11px] uppercase tracking-wider k-faint">
                       <tr>
                         <th className="py-2 pr-3">Criterion</th>
                         <th className="py-2 pr-3">Supplier</th>
@@ -686,7 +686,7 @@ export const SourcingSearchPanel: React.FC<Props> = ({
                     <span className="text-[12px] font-bold text-[var(--k-t1)]">{link.marketplace}</span>
                     <ExternalLink size={12} className="text-[var(--k-cyan)]" />
                   </div>
-                  <div className="mt-0.5 text-[9.5px] font-semibold text-[var(--k-violet)]">{link.region}</div>
+                  <div className="mt-0.5 text-[11px] font-semibold text-[var(--k-violet)]">{link.region}</div>
                 </div>
                 <div className="mt-1.5 text-[10px] k-muted">{link.note}</div>
               </a>

@@ -44,7 +44,7 @@ export const AppHeader: React.FC = () => {
               <span className="font-display font-bold text-sm tracking-tight text-white group-hover:text-cyan-300 transition-colors">
                 ṚTA by KARM
               </span>
-              <span className="karm-chip karm-chip-brass text-[9px]">
+              <span className="karm-chip karm-chip-brass text-[10.5px]">
                 OS 2.4
               </span>
             </div>
@@ -115,7 +115,7 @@ export const AppHeader: React.FC = () => {
         >
           <IconBell size={18} state={unreadCount > 0 ? 'warning' : 'default'} />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-cyan-400 text-black font-numeric font-bold text-[9px] flex items-center justify-center shadow-[0_0_10px_#00f2fe]">
+            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-cyan-400 text-black font-numeric font-bold text-[10.5px] flex items-center justify-center shadow-[0_0_10px_#00f2fe]">
               {unreadCount}
             </span>
           )}
@@ -181,7 +181,7 @@ export const AppNavigation: React.FC = () => {
               <span className="block truncate font-semibold">{item.label}</span>
             </div>
             {item.badge && (
-              <span className={`hidden lg:inline-block type-label text-[9px] px-1.5 py-0.5 rounded ${
+              <span className={`hidden lg:inline-block type-label text-[10.5px] px-1.5 py-0.5 rounded ${
                 item.badge === 'Apex'
                   ? 'bg-purple-950/80 text-purple-300 border border-purple-500/30'
                   : 'bg-cyan-950/80 text-cyan-300 border border-cyan-500/30'

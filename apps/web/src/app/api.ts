@@ -594,6 +594,117 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+
+  commandCenterState(): Promise<{
+    state: Record<string, unknown> | null;
+    updatedAt: string | null;
+    serverAudit: Array<{
+      id: string;
+      timestamp: string;
+      actor: string;
+      action: string;
+      entityType: string;
+      entityId: string;
+      summary: string;
+    }>;
+    aiConfigured: boolean;
+  }> {
+    return request('/flux/command-center/state');
+  },
+
+  commandCenterSaveState(state: unknown): Promise<{ updatedAt: string; aiConfigured: boolean }> {
+    return request('/flux/command-center/state', {
+      method: 'PUT',
+      body: JSON.stringify({ state }),
+    });
+  },
+
+  commandCenterResearch(payload: {
+    companyName: string;
+    domain?: string;
+    location?: string;
+    industry?: string;
+    contactName?: string;
+    contactRole?: string;
+  }): Promise<{
+    aiConfigured: boolean;
+    lastResearchedAt: string;
+    message?: string;
+    summary?: string;
+    recommendedEntryAngle?: string;
+    verifiedFacts: Array<{
+      id: string;
+      claim: string;
+      sourceTitle: string;
+      sourceUrl: string;
+      verifiedAt: string;
+      epistemic: 'verified';
+    }>;
+    inferredInsights: Array<{
+      id: string;
+      insight: string;
+      rationale: string;
+      epistemic: 'inferred';
+    }>;
+    unknownInfo: string[];
+    sources: Array<{ title: string; url: string }>;
+    confidenceScore: number | null;
+  }> {
+    return request('/flux/command-center/research', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(35000),
+    });
+  },
+
+  commandCenterGenerateOutreach(payload: {
+    companyName: string;
+    contactName: string;
+    contactRole?: string;
+    tone: string;
+    channel: string;
+    verifiedFacts: string[];
+    offerSummary?: string;
+  }): Promise<{
+    aiConfigured: boolean;
+    message?: string;
+    subject?: string;
+    openingAngle?: string;
+    primaryMessage?: string;
+    followUpMessage?: string;
+    cta?: string;
+  }> {
+    return request('/flux/command-center/outreach/generate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(25000),
+    });
+  },
+
+  commandCenterApproveOutreach(payload: {
+    confirmed: boolean;
+    accountId: string;
+    accountName: string;
+    contactName: string;
+    channel: string;
+    tone: string;
+    actor?: string;
+    summary?: string;
+    overrideConflict?: boolean;
+  }): Promise<{
+    id: string;
+    timestamp: string;
+    actor: string;
+    action: string;
+    entityType: string;
+    entityId: string;
+    summary: string;
+  }> {
+    return request('/flux/command-center/outreach/approve', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
 };
 
 function statusOf(value: string | undefined): InvoiceStatus {

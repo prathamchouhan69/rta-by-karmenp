@@ -220,7 +220,7 @@ export const AdvisoryBoardPanel: React.FC = () => {
                 <p className="type-timestamp text-purple-300/80">{adv.role}</p>
               </div>
 
-              <span className={`text-[9px] font-mono px-2 py-0.5 rounded uppercase border ${
+              <span className={`text-[10.5px] font-mono px-2 py-0.5 rounded uppercase border ${
                 adv.position === 'critical'
                   ? 'bg-rose-950/80 text-rose-300 border-rose-500/40'
                   : adv.position === 'caution'

@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "ṚTA by KARM",
+    "slug": "rta-by-karm-mobile",
+    "version": "2.4.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "rta-karm",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#070A10"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.karmenterprises.rta",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#070A10"
+      },
+      "package": "com.karmenterprises.rta"
+    },
+    "extra": {
+      "defaultApiUrl": "http://localhost:3000"
+    }
+  }
+}

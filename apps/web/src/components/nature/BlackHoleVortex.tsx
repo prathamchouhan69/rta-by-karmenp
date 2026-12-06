@@ -39,7 +39,7 @@ export const BlackHoleVortex: React.FC<BlackHoleVortexProps> = ({
                 <h3 className="text-sm font-extrabold text-white tracking-wide">
                   BLACK HOLE GRAVITATIONAL RISK CENTER
                 </h3>
-                <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-red-950 text-red-300 border border-red-500/40">
+                <span className="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded-full bg-red-950 text-red-300 border border-red-500/40">
                   Ref #140 Event Horizon
                 </span>
               </div>
@@ -86,7 +86,7 @@ export const BlackHoleVortex: React.FC<BlackHoleVortexProps> = ({
                   <div className="text-xs font-bold font-mono text-red-400">
                     {inv.balance_formatted || `₹${inv.balance}`}
                   </div>
-                  <span className="text-[9px] font-mono text-red-300/70 group-hover:underline">
+                  <span className="text-[10.5px] font-mono text-red-300/70 group-hover:underline">
                     Remind Pulse →
                   </span>
                 </div>

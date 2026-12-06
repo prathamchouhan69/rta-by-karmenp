@@ -130,7 +130,7 @@ export const ProjectsScreen: React.FC = () => {
             <div className="relative flex flex-wrap items-start justify-between gap-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="k-mono text-[9px] uppercase tracking-[0.16em] text-[var(--k-cyan)]">{selected.code}</span>
+                  <span className="k-mono text-[11px] uppercase tracking-[0.16em] text-[var(--k-cyan)]">{selected.code}</span>
                   <StatusChip status={selected.status} />
                   <Chip tone="neutral">{selected.client}</Chip>
                 </div>
@@ -144,11 +144,11 @@ export const ProjectsScreen: React.FC = () => {
                 </div>
               </div>
               <div className="text-right">
-                <div className="k-eyebrow !text-[8px]">physical progress</div>
+                <div className="k-eyebrow">physical progress</div>
                 <div className="k-number-hero mt-1 text-[42px]" style={{ color: toneVar(selected.status === 'delayed' ? 'rose' : selected.status === 'at_risk' ? 'amber' : 'cyan') }}>
                   {selected.progress}%
                 </div>
-                <div className="mt-1 text-[9.5px] k-faint">{status.detail}</div>
+                <div className="mt-1 text-[11px] k-faint">{status.detail}</div>
               </div>
             </div>
             <div className="relative mt-5">
@@ -166,7 +166,7 @@ export const ProjectsScreen: React.FC = () => {
               { label: 'Margin', value: `${margin.toFixed(1)}%`, tone: margin > 20 ? 'cyan' as const : 'amber' as const },
             ].map((stat) => (
               <div key={stat.label} className="border-r border-t border-[var(--k-line)] p-3.5 last:border-r-0 md:border-t-0">
-                <div className="k-eyebrow !text-[8px]">{stat.label}</div>
+                <div className="k-eyebrow">{stat.label}</div>
                 <div className="mt-1 k-num text-[15px] font-semibold" style={{ color: toneVar(stat.tone) }}>{stat.value}</div>
               </div>
             ))}
@@ -208,7 +208,7 @@ export const ProjectsScreen: React.FC = () => {
                       <span className={cx('block text-[11px] font-semibold', complete ? 'text-[var(--k-t2)] line-through' : 'text-[var(--k-t1)]')}>
                         {milestone.title}
                       </span>
-                      <span className="mt-0.5 flex items-center gap-1.5 text-[9px] k-faint">
+                      <span className="mt-0.5 flex items-center gap-1.5 text-[11px] k-faint">
                         <CalendarDays size={9} /> {shortDate(milestone.due)}
                         <span>·</span>
                         <span>{milestone.weight}% weight</span>
@@ -229,7 +229,7 @@ export const ProjectsScreen: React.FC = () => {
               <Avatar name={selected.lead} size={34} tone="violet" />
               <div>
                 <div className="text-[11px] font-semibold text-[var(--k-t1)]">{selected.lead}</div>
-                <div className="mt-0.5 text-[9.5px] k-faint">Project lead · reachable on site radio</div>
+                <div className="mt-0.5 text-[11px] k-faint">Project lead · reachable on site radio</div>
               </div>
               <Button size="sm" className="ml-auto" onClick={() => notify(`Call placed to ${selected.lead}.`, 'info')}>
                 Contact
@@ -256,7 +256,7 @@ export const ProjectsScreen: React.FC = () => {
                 className="mt-1.5"
               />
             </div>
-            <div className="mt-4 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-[9.5px] leading-relaxed k-faint">
+            <div className="mt-4 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-[11px] leading-relaxed k-faint">
               Certified measurements drive billing. Zoho Books invoices are raised only after the client signs the measurement book.
             </div>
           </Panel>
@@ -355,17 +355,17 @@ export const ProjectsScreen: React.FC = () => {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="k-mono text-[8.5px] uppercase tracking-[0.14em] text-[var(--k-cyan)]">{project.code}</span>
+                      <span className="k-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--k-cyan)]">{project.code}</span>
                       <StatusChip status={project.status} />
                     </div>
                     <h2 className="k-title mt-2 text-[15.5px] leading-tight">{project.name}</h2>
-                    <div className="mt-1 flex items-center gap-2 text-[9.5px] k-faint">
+                    <div className="mt-1 flex items-center gap-2 text-[11px] k-faint">
                       <MapPin size={9} /> {project.location} · {project.client}
                     </div>
                   </div>
                   <div className="text-right">
                     <div className="k-num text-[24px] font-semibold leading-none text-[var(--k-t1)]">{project.progress}%</div>
-                    <div className="mt-1 text-[8.5px] k-faint">{status.label}</div>
+                    <div className="mt-1 text-[10.5px] k-faint">{status.label}</div>
                   </div>
                 </div>
 
@@ -374,7 +374,7 @@ export const ProjectsScreen: React.FC = () => {
                     value={project.progress}
                     tone={project.status === 'delayed' ? 'rose' : project.status === 'at_risk' ? 'amber' : 'cyan'}
                   />
-                  <div className="mt-1.5 flex justify-between text-[8.5px] k-faint">
+                  <div className="mt-1.5 flex justify-between text-[10.5px] k-faint">
                     <span>Physical progress</span>
                     <span>{status.detail}</span>
                   </div>
@@ -382,15 +382,15 @@ export const ProjectsScreen: React.FC = () => {
 
                 <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[var(--k-line)] pt-3">
                   <div>
-                    <div className="k-eyebrow !text-[7.5px]">earned</div>
+                    <div className="k-eyebrow">earned</div>
                     <div className="mt-0.5 k-num text-[11px] font-semibold text-[var(--k-t1)]">{inrCompact(project.earned)}</div>
                   </div>
                   <div>
-                    <div className="k-eyebrow !text-[7.5px]">cost</div>
+                    <div className="k-eyebrow">cost</div>
                     <div className="mt-0.5 k-num text-[11px] font-semibold text-[var(--k-t1)]">{inrCompact(project.spent)}</div>
                   </div>
                   <div>
-                    <div className="k-eyebrow !text-[7.5px]">budget used</div>
+                    <div className="k-eyebrow">budget used</div>
                     <div className="mt-0.5 k-num text-[11px] font-semibold" style={{ color: budgetUsed > 85 ? 'var(--k-rose)' : 'var(--k-t1)' }}>
                       {budgetUsed.toFixed(0)}%
                     </div>
@@ -398,19 +398,19 @@ export const ProjectsScreen: React.FC = () => {
                 </div>
 
                 <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-2.5 py-2">
-                  <span className="flex min-w-0 items-center gap-1.5 text-[9.5px] k-muted">
+                  <span className="flex min-w-0 items-center gap-1.5 text-[11px] k-muted">
                     <CalendarDays size={10} className="shrink-0" />
                     <span className="truncate">{next ? next.title : 'Ready for handover'}</span>
                   </span>
-                  <span className="k-mono shrink-0 text-[8.5px] k-faint">{next ? shortDate(next.due) : '—'}</span>
+                  <span className="k-mono shrink-0 text-[10.5px] k-faint">{next ? shortDate(next.due) : '—'}</span>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Avatar name={project.lead} size={22} tone="violet" />
-                    <span className="text-[9.5px] k-faint">{project.lead}</span>
+                    <span className="text-[11px] k-faint">{project.lead}</span>
                   </div>
-                  <span className="flex items-center gap-1 text-[9.5px] font-semibold text-[var(--k-cyan)]">
+                  <span className="flex items-center gap-1 text-[11px] font-semibold text-[var(--k-cyan)]">
                     Open canvas <ArrowRight size={11} className="transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </div>
@@ -449,14 +449,14 @@ export const ProjectsScreen: React.FC = () => {
                     return (
                       <tr key={`${project.id}-${milestone.id}`}>
                         <td>
-                          <div className="k-mono text-[8.5px] uppercase tracking-[0.1em] text-[var(--k-cyan)]">{project.code}</div>
+                          <div className="k-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--k-cyan)]">{project.code}</div>
                           <div className="mt-0.5 text-[10px] text-[var(--k-t2)]">{project.name}</div>
                         </td>
                         <td className="text-[11px] font-semibold text-[var(--k-t1)]">{milestone.title}</td>
                         <td className="whitespace-nowrap text-[10.5px]">{shortDate(milestone.due)}</td>
                         <td>
                           <div className="flex items-center gap-2">
-                            <span className="k-mono text-[9px]">{milestone.weight}%</span>
+                            <span className="k-mono text-[11px]">{milestone.weight}%</span>
                             <div className="w-16"><Progress value={milestone.weight * 2.5} tone="violet" /></div>
                           </div>
                         </td>
@@ -509,7 +509,7 @@ export const ProjectsScreen: React.FC = () => {
                     <tr key={project.id} className="k-row-clickable" onClick={() => navigate('projects', { id: project.id })}>
                       <td>
                         <div className="text-[11px] font-semibold text-[var(--k-t1)]">{project.name}</div>
-                        <div className="k-mono mt-0.5 text-[8.5px] text-[var(--k-t3)]">{project.code} · {project.client}</div>
+                        <div className="k-mono mt-0.5 text-[10.5px] text-[var(--k-t3)]">{project.code} · {project.client}</div>
                       </td>
                       <td className="text-right k-num text-[10.5px]">{inrCompact(project.contracted)}</td>
                       <td className="text-right k-num text-[10.5px]">{inrCompact(project.budget)}</td>
@@ -527,7 +527,7 @@ export const ProjectsScreen: React.FC = () => {
               </tbody>
             </table>
           </div>
-          <div className="flex flex-wrap items-center gap-4 border-t border-[var(--k-line)] px-4 py-3 text-[9.5px] k-faint">
+          <div className="flex flex-wrap items-center gap-4 border-t border-[var(--k-line)] px-4 py-3 text-[11px] k-faint">
             <span className="flex items-center gap-1.5"><HardHat size={11} /> {snapshot.projects.length} live sites</span>
             <span className="flex items-center gap-1.5"><Users size={11} /> {totals.headcount} people</span>
             <span className="ml-auto k-mono">last measurement {longDate('2026-11-22')}</span>

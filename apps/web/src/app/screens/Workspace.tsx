@@ -646,7 +646,7 @@ export const WorkspaceScreen: React.FC = () => {
 
             <div className="mt-4 grid gap-3 lg:grid-cols-2">
               <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5">
-                <div className="k-eyebrow mb-2 !text-[8px]">Create folder</div>
+                <div className="k-eyebrow mb-2">Create folder</div>
                 <div className="flex gap-2">
                   <input
                     value={newFolderName}
@@ -685,7 +685,7 @@ export const WorkspaceScreen: React.FC = () => {
               </div>
 
               <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5">
-                <div className="k-eyebrow mb-2 !text-[8px]">Upload quick text file</div>
+                <div className="k-eyebrow mb-2">Upload quick text file</div>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input
                     value={uploadName}

@@ -27,7 +27,7 @@ export const HoneybeeWaggle: React.FC<HoneybeeWaggleProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <h4 className="text-xs font-bold text-white">HONEYBEE WAGGLE DANCE</h4>
-            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/30">
+            <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/30">
               Ref #10 Waggle Vector
             </span>
           </div>
@@ -41,7 +41,7 @@ export const HoneybeeWaggle: React.FC<HoneybeeWaggleProps> = ({
       </div>
 
       <div className="text-right">
-        <span className="text-[9px] font-mono text-slate-400 block uppercase">Hive Urgency</span>
+        <span className="text-[10.5px] font-mono text-slate-400 block uppercase">Hive Urgency</span>
         <span className="text-xs font-mono font-bold text-amber-400 bg-amber-950/80 px-2 py-1 rounded border border-amber-500/30">
           CRITICAL PRIORITY
         </span>

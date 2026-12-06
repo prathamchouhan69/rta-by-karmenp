@@ -44,7 +44,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     let cancelled = false;
     const boot = async () => {
-      if (readDemo()) {
+      const autoStartDemo =
+        typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('autostart') === '1';
+      if (readDemo() || autoStartDemo) {
+        if (autoStartDemo) {
+          try {
+            localStorage.setItem(DEMO_KEY, '1');
+          } catch {
+            /* ignore */
+          }
+        }
         if (!cancelled) {
           setMode('demo');
           setAuthMethod('demo');

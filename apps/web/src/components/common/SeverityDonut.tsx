@@ -66,7 +66,7 @@ export const SeverityDonut: React.FC<SeverityDonutProps> = ({
           <span className="text-slate-400 font-mono">{formatValue(item.value)}</span>
           <span className="text-white font-bold">{percentage}%</span>
         </div>
-        <div className="mt-1.5 px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-white/10 text-slate-300">
+        <div className="mt-1.5 px-2 py-0.5 rounded text-[10.5px] font-bold uppercase bg-white/10 text-slate-300">
           Severity: {item.payload.severity.toUpperCase()}
         </div>
       </div>

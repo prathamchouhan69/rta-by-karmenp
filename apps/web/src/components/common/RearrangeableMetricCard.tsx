@@ -154,7 +154,7 @@ export const RearrangeableMetricCard: React.FC<RearrangeableMetricCardProps> = (
             {data.icon && <span className="text-xl">{data.icon}</span>}
             <span className="type-label text-slate-400 text-[10px] block uppercase tracking-wider">{data.label}</span>
             {data.status && (
-              <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${statusColors[data.status]}`}>
+              <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold uppercase ${statusColors[data.status]}`}>
                 {statusIcons[data.status]}
                 {data.status.toUpperCase()}
               </span>

@@ -553,6 +553,8 @@ const seed = {
       reason: 'Initial template registration',
     },
   ],
+  flux_command_state: [],
+  flux_command_audit: [],
 };
 
 const blankState = () => ({ version: 1, records: structuredClone(seed), idempotency: {}, audit: [] });
@@ -572,6 +574,8 @@ const idKeys = {
   doc_company: 'id',
   doc_records: 'id',
   doc_audit: 'id',
+  flux_command_state: 'id',
+  flux_command_audit: 'id',
 };
 
 export async function createStore(directory, databaseUrl, { seedPracticeData = true } = {}) {

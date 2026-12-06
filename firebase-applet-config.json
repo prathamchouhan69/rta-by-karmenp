@@ -1,11 +1,12 @@
 {
-  "projectId": "gen-lang-client-0166389882",
-  "appId": "1:526339492908:web:1fc936f166a35740a91589",
-  "apiKey": "AIzaSyBSafQMg8Xywv3kEqkSpa5iD6rIwCfzd3w",
-  "authDomain": "gen-lang-client-0166389882.firebaseapp.com",
-  "storageBucket": "gen-lang-client-0166389882.firebasestorage.app",
-  "messagingSenderId": "526339492908",
+  "projectId": "proud-rig-ndrm3",
+  "appId": "1:251578079414:web:5f78c1a713ba106568ee17",
+  "apiKey": "AIzaSyCwwaXgcqsCWCbPFiOsoMsVrjxshNdpDyE",
+  "authDomain": "proud-rig-ndrm3.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-rtabykarmenp-eef68cda-e6fd-4a22-9c14-28bc0a7545f1",
+  "storageBucket": "proud-rig-ndrm3.firebasestorage.app",
+  "messagingSenderId": "251578079414",
   "measurementId": "",
-  "oAuthClientId": "526339492908-nl321ktj3mqm8um7rt7a2gl51psecutm.apps.googleusercontent.com",
+  "oAuthClientId": "251578079414-t0kb3q66khj9o421lpl4fcvalkujp0nt.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }

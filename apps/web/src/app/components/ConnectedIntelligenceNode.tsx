@@ -87,7 +87,7 @@ export const ConnectedIntelligenceNode: React.FC<ConnectedIntelligenceNodeProps>
         </div>
         <div className="min-w-0 flex-1">
           <p className="k-title text-[12px] truncate text-[var(--k-t1)]">{reference.name}</p>
-          <p className="k-label text-[9px] uppercase tracking-[0.1em] text-[var(--k-t3)]">{reference.category}</p>
+          <p className="k-label text-[11px] uppercase tracking-[0.1em] text-[var(--k-t3)]">{reference.category}</p>
         </div>
         <button
           onClick={() => handleAction('view')}
@@ -109,7 +109,7 @@ export const ConnectedIntelligenceNode: React.FC<ConnectedIntelligenceNodeProps>
           </div>
           <div>
             <h3 className="k-title text-[15px] text-[var(--k-t1)]">{reference.name}</h3>
-            <p className="k-label text-[9px] uppercase tracking-[0.1em] text-[var(--k-t3)]">{reference.category}</p>
+            <p className="k-label text-[11px] uppercase tracking-[0.1em] text-[var(--k-t3)]">{reference.category}</p>
           </div>
         </div>
         <button
@@ -137,7 +137,7 @@ export const ConnectedIntelligenceNode: React.FC<ConnectedIntelligenceNodeProps>
       </div>
 
       <div className="space-y-2 mb-4 p-3 rounded-xl bg-[var(--k-inset)] border border-[var(--k-line)]">
-        <p className="k-label text-[9px] uppercase tracking-[0.1em] text-[var(--k-t3)] mb-2">Interaction & Visual</p>
+        <p className="k-label text-[11px] uppercase tracking-[0.1em] text-[var(--k-t3)] mb-2">Interaction & Visual</p>
         <div className="grid grid-cols-2 gap-2 text-[11px]">
           <div>
             <span className="text-[var(--k-t3)]">Motion:</span>

@@ -19,7 +19,7 @@ export const RevenueTrendLine: React.FC<{ height?: number }> = ({ height = 240 }
             <h4 className="text-xs font-bold text-white uppercase tracking-wider">
               FIBONACCI REVENUE TRAJECTORY
             </h4>
-            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-yellow-950 text-yellow-300 border border-yellow-500/30">
+            <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-yellow-950 text-yellow-300 border border-yellow-500/30">
               Chart #2 Revenue Trend Line
             </span>
           </div>

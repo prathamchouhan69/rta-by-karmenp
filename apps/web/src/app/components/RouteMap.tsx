@@ -347,7 +347,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
           </div>
           <div className="flex items-center gap-2 mb-3">
             <span className="w-2 h-2 rounded-full" style={{ background: STATUS_COLORS[hoveredNode.status] }} />
-            <span className="k-label text-[9px] uppercase tracking-[0.1em]">{hoveredNode.status.toUpperCase()}</span>
+            <span className="k-label text-[11px] uppercase tracking-[0.1em]">{hoveredNode.status.toUpperCase()}</span>
           </div>
           <div className="space-y-1.5">
             {hoveredNode.metadata.map((m, i) => (

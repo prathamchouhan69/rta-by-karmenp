@@ -6,50 +6,85 @@ import { WorkspaceProvider } from './app/workspace';
 import { Shell } from './app/Shell';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { startWebVitalsMonitor } from './lib/web-vitals';
+import { CommandDeckScreen } from './app/screens/CommandDeck';
 
-const LoginScreen = lazy(() =>
+const CHUNK_RELOAD_KEY = 'karm_chunk_reload_ts';
+
+function isDynamicImportError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return /dynamically imported module|failed to fetch|importing a module script failed|outdated optimize dep/i.test(msg);
+}
+
+function lazyWithRetry<T extends React.ComponentType<Record<string, never>>>(
+  importer: () => Promise<{ default: T }>,
+): React.LazyExoticComponent<T> {
+  return lazy(async () => {
+    try {
+      return await importer();
+    } catch (firstErr) {
+      if (isDynamicImportError(firstErr)) {
+        await new Promise((r) => setTimeout(r, 250));
+        try {
+          return await importer();
+        } catch (secondErr) {
+          try {
+            const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
+            if (Date.now() - lastReload > 15_000) {
+              sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+              window.location.reload();
+              return await new Promise<{ default: T }>(() => {});
+            }
+          } catch {
+            /* ignore storage restrictions */
+          }
+          throw secondErr;
+        }
+      }
+      throw firstErr;
+    }
+  });
+}
+
+const LoginScreen = lazyWithRetry(() =>
   import('./app/screens/Login').then((mod) => ({ default: mod.LoginScreen })),
 );
-const CommandDeckScreen = lazy(() =>
-  import('./app/screens/CommandDeck').then((mod) => ({ default: mod.CommandDeckScreen })),
-);
-const DashboardScreen = lazy(() =>
+const DashboardScreen = lazyWithRetry(() =>
   import('./app/screens/Dashboard').then((mod) => ({ default: mod.DashboardScreen })),
 );
-const MoneyScreen = lazy(() =>
+const MoneyScreen = lazyWithRetry(() =>
   import('./app/screens/Money').then((mod) => ({ default: mod.MoneyScreen })),
 );
-const ProjectsScreen = lazy(() =>
+const ProjectsScreen = lazyWithRetry(() =>
   import('./app/screens/Projects').then((mod) => ({ default: mod.ProjectsScreen })),
 );
-const FleetScreen = lazy(() =>
+const FleetScreen = lazyWithRetry(() =>
   import('./app/screens/Fleet').then((mod) => ({ default: mod.FleetScreen })),
 );
-const MaterialsScreen = lazy(() =>
+const MaterialsScreen = lazyWithRetry(() =>
   import('./app/screens/Materials').then((mod) => ({ default: mod.MaterialsScreen })),
 );
-const GatesScreen = lazy(() =>
+const GatesScreen = lazyWithRetry(() =>
   import('./app/screens/Gates').then((mod) => ({ default: mod.GatesScreen })),
 );
-const PeopleScreen = lazy(() =>
+const PeopleScreen = lazyWithRetry(() =>
   import('./app/screens/People').then((mod) => ({ default: mod.PeopleScreen })),
 );
-const ClientsScreen = lazy(() =>
+const ClientsScreen = lazyWithRetry(() =>
   import('./app/screens/Clients').then((mod) => ({ default: mod.ClientsScreen })),
 );
-const DocumentsScreen = lazy(() =>
+const DocumentsScreen = lazyWithRetry(() =>
   import('./app/screens/Documents').then((mod) => ({ default: mod.DocumentsScreen })),
 );
-const WorkspaceScreen = lazy(() =>
+const WorkspaceScreen = lazyWithRetry(() =>
   import('./app/screens/Workspace').then((mod) => ({ default: mod.WorkspaceScreen })),
 );
-const FluxScreen = lazy(() =>
+const FluxScreen = lazyWithRetry(() =>
   import('./app/screens/Flux').then((mod) => ({ default: mod.FluxScreen })),
 );
-const SettingsScreen = lazy(() =>
+const SettingsScreen = lazyWithRetry(() =>
   import('./app/screens/Settings').then((mod) => ({ default: mod.SettingsScreen })),
 );
-const WebVitalsScreen = lazy(() =>
+const WebVitalsScreen = lazyWithRetry(() =>
   import('./app/screens/WebVitals').then((mod) => ({ default: mod.WebVitalsScreen })),
 );
 
@@ -86,11 +121,11 @@ const BootSplash: React.FC = () => {
             style={{ background: studio ? '#6d4aff' : '#22d3ee', boxShadow: '0 0 12px rgba(34,211,238,0.5)' }}
           />
         </div>
-        <div className="k-brand mt-6 text-[20px]">
+        <div className="k-brand mt-6 text-[22px]">
           ṚTA <span className="k-brand-by opacity-65">by</span> KARM
         </div>
         <div
-          className="font-numeric mt-1.5 text-[8.5px] uppercase tracking-[0.24em]"
+          className="font-numeric mt-1.5 text-[10.5px] font-semibold uppercase tracking-[0.2em]"
           style={{ color: studio ? '#6d4aff' : '#22d3ee' }}
         >
           living business operating system
@@ -104,7 +139,7 @@ const BootSplash: React.FC = () => {
             }}
           />
         </div>
-        <p className="font-interface mt-4 text-[11px] opacity-55">Opening the operating deck…</p>
+        <p className="font-interface mt-4 text-[12.5px] font-medium opacity-65">Opening the operating deck…</p>
       </div>
     </div>
   );
@@ -114,7 +149,7 @@ const ModuleFallback: React.FC = () => (
   <div className="k-panel flex min-h-[320px] items-center justify-center p-8" role="status" aria-live="polite">
     <div className="flex flex-col items-center gap-3 text-center">
       <div className="h-7 w-7 rounded-full border-2 border-[var(--k-line-strong)] border-t-[var(--k-cyan)] k-spin" />
-      <span className="k-mono text-[10px] uppercase tracking-[0.18em] text-[var(--k-t3)]">
+      <span className="k-mono text-[11px] font-semibold uppercase tracking-[0.15em] text-[var(--k-t3)]">
         Loading module
       </span>
     </div>
@@ -187,12 +222,47 @@ const Gate: React.FC = () => {
 };
 
 export const App: React.FC = () => {
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = React.useState(false);
+
   useEffect(() => {
     startWebVitalsMonitor();
   }, []);
 
+  useEffect(() => {
+    const onQuota = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuota);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
+  }, []);
+
   return (
     <ErrorBoundary>
+      {gmpQuotaExceeded ? (
+        <div
+          role="alert"
+          className="sticky top-0 z-50 border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span>
+            Google Maps demo key quota reached. Switch to your own Google Cloud project key to keep using Maps without interruption.
+          </span>
+          <div className="flex items-center gap-3 shrink-0">
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold underline"
+            >
+              Resolve quota limit
+            </a>
+            <button
+              type="button"
+              onClick={() => setGmpQuotaExceeded(false)}
+              className="rounded px-2 py-0.5 text-[11px] font-medium border border-amber-400/60 hover:bg-amber-100"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      ) : null}
       <AppProvider>
         <AuthProvider>
           <RouterProvider>

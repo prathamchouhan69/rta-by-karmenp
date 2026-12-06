@@ -149,25 +149,25 @@ export const ClientsScreen: React.FC = () => {
                     </span>
                     <div className="min-w-0">
                       <h3 className="k-title truncate text-[13px]">{client.name}</h3>
-                      <div className="mt-0.5 truncate text-[9px] k-faint">{client.contact}</div>
-                      <div className="mt-1 flex items-center gap-1 text-[8.5px] k-faint">
+                      <div className="mt-0.5 truncate text-[11px] k-faint">{client.contact}</div>
+                      <div className="mt-1 flex items-center gap-1 text-[10.5px] k-faint">
                         <MapPin size={8} /> {client.city}
                       </div>
                     </div>
                   </div>
                   <div className="text-right">
                     <div className="k-num text-[16px] font-semibold" style={{ color: toneVar(healthTone(client.health)) }}>{client.health}</div>
-                    <div className="k-mono text-[7px] uppercase tracking-[0.1em] k-faint">health</div>
+                    <div className="k-mono text-[10.5px] uppercase tracking-[0.1em] k-faint">health</div>
                   </div>
                 </div>
 
                 <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-2.5">
                   <div>
-                    <div className="k-eyebrow !text-[7.5px]">outstanding</div>
+                    <div className="k-eyebrow">outstanding</div>
                     <div className="mt-0.5 k-num text-[12px] font-semibold text-[var(--k-t1)]">{client.outstanding}</div>
                   </div>
                   <div className="text-right">
-                    <div className="k-eyebrow !text-[7.5px]">lifetime</div>
+                    <div className="k-eyebrow">lifetime</div>
                     <div className="mt-0.5 k-num text-[12px] text-[var(--k-t2)]">{client.lifetime}</div>
                   </div>
                 </div>
@@ -176,7 +176,7 @@ export const ClientsScreen: React.FC = () => {
 
                 <div className="mt-3 flex items-center justify-between border-t border-[var(--k-line)] pt-2.5">
                   <StatusChip status={client.stage} />
-                  <span className="flex items-center gap-1 text-[9px] font-semibold text-[var(--k-cyan)]">
+                  <span className="flex items-center gap-1 text-[11px] font-semibold text-[var(--k-cyan)]">
                     Open account <ArrowRight size={10} className="transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </div>
@@ -210,7 +210,7 @@ export const ClientsScreen: React.FC = () => {
                         <span className="text-[11px] font-semibold text-[var(--k-t1)]">{client.name}</span>
                         <span className="k-num text-[10.5px] text-[var(--k-amber)]">{client.outstanding}</span>
                       </div>
-                      <p className="mt-1 text-[9.5px] leading-relaxed k-faint">{client.nextStep}</p>
+                      <p className="mt-1 text-[11px] leading-relaxed k-faint">{client.nextStep}</p>
                     </div>
                   </button>
                 ))}
@@ -253,11 +253,11 @@ export const ClientsScreen: React.FC = () => {
                   <tr key={client.id} className="k-row-clickable" onClick={() => setSelected(client)}>
                     <td>
                       <div className="text-[11px] font-semibold text-[var(--k-t1)]">{client.name}</div>
-                      <div className="k-mono mt-0.5 text-[8.5px] text-[var(--k-t3)]">{client.gstin}</div>
+                      <div className="k-mono mt-0.5 text-[10.5px] text-[var(--k-t3)]">{client.gstin}</div>
                     </td>
                     <td>
                       <div className="text-[10px]">{client.contact}</div>
-                      <div className="mt-0.5 flex items-center gap-1 text-[8.5px] k-faint"><Phone size={8} /> {client.phone}</div>
+                      <div className="mt-0.5 flex items-center gap-1 text-[10.5px] k-faint"><Phone size={8} /> {client.phone}</div>
                     </td>
                     <td><StatusChip status={client.stage} /></td>
                     <td>
@@ -287,10 +287,10 @@ export const ClientsScreen: React.FC = () => {
             </table>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] px-4 py-3">
-            <span className="text-[9.5px] k-faint">Ageing is shown on the client tab · all amounts INR, tax inclusive</span>
+            <span className="text-[11px] k-faint">Ageing is shown on the client tab · all amounts INR, tax inclusive</span>
             <button
               onClick={() => navigate('money', { sub: 'invoices' })}
-              className="flex items-center gap-1 text-[9.5px] font-semibold text-[var(--k-cyan)] hover:underline"
+              className="flex items-center gap-1 text-[11px] font-semibold text-[var(--k-cyan)] hover:underline"
             >
               Open invoice ledger <ArrowRight size={10} />
             </button>
@@ -310,7 +310,7 @@ export const ClientsScreen: React.FC = () => {
           <div className="space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
               <div>
-                <div className="k-eyebrow !text-[8px]">outstanding</div>
+                <div className="k-eyebrow">outstanding</div>
                 <div className="mt-1 k-number-hero text-[28px] text-[var(--k-t1)]">{selected.outstanding}</div>
                 <div className="mt-1.5 text-[10px] k-faint">{selected.invoices} invoices · lifetime {selected.lifetime}</div>
               </div>
@@ -353,8 +353,8 @@ export const ClientsScreen: React.FC = () => {
                     className="flex w-full items-center justify-between rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2 text-left hover:border-[var(--k-line-strong)]"
                   >
                     <div>
-                      <div className="k-mono text-[9px] text-[var(--k-t1)]">{invoice.number}</div>
-                      <div className="mt-0.5 text-[8.5px] k-faint">{invoice.project}</div>
+                      <div className="k-mono text-[11px] text-[var(--k-t1)]">{invoice.number}</div>
+                      <div className="mt-0.5 text-[10.5px] k-faint">{invoice.project}</div>
                     </div>
                     <div className="flex items-center gap-2">
                       <Amount value={invoice.balance} className="text-[10px] font-semibold" />
@@ -382,7 +382,7 @@ export const ClientsScreen: React.FC = () => {
               </Button>
             </div>
 
-            <p className="text-[9px] leading-relaxed k-faint">
+            <p className="text-[11px] leading-relaxed k-faint">
               Contact details are from the business contact book. Credit holds apply automatically when an account is
               more than 30 days past due.
             </p>

@@ -126,7 +126,7 @@ export const DynamicIsland: React.FC = () => {
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 font-display text-[13px] font-bold tracking-tight">
                       <span className="truncate">ṚTA Dynamic Cockpit</span>
-                      <span className="shrink-0 rounded-full bg-cyan-500/20 px-1.5 py-0.5 font-numeric text-[8.5px] text-cyan-300">
+                      <span className="shrink-0 rounded-full bg-cyan-500/20 px-1.5 py-0.5 font-numeric text-[10.5px] text-cyan-300">
                         {isStandalone ? 'PWA' : 'WEB'}
                       </span>
                     </div>
@@ -237,7 +237,7 @@ export const DynamicIsland: React.FC = () => {
               size={orbSize}
             />
             <span className="min-w-0 leading-none">
-              <span className="flex items-center gap-1 font-display text-[9px] font-extrabold tracking-[0.06em] text-cyan-300 sm:text-[10.5px] sm:tracking-[0.11em]">
+              <span className="flex items-center gap-1 font-display text-[10.5px] font-extrabold tracking-[0.06em] text-cyan-300 sm:text-[10.5px] sm:tracking-[0.11em]">
                 <span className="truncate">FLUX</span>
                 <span
                   className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
@@ -248,7 +248,7 @@ export const DynamicIsland: React.FC = () => {
                 />
               </span>
               {!isLandscapeCompact ? (
-                <span className="mt-0.5 hidden truncate font-numeric text-[8px] uppercase tracking-[0.08em] text-slate-300/80 sm:block">
+                <span className="mt-0.5 hidden truncate font-numeric text-[10px] uppercase tracking-[0.08em] text-slate-300/80 sm:block">
                   {!isOnline ? 'Offline cache' : isFluxActive ? 'Thinking' : 'AI Ready'}
                 </span>
               ) : null}
@@ -266,7 +266,7 @@ export const DynamicIsland: React.FC = () => {
           className="k-island-breathe k-island-capsule relative flex h-[32px] w-[92px] shrink-0 items-center justify-center gap-1 rounded-full border border-white/15 bg-[#04060b] px-2 text-white transition-all duration-300 hover:border-cyan-400/50 sm:h-[34px] sm:w-[134px] sm:gap-1.5 sm:px-3"
         >
           <img src="/karm-symbol-white.png" alt="" className="h-3.5 w-3.5 shrink-0 object-contain sm:h-4 sm:w-4" />
-          <span className="k-mono truncate text-[7.5px] font-semibold uppercase tracking-[0.08em] text-slate-100 sm:text-[8.5px] sm:tracking-[0.13em]">
+          <span className="k-mono truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-100 sm:text-[10.5px] sm:tracking-[0.13em]">
             {!isOnline ? 'OFFLINE' : isScanning ? 'SYNCING' : isStandalone ? 'PWA LIVE' : 'ṚTA OS'}
           </span>
         </button>
@@ -281,7 +281,7 @@ export const DynamicIsland: React.FC = () => {
             className="k-island-flank group inline-flex max-w-full items-center gap-1 rounded-full border border-teal-400/25 bg-[#091316]/90 px-2 py-1 text-left shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition-all hover:border-teal-400/60 hover:bg-[#0d1c20] active:scale-[0.98] sm:gap-2.5 sm:px-3"
           >
             <span className="min-w-0 text-right leading-none">
-              <span className="flex items-center justify-end gap-1 font-display text-[9px] font-extrabold tracking-[0.03em] text-teal-300 sm:text-[10.5px] sm:tracking-[0.09em]">
+              <span className="flex items-center justify-end gap-1 font-display text-[10.5px] font-extrabold tracking-[0.03em] text-teal-300 sm:text-[10.5px] sm:tracking-[0.09em]">
                 <span className="inline-flex shrink-0 items-center gap-[1.5px] sm:gap-0.5" aria-hidden="true">
                   {[0, 1, 2].map((pole) => (
                     <span
@@ -300,7 +300,7 @@ export const DynamicIsland: React.FC = () => {
                 <span className="whitespace-nowrap">LIFE SCAN</span>
               </span>
               {!isLandscapeCompact ? (
-                <span className="mt-0.5 hidden truncate font-numeric text-[8px] uppercase tracking-[0.08em] text-slate-300/80 sm:block">
+                <span className="mt-0.5 hidden truncate font-numeric text-[10px] uppercase tracking-[0.08em] text-slate-300/80 sm:block">
                   {!isOnline ? 'Paused' : isScanning ? 'Scanning' : 'Live'}
                 </span>
               ) : null}

@@ -85,7 +85,7 @@ export const HomeCommandCenter: React.FC = () => {
         >
           <div className="flex justify-between items-center type-label text-slate-400">
             <span>NET LIQUIDITY (CASH)</span>
-            <span className="text-sky-400 type-label text-[9px] flex items-center gap-1">
+            <span className="text-sky-400 type-label text-[10.5px] flex items-center gap-1">
               <IconCheck size={11} state="success" /> ZOHO SYNCED
             </span>
           </div>

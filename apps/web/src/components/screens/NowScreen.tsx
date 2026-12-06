@@ -198,7 +198,7 @@ export const NowScreen: React.FC = () => {
                   <span className="type-label text-purple-300 font-bold">
                     {sec.num}. {sec.title}
                   </span>
-                  <span className="type-timestamp text-slate-500 font-mono text-[9px] px-1.5 py-0.5 rounded bg-white/5">
+                  <span className="type-timestamp text-slate-500 font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-white/5">
                     Citation: {sec.cite}
                   </span>
                 </div>

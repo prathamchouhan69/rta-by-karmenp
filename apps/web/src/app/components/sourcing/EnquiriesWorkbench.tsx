@@ -569,7 +569,7 @@ export const EnquiriesWorkbench: React.FC<Props> = ({
               {active.quotations.length > 0 ? (
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full text-left text-[11px]">
-                    <thead className="border-b border-[var(--k-line)] text-[9px] uppercase tracking-wider k-faint">
+                    <thead className="border-b border-[var(--k-line)] text-[11px] uppercase tracking-wider k-faint">
                       <tr>
                         <th className="py-2 pr-3">Supplier</th>
                         <th className="py-2 pr-3">Unit Price</th>
@@ -770,7 +770,7 @@ export const EnquiriesWorkbench: React.FC<Props> = ({
                         <span className="font-bold text-[var(--k-t1)]">
                           [{c.direction.toUpperCase()}] {c.channel} · {c.recipient}
                         </span>
-                        <span className="k-mono text-[9.5px] k-faint">{c.timestamp.slice(0, 16).replace('T', ' ')} · {c.approvedBy}</span>
+                        <span className="k-mono text-[11px] k-faint">{c.timestamp.slice(0, 16).replace('T', ' ')} · {c.approvedBy}</span>
                       </div>
                       <p className="mt-1 whitespace-pre-wrap text-[11px] k-muted">{c.summary}</p>
                     </div>

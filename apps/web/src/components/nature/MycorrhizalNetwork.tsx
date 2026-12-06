@@ -14,7 +14,7 @@ export const MycorrhizalNetwork: React.FC<MycorrhizalNetworkProps> = ({
       <div>
         <div className="flex items-center gap-2">
           <h4 className="text-xs font-bold text-white">MYCORRHIZAL HYPHAE NETWORK</h4>
-          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-teal-950 text-teal-300 border border-teal-500/30">
+          <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-teal-950 text-teal-300 border border-teal-500/30">
             Ref #75 Fungal Resource Mesh
           </span>
         </div>

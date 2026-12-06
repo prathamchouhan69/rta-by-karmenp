@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
   MoonStar,
   Hash,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../auth';
 import { useRouter } from '../router';
@@ -24,6 +25,7 @@ import { useWorkspace } from '../workspace';
 import { useApp } from '../../context/AppContext';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { NumberingAndTemplateSettingsPanel } from '../components/documents/NumberingAndTemplateSettingsPanel';
+import { TeamAndReadinessPanel } from '../components/settings/TeamAndReadinessPanel';
 import { useDocumentSystem } from '../../lib/useDocumentSystem';
 import { PWAInstallButton } from '../../components/InstallPrompt';
 import { getAccessToken, getFirebaseUser, googleSignIn, googleSignOut, initGoogleAuth } from '../../lib/firebase';
@@ -38,7 +40,7 @@ import {
 import { cx } from '../format';
 import type { Tone } from '../types';
 
-type SettingsTab = 'appearance' | 'numbering' | 'workspace' | 'security' | 'data' | 'about';
+type SettingsTab = 'appearance' | 'numbering' | 'workspace' | 'team' | 'security' | 'data' | 'about';
 
 const Switch: React.FC<{ checked: boolean; onChange: (value: boolean) => void; label: string }> = ({ checked, onChange, label }) => (
   <button
@@ -81,7 +83,7 @@ export const SettingsScreen: React.FC = () => {
   const [tab, setTab] = useState<SettingsTab>(() => {
     if (typeof window === 'undefined') return 'appearance';
     const presetTab = window.sessionStorage.getItem('karm:settings-tab');
-    if (presetTab && ['appearance', 'numbering', 'workspace', 'security', 'data', 'about'].includes(presetTab)) {
+    if (presetTab && ['appearance', 'numbering', 'workspace', 'team', 'security', 'data', 'about'].includes(presetTab)) {
       return presetTab as SettingsTab;
     }
     return 'appearance';
@@ -96,7 +98,7 @@ export const SettingsScreen: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const presetTab = window.sessionStorage.getItem('karm:settings-tab');
-    if (presetTab && ['appearance', 'numbering', 'workspace', 'security', 'data', 'about'].includes(presetTab)) {
+    if (presetTab && ['appearance', 'numbering', 'workspace', 'team', 'security', 'data', 'about'].includes(presetTab)) {
       setTab(presetTab as SettingsTab);
       window.sessionStorage.removeItem('karm:settings-tab');
     }
@@ -193,6 +195,7 @@ export const SettingsScreen: React.FC = () => {
               { id: 'appearance' as const, label: 'Appearance', icon: Palette },
               { id: 'numbering' as const, label: 'Numbering & templates', icon: Hash },
               { id: 'workspace' as const, label: 'Workspace', icon: Building2 },
+              { id: 'team' as const, label: 'Team & Go-Live', icon: Users },
               { id: 'security' as const, label: 'Security & session', icon: ShieldCheck },
               { id: 'data' as const, label: 'Data & sync', icon: Database },
               { id: 'about' as const, label: 'About ṚTA', icon: CircleHelp },
@@ -214,7 +217,7 @@ export const SettingsScreen: React.FC = () => {
           </Panel>
 
           <Panel className="p-4">
-            <div className="k-eyebrow !text-[8px]">active theme</div>
+            <div className="k-eyebrow">active theme</div>
             <div className="mt-1.5 flex items-center gap-2">
               {studio ? <Palette size={14} className="text-[var(--k-violet)]" /> : <MoonStar size={14} className="text-[var(--k-cyan)]" />}
               <span className="text-[12px] font-semibold text-[var(--k-t1)]">{studio ? 'Studio' : 'Signal'}</span>
@@ -359,7 +362,7 @@ export const SettingsScreen: React.FC = () => {
                     ['Books platform', mode === 'demo' ? 'Demo adapter · Zoho series' : 'Zoho Books India'],
                   ].map(([label, value]) => (
                     <div key={label} className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
-                      <div className="k-eyebrow !text-[7.5px]">{label}</div>
+                      <div className="k-eyebrow">{label}</div>
                       <div className="mt-1 text-[11px] font-medium text-[var(--k-t1)]">{value}</div>
                     </div>
                   ))}
@@ -636,7 +639,7 @@ export const SettingsScreen: React.FC = () => {
                       </span>
                       <div>
                         <div className="k-brand text-[16px] text-[var(--k-t1)]">ṚTA <span className="k-brand-by text-[var(--k-t3)]">by</span> KARM</div>
-                        <div className="k-mono text-[8px] uppercase tracking-[0.2em] text-[var(--k-cyan)]">living business operating system</div>
+                        <div className="k-mono text-[10.5px] uppercase tracking-[0.2em] text-[var(--k-cyan)]">living business operating system</div>
                       </div>
                     </div>
                     <p className="mt-3 max-w-[560px] text-[11.5px] leading-relaxed k-muted">
@@ -659,9 +662,9 @@ export const SettingsScreen: React.FC = () => {
                     className="text-right rounded-lg p-1 transition-colors hover:bg-[var(--k-inset)]"
                     aria-label="Application version 2.4.0"
                   >
-                    <div className="k-mono text-[8px] uppercase tracking-[0.12em] k-faint">version</div>
+                    <div className="k-mono text-[10.5px] uppercase tracking-[0.12em] k-faint">version</div>
                     <div className="mt-1 k-num text-[18px] font-semibold text-[var(--k-t1)]">2.4.0</div>
-                    <div className="mt-0.5 text-[9px] k-faint">Bhopal · 2026</div>
+                    <div className="mt-0.5 text-[11px] k-faint">Bhopal · 2026</div>
                   </button>
                 </div>
               </Panel>
@@ -678,8 +681,8 @@ export const SettingsScreen: React.FC = () => {
                     ['Intelligence', 'Flux layer'],
                   ].map(([label, value]) => (
                     <div key={label} className="rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] p-2.5">
-                      <div className="k-eyebrow !text-[7px]">{label}</div>
-                      <div className="mt-0.5 text-[9.5px] text-[var(--k-t1)]">{value}</div>
+                      <div className="k-eyebrow">{label}</div>
+                      <div className="mt-0.5 text-[11px] text-[var(--k-t1)]">{value}</div>
                     </div>
                   ))}
                 </div>
@@ -687,14 +690,14 @@ export const SettingsScreen: React.FC = () => {
 
               <Panel className="p-5">
                 <SectionHead eyebrow="Credits" title="References & intent." />
-                <div className="mt-3 space-y-2 text-[10px] k-muted">
+                <div className="mt-3 space-y-2 text-[12px] leading-relaxed k-muted">
                   <div className="flex items-start gap-2">
                     <Sparkles size={11} className="mt-0.5 shrink-0 text-[var(--k-violet)]" />
                     <span>Merged from the KARM Studio and Signal interface directions.</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <Palette size={11} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
-                    <span>Types: Syne, Bricolage Grotesque, Instrument Serif, Plus Jakarta Sans, Noto Sans Devanagari and JetBrains Mono.</span>
+                    <span>Types: Syne, Bricolage Grotesque, Fraunces, Plus Jakarta Sans, Noto Sans Devanagari and JetBrains Mono.</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <SlidersHorizontal size={11} className="mt-0.5 shrink-0 text-[var(--k-amber)]" />
@@ -707,6 +710,8 @@ export const SettingsScreen: React.FC = () => {
                 </div>
               </Panel>
             </div>
+          ) : tab === 'team' ? (
+            <TeamAndReadinessPanel operatorName={operatorFullName} notify={notify} />
           ) : tab === 'numbering' ? (
             <NumberingAndTemplateSettingsPanel
               template={docSystem.state.template}

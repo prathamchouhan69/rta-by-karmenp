@@ -44,7 +44,7 @@ export const CalculusCard: React.FC<CalculusCardProps> = ({
 
         <div className="flex items-center gap-3">
           <div className="text-right">
-            <span className="type-label text-slate-500 text-[9px] block">RATE OF CHANGE (SLOPE)</span>
+            <span className="type-label text-slate-500 text-[10.5px] block">RATE OF CHANGE (SLOPE)</span>
             <span className="type-financial font-bold text-xs text-cyan-300">{rateOfChange}</span>
           </div>
           <span className={`text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}>
@@ -71,11 +71,11 @@ export const CalculusCard: React.FC<CalculusCardProps> = ({
           {/* Layer 2: Mathematical Rate of Change & Derivative */}
           <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-numeric">
             <div>
-              <span className="type-label text-slate-400 text-[9px] block">MATHEMATICAL RATE FORMULATION</span>
+              <span className="type-label text-slate-400 text-[10.5px] block">MATHEMATICAL RATE FORMULATION</span>
               <span className="text-white font-mono text-xs font-semibold">{formalDerivative}</span>
             </div>
             <div className="text-right">
-              <span className="type-label text-slate-400 text-[9px] block">ACCELERATION STATUS</span>
+              <span className="type-label text-slate-400 text-[10.5px] block">ACCELERATION STATUS</span>
               <span className="text-sky-400 font-mono text-xs uppercase font-bold">{trend}</span>
             </div>
           </div>

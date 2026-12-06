@@ -200,7 +200,7 @@ export const SeverityDonut: React.FC<SeverityDonutProps> = ({
                 <div className="k-number-hero text-[20px] text-[var(--k-t1)] k-mono">{segment.value}</div>
                 <div className="flex items-center justify-center gap-1 mt-1">
                   <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: segment.color }} />
-                  <span className="k-label text-[9px] uppercase tracking-[0.1em]">{segment.label}</span>
+                  <span className="k-label text-[11px] uppercase tracking-[0.1em]">{segment.label}</span>
                 </div>
               </div>
             ))}

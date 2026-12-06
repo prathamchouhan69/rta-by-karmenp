@@ -321,7 +321,7 @@ export const AtlasScreen: React.FC = () => {
             <div className="relative">
               <div className="flex items-center gap-2">
                 <Leaf size={12} className="text-[var(--k-violet)]" />
-                <span className="k-eyebrow !text-[8.5px] !text-[var(--k-violet)]">the premise</span>
+                <span className="k-eyebrow !text-[var(--k-violet)]">the premise</span>
               </div>
               <blockquote className="k-serif mt-4 max-w-[620px] text-[24px] leading-[1.25] text-[var(--k-t1)] md:text-[32px]">
                 “A river never fights the rock; it carves through it with persistent, gentle grace.”
@@ -331,7 +331,7 @@ export const AtlasScreen: React.FC = () => {
                 real motion of a business — cash, material, people, permissions — and let the decision emerge from the
                 pattern, not from a report written last week.
               </p>
-              <div className="mt-5 flex flex-wrap items-center gap-2 text-[9px] k-faint">
+              <div className="mt-5 flex flex-wrap items-center gap-2 text-[11px] k-faint">
                 <span className="k-mono uppercase tracking-[0.14em]">field note 001</span>
                 <span className="h-1 w-1 rounded-full bg-[var(--k-t4)]" />
                 <span>KARM × Tesla field</span>
@@ -404,7 +404,7 @@ export const AtlasScreen: React.FC = () => {
             >
               <div className="relative border-b border-[var(--k-line)] bg-[var(--k-inset)]">
                 <PatternArt art={pattern.art} tone={pattern.tone} />
-                <span className="absolute left-3 top-3 k-mono text-[7.5px] uppercase tracking-[0.14em]" style={{ color: toneVar(pattern.tone) }}>
+                <span className="absolute left-3 top-3 k-mono text-[10.5px] uppercase tracking-[0.14em]" style={{ color: toneVar(pattern.tone) }}>
                   {pattern.latin}
                 </span>
               </div>
@@ -416,7 +416,7 @@ export const AtlasScreen: React.FC = () => {
                 <p className="mt-1.5 k-serif-italic text-[12px] leading-snug text-[var(--k-t2)]">{pattern.principle}</p>
                 <div className="mt-3 flex items-center gap-1.5 border-t border-[var(--k-line)] pt-2.5">
                   <Compass size={10} className="text-[var(--k-t3)]" />
-                  <span className="text-[9px] k-faint">{pattern.applied}</span>
+                  <span className="text-[11px] k-faint">{pattern.applied}</span>
                 </div>
               </div>
             </button>
@@ -430,10 +430,10 @@ export const AtlasScreen: React.FC = () => {
             <Panel key={chart.id} className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="k-mono text-[8px] uppercase tracking-[0.12em]" style={{ color: toneVar(chart.tone) }}>{chart.kind}</div>
+                  <div className="k-mono text-[10.5px] uppercase tracking-[0.12em]" style={{ color: toneVar(chart.tone) }}>{chart.kind}</div>
                   <h3 className="k-title mt-1.5 text-[12px]">{chart.name}</h3>
                 </div>
-                <span className="k-mono text-[8px] k-faint">{chart.id.toUpperCase()}</span>
+                <span className="k-mono text-[10.5px] k-faint">{chart.id.toUpperCase()}</span>
               </div>
               <div className="mt-3 flex h-[58px] items-end gap-1">
                 {chart.data.map((value, index) => (
@@ -447,10 +447,10 @@ export const AtlasScreen: React.FC = () => {
                   />
                 ))}
               </div>
-              <p className="mt-3 text-[9px] leading-relaxed k-faint">{chart.detail}</p>
+              <p className="mt-3 text-[11px] leading-relaxed k-faint">{chart.detail}</p>
               <button
                 onClick={() => notify(`${chart.name} added to the command deck.`, 'success')}
-                className="mt-3 flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--k-line)] py-1.5 text-[9px] font-semibold text-[var(--k-t2)] transition-colors hover:border-[var(--k-line-strong)] hover:text-[var(--k-t1)]"
+                className="mt-3 flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--k-line)] py-1.5 text-[11px] font-semibold text-[var(--k-t2)] transition-colors hover:border-[var(--k-line-strong)] hover:text-[var(--k-t1)]"
               >
                 Use in deck <ArrowUpRight size={9} />
               </button>
@@ -458,16 +458,16 @@ export const AtlasScreen: React.FC = () => {
           ))}
           <Panel className="flex flex-col justify-between p-4">
             <div>
-              <div className="k-mono text-[8px] uppercase tracking-[0.12em] text-[var(--k-violet)]">principle</div>
+              <div className="k-mono text-[10.5px] uppercase tracking-[0.12em] text-[var(--k-violet)]">principle</div>
               <h3 className="mt-2 k-serif text-[17px] leading-tight text-[var(--k-t1)]">A chart earns its place.</h3>
-              <p className="mt-2 text-[9.5px] leading-relaxed k-muted">
+              <p className="mt-2 text-[11px] leading-relaxed k-muted">
                 If it does not change a decision, it is decoration. The library keeps only forms that have survived a real
                 operating review.
               </p>
             </div>
             <div className="mt-4">
               <SparkBars data={[20, 32, 28, 45, 52, 48, 62]} tone="violet" height={40} />
-              <div className="mt-2 text-[8px] k-faint">Decision density, not pixel density.</div>
+              <div className="mt-2 text-[10.5px] k-faint">Decision density, not pixel density.</div>
             </div>
           </Panel>
         </div>
@@ -484,18 +484,18 @@ export const AtlasScreen: React.FC = () => {
                   'flex w-full items-start gap-4 border-b border-[var(--k-line)] p-5 text-left transition-colors last:border-0 hover:bg-[var(--k-inset)]',
                 )}
               >
-                <span className="k-mono w-[76px] shrink-0 text-[8.5px] leading-relaxed text-[var(--k-t3)]">{note.date}</span>
+                <span className="k-mono w-[76px] shrink-0 text-[10.5px] leading-relaxed text-[var(--k-t3)]">{note.date}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full border border-[var(--k-violet)]/25 bg-[var(--k-violet-soft)] px-2 py-0.5 text-[7.5px] font-semibold uppercase tracking-[0.1em] text-[var(--k-violet)]">
+                    <span className="rounded-full border border-[var(--k-violet)]/25 bg-[var(--k-violet-soft)] px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--k-violet)]">
                       {note.tag}
                     </span>
-                    <span className="k-mono text-[8px] k-faint">{note.time} read</span>
+                    <span className="k-mono text-[10.5px] k-faint">{note.time} read</span>
                   </span>
                   <span className="mt-2 block k-serif text-[16px] leading-snug text-[var(--k-t1)]">{note.title}</span>
                   <span className="mt-1.5 block text-[10.5px] leading-relaxed k-muted">{note.excerpt}</span>
                 </span>
-                <span className="k-mono mt-1 shrink-0 text-[8px] text-[var(--k-t4)]">0{index + 1}</span>
+                <span className="k-mono mt-1 shrink-0 text-[10.5px] text-[var(--k-t4)]">0{index + 1}</span>
               </button>
             ))}
           </Panel>
@@ -514,7 +514,7 @@ export const AtlasScreen: React.FC = () => {
                     <BookOpen size={12} className="mt-0.5 shrink-0 text-[var(--k-t3)]" />
                     <div>
                       <div className="text-[10.5px] font-semibold text-[var(--k-t1)]">{book.title}</div>
-                      <div className="mt-0.5 text-[8.5px] k-faint">{book.author} · {book.tag}</div>
+                      <div className="mt-0.5 text-[10.5px] k-faint">{book.author} · {book.tag}</div>
                     </div>
                   </div>
                 ))}
@@ -528,7 +528,7 @@ export const AtlasScreen: React.FC = () => {
               </p>
               <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--k-cyan)]/20 bg-[var(--k-cyan-soft)] px-3 py-2.5">
                 <Orbit size={13} className="text-[var(--k-cyan)]" />
-                <span className="text-[9px] text-[var(--k-t2)]">One quiet hour before the first dispatch.</span>
+                <span className="text-[11px] text-[var(--k-t2)]">One quiet hour before the first dispatch.</span>
               </div>
             </Panel>
           </div>
@@ -551,7 +551,7 @@ export const AtlasScreen: React.FC = () => {
             <p className="mt-3 text-[11.5px] leading-[1.85] k-muted">{selected.detail}</p>
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5">
               <Compass size={12} style={{ color: toneVar(selected.tone) }} />
-              <span className="text-[9.5px] k-faint">Applied to</span>
+              <span className="text-[11px] k-faint">Applied to</span>
               <span className="text-[10px] font-semibold text-[var(--k-t1)]">{selected.applied}</span>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -564,7 +564,7 @@ export const AtlasScreen: React.FC = () => {
         ) : null}
       </Modal>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[8.5px] text-[var(--k-t4)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-[var(--k-t4)]">
         <span className="flex items-center gap-1.5"><Sparkles size={10} /> Atlas is a curated reference, not an oracle.</span>
         <span className="k-mono uppercase tracking-[0.12em]">KARM · living order · field notes 001–004</span>
       </div>
