@@ -6,10 +6,6 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "rta-karm",
-    "splash": {
-      "resizeMode": "contain",
-      "backgroundColor": "#070A10"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.karmenterprises.rta",
