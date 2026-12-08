@@ -177,7 +177,7 @@ export const DatabaseMemoryPanel: React.FC<Props> = ({
         {filteredEnquiries.length > 0 ? (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[980px] text-left text-[11px]">
-              <thead className="border-b border-[var(--k-line)] text-[9.5px] uppercase tracking-wider k-faint">
+              <thead className="border-b border-[var(--k-line)] text-[11px] uppercase tracking-wider k-faint">
                 <tr>
                   <th className="py-2 pr-3">Enquiry ID</th>
                   <th className="py-2 pr-3">Date</th>
@@ -339,7 +339,7 @@ export const DatabaseMemoryPanel: React.FC<Props> = ({
                       <div className="k-num text-[13px] font-bold text-[var(--k-cyan)]">
                         {item.lastPriceFormatted} / {item.unit}
                       </div>
-                      <div className="text-[9.5px] k-faint">{item.orderCount} past order(s)</div>
+                      <div className="text-[11px] k-faint">{item.orderCount} past order(s)</div>
                     </div>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] pt-2">

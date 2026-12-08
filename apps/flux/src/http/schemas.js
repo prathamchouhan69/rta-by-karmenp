@@ -289,3 +289,5 @@ export const knowledgeSearchSchema = z.object({
 }).strict();
 
 export const knowledgeRecommendSchema = z.object({ context: z.string().trim().max(40).default('business'), limit: z.coerce.number().int().min(1).max(30).default(8) }).strict();
+
+export * from '../sourcing/schemas.js';

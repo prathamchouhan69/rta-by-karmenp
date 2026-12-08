@@ -94,10 +94,10 @@ export const LoginScreen: React.FC = () => {
               <img src="/karm-symbol-white.png" alt="ṚTA by KARM" className="h-7 w-7 object-contain" />
             </div>
             <div className="leading-none">
-              <div className={cx('text-[15px] font-extrabold tracking-[-0.05em]', studio ? 'text-[#241a33]' : 'text-[#f6f3ec]')}>
-                ṚTA <span className="font-medium opacity-60">by</span> KARM
+              <div className={cx('k-brand text-[16px]', studio ? 'text-[#241a33]' : 'text-[#f6f3ec]')}>
+                ṚTA <span className="k-brand-by opacity-65">by</span> KARM
               </div>
-              <div className={cx('mt-1 k-mono text-[8px] uppercase tracking-[0.24em]', studio ? 'text-[#6d4aff]' : 'text-[#22d3ee]')}>
+              <div className={cx('mt-1 k-mono text-[10px] font-semibold uppercase tracking-[0.16em]', studio ? 'text-[#6d4aff]' : 'text-[#22d3ee]')}>
                 living business OS
               </div>
             </div>
@@ -107,7 +107,7 @@ export const LoginScreen: React.FC = () => {
             <button
               onClick={() => setTheme('signal')}
               className={cx(
-                'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-semibold transition-all',
+                'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-semibold tracking-[-0.008em] transition-all',
                 !studio ? 'bg-[#22d3ee] text-[#041014]' : 'text-[#6a5f7d] hover:text-[#241a33]',
               )}
             >
@@ -117,7 +117,7 @@ export const LoginScreen: React.FC = () => {
             <button
               onClick={() => setTheme('studio')}
               className={cx(
-                'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-semibold transition-all',
+                'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-semibold tracking-[-0.008em] transition-all',
                 studio ? 'bg-[#6d4aff] text-white' : 'text-[#8c8997] hover:text-[#f6f3ec]',
               )}
             >
@@ -133,32 +133,32 @@ export const LoginScreen: React.FC = () => {
             <div className="max-w-[760px]">
               <div className="flex items-center gap-2">
                 <span className={cx('h-px w-8', studio ? 'bg-[#6d4aff]' : 'bg-[#22d3ee]')} />
-                <span className={cx('k-mono text-[9px] uppercase tracking-[0.26em]', studio ? 'text-[#6d4aff]' : 'text-[#22d3ee]')}>
+                <span className={cx('k-mono text-[11px] font-semibold uppercase tracking-[0.18em]', studio ? 'text-[#6d4aff]' : 'text-[#22d3ee]')}>
                   {studio ? 'A living universe of work' : 'A living business operating system'}
                 </span>
               </div>
 
               {studio ? (
-                <h1 className="k-serif mt-7 text-[54px] leading-[0.9] tracking-[-0.045em] text-[#241a33] sm:text-[74px] lg:text-[92px]">
+                <h1 className="k-display mt-7 text-[clamp(2.85rem,6vw,5.4rem)] leading-[0.95] tracking-[-0.042em] text-[#241a33]">
                   Work, as
                   <br />
                   a living
                   <br />
-                  <span className="italic text-[#6d4aff]">universe.</span>
+                  <span className="k-serif-italic font-medium tracking-[-0.02em] text-[#6d4aff]">universe.</span>
                 </h1>
               ) : (
-                <h1 className="k-display mt-7 text-[44px] leading-[0.94] text-[#f6f3ec] sm:text-[66px] lg:text-[82px]">
+                <h1 className="k-display mt-7 text-[clamp(2.65rem,5.5vw,5rem)] leading-[0.96] tracking-[-0.04em] text-[#f6f3ec]">
                   See the signal.
                   <br />
                   Make the decision.
                   <br />
-                  <span className="text-[#22d3ee]">Move the work.</span>
+                  <span className="k-serif-italic font-medium tracking-[-0.02em] text-[#22d3ee]">Move the work.</span>
                 </h1>
               )}
 
               <p
                 className={cx(
-                  'mt-7 max-w-[520px] text-[13px] leading-[1.75] md:text-[14px]',
+                  'mt-7 max-w-[540px] text-[14.5px] leading-[1.72] md:text-[15.5px]',
                   studio ? 'text-[#655a78]' : 'text-[#a7a4b4]',
                 )}
               >
@@ -172,7 +172,7 @@ export const LoginScreen: React.FC = () => {
                   <span
                     key={item}
                     className={cx(
-                      'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-medium',
+                      'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-medium tracking-[-0.005em]',
                       studio
                         ? 'border-[#2b1c44]/10 bg-white/45 text-[#655a78]'
                         : 'border-white/10 bg-white/[0.03] text-[#a7a4b4]',
@@ -188,21 +188,21 @@ export const LoginScreen: React.FC = () => {
             <div className="mt-12 flex flex-col gap-5 lg:mt-0">
               <blockquote
                 className={cx(
-                  'max-w-[480px] border-l pl-4',
+                  'max-w-[500px] border-l pl-4',
                   studio ? 'border-[#6d4aff]/25' : 'border-[#22d3ee]/25',
                 )}
               >
-                <p className={cx('k-serif-italic text-[19px] leading-[1.35] md:text-[22px]', studio ? 'text-[#3b2d50]' : 'text-[#ddd6c9]')}>
+                <p className={cx('k-editorial-quote text-[20px] md:text-[23px]', studio ? 'text-[#3b2d50]' : 'text-[#ddd6c9]')}>
                   {studio
                     ? '“A river never fights the rock; it carves through it with persistent gentle grace.”'
                     : '“The order that makes motion meaningful is not imposed. It is recognised.”'}
                 </p>
-                <footer className={cx('mt-2 k-mono text-[8.5px] uppercase tracking-[0.18em]', studio ? 'text-[#8d82a0]' : 'text-[#706d7f]')}>
+                <footer className={cx('mt-2 k-mono text-[10.5px] font-medium uppercase tracking-[0.14em]', studio ? 'text-[#8d82a0]' : 'text-[#706d7f]')}>
                   {studio ? 'Nature’s law of momentum · KARM × Tesla field' : 'Ṛta · the living order · KARM field note 001'}
                 </footer>
               </blockquote>
 
-              <div className={cx('flex flex-wrap items-center gap-x-5 gap-y-2 text-[10px]', studio ? 'text-[#8d82a0]' : 'text-[#706d7f]')}>
+              <div className={cx('flex flex-wrap items-center gap-x-5 gap-y-2 text-[11.5px] font-medium', studio ? 'text-[#8d82a0]' : 'text-[#706d7f]')}>
                 <span className="flex items-center gap-1.5">
                   <Check size={11} className={studio ? 'text-[#0e7490]' : 'text-[#22d3ee]'} /> Zoho Books connected
                 </span>
@@ -226,10 +226,10 @@ export const LoginScreen: React.FC = () => {
             <div className="w-full max-w-[430px]">
               <div className="mb-7 flex items-center justify-between">
                 <div>
-                  <div className={cx('k-mono text-[9px] uppercase tracking-[0.24em]', studio ? 'text-[#6d4aff]' : 'text-[#a78bfa]')}>
+                  <div className={cx('k-mono text-[10.5px] font-semibold uppercase tracking-[0.18em]', studio ? 'text-[#6d4aff]' : 'text-[#a78bfa]')}>
                     Secure workspace
                   </div>
-                  <h2 className={cx('mt-2 text-[34px] font-extrabold tracking-[-0.05em]', studio ? 'text-[#241a33]' : 'text-[#f6f3ec]')}>
+                  <h2 className={cx('font-display mt-2 text-[33px] sm:text-[36px] font-extrabold leading-[1.05] tracking-[-0.036em]', studio ? 'text-[#241a33]' : 'text-[#f6f3ec]')}>
                     {studio ? 'Enter the studio' : 'Welcome back'}
                   </h2>
                 </div>
@@ -243,13 +243,13 @@ export const LoginScreen: React.FC = () => {
                 </div>
               </div>
 
-              <p className={cx('text-[12px] leading-relaxed', studio ? 'text-[#655a78]' : 'text-[#a7a4b4]')}>
+              <p className={cx('text-[13.5px] leading-[1.65]', studio ? 'text-[#655a78]' : 'text-[#a7a4b4]')}>
                 Use the owner setup code supplied by your organisation. The code is exchanged for a short-lived, secure session.
               </p>
 
               <form onSubmit={submit} className="mt-6 space-y-4">
                 <div>
-                  <label htmlFor="workspace-code" className={cx('mb-2 block text-[11px] font-semibold', studio ? 'text-[#3b2d50]' : 'text-[#d7d4e0]')}>
+                  <label htmlFor="workspace-code" className={cx('mb-2 block text-[12.5px] font-semibold tracking-[-0.005em]', studio ? 'text-[#3b2d50]' : 'text-[#d7d4e0]')}>
                     Workspace setup code
                   </label>
                   <div className="relative">
@@ -264,7 +264,7 @@ export const LoginScreen: React.FC = () => {
                       autoComplete="current-password"
                       placeholder="Enter secure code"
                       className={cx(
-                        'h-[52px] w-full rounded-[13px] border bg-transparent px-4 pr-12 text-[13px] outline-none transition-all',
+                        'h-[52px] w-full rounded-[13px] border bg-transparent px-4 pr-12 text-[14px] outline-none transition-all',
                         studio
                           ? 'border-[#2b1c44]/15 bg-white/60 text-[#241a33] placeholder:text-[#a79db8] focus:border-[#6d4aff]/60 focus:ring-4 focus:ring-[#6d4aff]/10'
                           : 'border-white/10 bg-white/[0.035] text-[#f6f3ec] placeholder:text-[#5d5a6b] focus:border-[#22d3ee]/60 focus:ring-4 focus:ring-[#22d3ee]/10',
@@ -288,7 +288,7 @@ export const LoginScreen: React.FC = () => {
                     id="login-error"
                     role="alert"
                     className={cx(
-                      'rounded-xl border px-3.5 py-2.5 text-[11px]',
+                      'rounded-xl border px-3.5 py-2.5 text-[12.5px] font-medium leading-[1.5]',
                       studio ? 'border-[#be123c]/20 bg-[#be123c]/5 text-[#be123c]' : 'border-[#fb7185]/25 bg-[#fb7185]/8 text-[#fb7185]',
                     )}
                   >
@@ -300,7 +300,7 @@ export const LoginScreen: React.FC = () => {
                   type="submit"
                   disabled={busy || !code.trim()}
                   className={cx(
-                    'flex h-[52px] w-full items-center justify-between rounded-[13px] px-5 text-[12px] font-bold transition-all active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40',
+                    'flex h-[52px] w-full items-center justify-between rounded-[13px] px-5 text-[13.5px] font-bold tracking-[-0.012em] transition-all active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40',
                     studio
                       ? 'bg-[#6d4aff] text-white shadow-[0_10px_34px_rgba(109,74,255,0.28)] hover:bg-[#5b39ee]'
                       : 'bg-[#22d3ee] text-[#041014] shadow-[0_10px_34px_rgba(34,211,238,0.22)] hover:bg-[#4ee1f5]',
@@ -313,7 +313,7 @@ export const LoginScreen: React.FC = () => {
 
               <div className="my-5 flex items-center gap-3">
                 <span className={cx('h-px flex-1', studio ? 'bg-[#2b1c44]/10' : 'bg-white/[0.08]')} />
-                <span className={cx('k-mono text-[8.5px] uppercase tracking-[0.22em]', studio ? 'text-[#a79db8]' : 'text-[#5d5a6b]')}>or</span>
+                <span className={cx('k-mono text-[10.5px] font-medium uppercase tracking-[0.18em]', studio ? 'text-[#a79db8]' : 'text-[#5d5a6b]')}>or</span>
                 <span className={cx('h-px flex-1', studio ? 'bg-[#2b1c44]/10' : 'bg-white/[0.08]')} />
               </div>
 
@@ -343,8 +343,8 @@ export const LoginScreen: React.FC = () => {
                 )}
               >
                 <div>
-                  <div className={cx('text-[12px] font-bold', studio ? 'text-[#241a33]' : 'text-[#f6f3ec]')}>Explore demo workspace</div>
-                  <div className={cx('mt-0.5 text-[10.5px]', studio ? 'text-[#8d82a0]' : 'text-[#706d7f]')}>
+                  <div className={cx('text-[13px] font-bold tracking-[-0.01em]', studio ? 'text-[#241a33]' : 'text-[#f6f3ec]')}>Explore demo workspace</div>
+                  <div className={cx('mt-0.5 text-[11.5px]', studio ? 'text-[#8d82a0]' : 'text-[#706d7f]')}>
                     Sample data is clearly labelled throughout.
                   </div>
                 </div>
@@ -354,16 +354,16 @@ export const LoginScreen: React.FC = () => {
                 />
               </button>
 
-              <div className={cx('mt-6 flex items-start gap-2 text-[10px] leading-relaxed', studio ? 'text-[#8d82a0]' : 'text-[#5d5a6b]')}>
+              <div className={cx('mt-6 flex items-start gap-2 text-[11.5px] leading-[1.6]', studio ? 'text-[#8d82a0]' : 'text-[#5d5a6b]')}>
                 <Waves size={13} className="mt-0.5 shrink-0" />
                 <span>
                   Protected by automatic session locking and encrypted local safeguards. Live accounting writes always require a human approval inside the workspace.
                 </span>
               </div>
 
-              <div className={cx('mt-8 flex items-center justify-between border-t pt-4 text-[9px]', studio ? 'border-[#2b1c44]/10 text-[#a79db8]' : 'border-white/[0.07] text-[#4d4a59]')}>
-                <span className="k-mono uppercase tracking-[0.14em]">ṚTA OS 2.4</span>
-                <span className="k-mono uppercase tracking-[0.14em]">Bhopal · IST</span>
+              <div className={cx('mt-8 flex items-center justify-between border-t pt-4 text-[10.5px]', studio ? 'border-[#2b1c44]/10 text-[#a79db8]' : 'border-white/[0.07] text-[#4d4a59]')}>
+                <span className="k-mono uppercase tracking-[0.12em]">ṚTA OS 2.4</span>
+                <span className="k-mono uppercase tracking-[0.12em]">Bhopal · IST</span>
               </div>
             </div>
           </section>

@@ -85,7 +85,7 @@ export const TamperEvidentAuditLog: React.FC = () => {
               <span className="text-slate-300">{entry.resource}</span>
             </div>
 
-            <div className="pt-2 border-t border-white/5 flex flex-col gap-0.5 text-[9px] text-slate-500 truncate">
+            <div className="pt-2 border-t border-white/5 flex flex-col gap-0.5 text-[10.5px] text-slate-500 truncate">
               <div><span className="text-slate-400 font-bold">STATE HASH:</span> {entry.hash}</div>
               <div><span className="text-slate-400 font-bold">PARENT HASH:</span> {entry.prevHash}</div>
             </div>

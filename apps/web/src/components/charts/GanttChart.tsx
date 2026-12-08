@@ -16,7 +16,7 @@ export const GanttChart: React.FC = () => {
             <h4 className="text-xs font-bold text-white uppercase tracking-wider">
               PROJECT TIMELINE GANTT & CRITICAL PATH
             </h4>
-            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-500/30">
+            <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-500/30">
               Chart #5 Gantt Chart
             </span>
           </div>

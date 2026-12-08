@@ -8,13 +8,14 @@ import { describeConfig } from '../config.js';
 import { ADVISORS } from '../agents/advisors.js';
 import { estimateCalls } from '../agents/board.js';
 import { buildExtendedRoutes } from './extendedRoutes.js';
+import { buildSourcingRoutes } from '../sourcing/routes.js';
 import { HttpError } from './server.js';
 
 const SESSION_SEC = 12 * 3600;
 const AI = { name: 'ai', max: 30, windowMs: 60000 };
 
 export function buildRoutes(f) {
-  const { config, users, approvals, audit, registry, router, usage, hsn, docs, memory, orchestrator, board, briefing, limiter, health } = f;
+  const { config, users, approvals, audit, registry, router, usage, hsn, docs, memory, sourcing, orchestrator, board, briefing, limiter, health } = f;
   const need = (b, ...keys) => { for (const k of keys) if (b[k] == null || b[k] === '') throw new HttpError(422, 'MISSING_FIELD', `${k} is required`); };
   const R = (method, path, handler, opts) => [method, path, handler, opts];
 
@@ -146,5 +147,6 @@ export function buildRoutes(f) {
     R('DELETE', '/v1/memory/:id', async ({ params, user }) => ({ removed: memory.remove(params.id, user) }), { permission: 'memory' }),
   ];
   routes.push(...buildExtendedRoutes(f));
+  routes.push(...buildSourcingRoutes(f));
   return { routes, authenticate };
 }

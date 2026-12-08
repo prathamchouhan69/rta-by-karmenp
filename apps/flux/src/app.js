@@ -30,6 +30,7 @@ import { CORE_TOOLS, Orchestrator } from './agents/orchestrator.js';
 import { Board } from './agents/board.js';
 import { Memory } from './agents/memory.js';
 import { istDate, nextRun } from './util/time.js';
+import { createSourcingModule } from './sourcing/store.js';
 
 // Stands in for Zoho Books when it is not configured: every call fails clearly instead of crashing.
 class UnconfiguredReader {}
@@ -66,6 +67,7 @@ export function createFlux({ config, fetchFn = fetch, now = () => new Date(), sl
   const health = new HealthStore({ store, audit, now });
   const docs = new DocumentEngine({ router, reader, hsn, approvals, writer, store, audit, now });
   const memory = new Memory(store, audit);
+  const sourcing = createSourcingModule({ store, audit, users, now });
   const publicPageReader = browserReader || createAgentBrowserReader({ allowedDomains: config.browserAllowedDomains });
   const tools = createTools({ reader, hsn, memory, browserReader: publicPageReader, now });
 
@@ -107,5 +109,5 @@ export function createFlux({ config, fetchFn = fetch, now = () => new Date(), sl
   const automations = { business: (i) => evaluateBusinessRules(i), health: (i) => evaluateHealthRules(i) };
   const meeting = { structure: (i) => structureMeeting(i), tasks: (m, actor) => meetingTasks(m, actor) };
 
-  return { config, store, audit, users, limiter, approvals, registry, usage, router, reader, writer, hsn, materials, health, docs, memory, tools, agents, orchestrator, board, briefing, economy, radar, local, automations, meeting, startBriefing, stop, now };
+  return { config, store, audit, users, limiter, approvals, registry, usage, router, reader, writer, hsn, materials, health, docs, memory, sourcing, tools, agents, orchestrator, board, briefing, economy, radar, local, automations, meeting, startBriefing, stop, now };
 }

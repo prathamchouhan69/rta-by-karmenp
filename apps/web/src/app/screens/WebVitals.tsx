@@ -193,7 +193,7 @@ export const WebVitalsScreen: React.FC = () => {
       <Panel className="p-4 md:p-5">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div className="border-b border-[var(--k-line)] pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-4">
-            <div className="k-eyebrow !text-[9px]">Targets met</div>
+            <div className="k-eyebrow">Targets met</div>
             <div className="mt-1.5 k-num tabular-nums text-[22px] font-bold text-[var(--k-t1)]">
               {readiness.passedCount} / 3
             </div>
@@ -203,7 +203,7 @@ export const WebVitalsScreen: React.FC = () => {
           </div>
 
           <div className="border-b border-[var(--k-line)] pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-4">
-            <div className="k-eyebrow !text-[9px]">Server TTFB</div>
+            <div className="k-eyebrow">Server TTFB</div>
             <div className="mt-1.5 k-num tabular-nums text-[22px] font-bold text-[var(--k-t1)]">
               {vitals.navigation.ttfbMs !== null ? `${vitals.navigation.ttfbMs} ms` : '—'}
             </div>
@@ -211,7 +211,7 @@ export const WebVitalsScreen: React.FC = () => {
           </div>
 
           <div className="sm:border-r sm:border-[var(--k-line)] sm:pr-4">
-            <div className="k-eyebrow !text-[9px]">DOM interactive</div>
+            <div className="k-eyebrow">DOM interactive</div>
             <div className="mt-1.5 k-num tabular-nums text-[22px] font-bold text-[var(--k-t1)]">
               {vitals.navigation.domInteractiveMs !== null ? `${vitals.navigation.domInteractiveMs} ms` : '—'}
             </div>
@@ -219,7 +219,7 @@ export const WebVitalsScreen: React.FC = () => {
           </div>
 
           <div>
-            <div className="k-eyebrow !text-[9px]">Logged samples</div>
+            <div className="k-eyebrow">Logged samples</div>
             <div className="mt-1.5 k-num tabular-nums text-[22px] font-bold text-[var(--k-t1)]">
               {vitals.entries.length}
             </div>
@@ -246,7 +246,7 @@ export const WebVitalsScreen: React.FC = () => {
                     <div className="k-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--k-t3)]">
                       {spec.name}
                     </div>
-                    <h2 className="mt-0.5 text-[15px] font-bold text-[var(--k-t1)]">{spec.fullName}</h2>
+                    <h2 className="k-title mt-0.5 text-[15.5px]">{spec.fullName}</h2>
                   </div>
                   <span
                     className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold whitespace-nowrap"
@@ -289,7 +289,7 @@ export const WebVitalsScreen: React.FC = () => {
                       title="Poor threshold"
                     />
                   </div>
-                  <div className="relative mt-1.5 flex items-center justify-between k-mono text-[9.5px] tabular-nums text-[var(--k-t3)]">
+                  <div className="relative mt-1.5 flex items-center justify-between k-mono text-[11px] tabular-nums text-[var(--k-t3)]">
                     <span>0</span>
                     <span>
                       Target {spec.targetLabel} · Poor &gt;{' '}

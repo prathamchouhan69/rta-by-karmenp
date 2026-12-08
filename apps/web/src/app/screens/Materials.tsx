@@ -121,7 +121,7 @@ export const MaterialsScreen: React.FC = () => {
           <Panel className="overflow-hidden p-0">
             <div className="flex items-center justify-between border-b border-[var(--k-line)] p-4">
               <SectionHead eyebrow="Stock cover" title="Lowest cover first." />
-              <span className="k-mono text-[8.5px] uppercase tracking-[0.12em] k-faint">synced {snapshot.syncedAt}</span>
+              <span className="k-mono text-[10.5px] uppercase tracking-[0.12em] k-faint">synced {snapshot.syncedAt}</span>
             </div>
             <div className="k-scroll-x">
               <table className="k-table">
@@ -147,7 +147,7 @@ export const MaterialsScreen: React.FC = () => {
                             <span className="h-6 w-1 rounded-full" style={{ background: toneVar(material.tone) }} />
                             <div>
                               <div className="text-[11px] font-semibold text-[var(--k-t1)]">{material.name}</div>
-                              <div className="mt-0.5 text-[8.5px] k-faint">{material.grade} · HSN {material.hsn}</div>
+                              <div className="mt-0.5 text-[10.5px] k-faint">{material.grade} · HSN {material.hsn}</div>
                             </div>
                           </div>
                         </td>
@@ -160,13 +160,13 @@ export const MaterialsScreen: React.FC = () => {
                               <Progress value={Math.min(100, (ratio / 4) * 100)} tone={ratio < 2.1 ? 'amber' : 'cyan'} />
                             </div>
                           </div>
-                          <div className="k-mono mt-0.5 text-[8px] text-[var(--k-t4)]">reorder at {material.reorder}</div>
+                          <div className="k-mono mt-0.5 text-[10.5px] text-[var(--k-t4)]">reorder at {material.reorder}</div>
                         </td>
                         <td className="text-right k-num text-[10.5px] text-[var(--k-t1)]">{material.rate}</td>
                         <td className="text-right">
                           <span className="k-num text-[10.5px] font-semibold text-[var(--k-cyan)]">{material.margin}</span>
                         </td>
-                        <td className="text-[9.5px] text-[var(--k-t2)]">{material.location}</td>
+                        <td className="text-[11px] text-[var(--k-t2)]">{material.location}</td>
                         <td className="text-right"><ArrowUpRight size={12} className="inline text-[var(--k-t4)]" /></td>
                       </tr>
                     );
@@ -175,10 +175,10 @@ export const MaterialsScreen: React.FC = () => {
               </table>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] px-4 py-3">
-              <span className="text-[9.5px] k-faint">Daily weighbridge reconciliation · 08:00 and 17:00</span>
+              <span className="text-[11px] k-faint">Daily weighbridge reconciliation · 08:00 and 17:00</span>
               <button
                 onClick={() => notify('Weighbridge reconciliation sheet opened.', 'info')}
-                className="flex items-center gap-1 text-[9.5px] font-semibold text-[var(--k-cyan)] hover:underline"
+                className="flex items-center gap-1 text-[11px] font-semibold text-[var(--k-cyan)] hover:underline"
               >
                 Open sheet <ArrowUpRight size={11} />
               </button>
@@ -195,7 +195,7 @@ export const MaterialsScreen: React.FC = () => {
                     <StatusChip status="on_track" label="running" />
                   </div>
                   <div className="mt-2 flex items-end justify-between">
-                    <span className="k-mono text-[9px] k-faint">Availability 94%</span>
+                    <span className="k-mono text-[11px] k-faint">Availability 94%</span>
                     <span className="k-num text-[12px] font-semibold text-[var(--k-cyan)]">186 T/h</span>
                   </div>
                   <Progress value={94} tone="cyan" className="mt-1.5" />
@@ -206,7 +206,7 @@ export const MaterialsScreen: React.FC = () => {
                     <StatusChip status="delayed" label="foundation" />
                   </div>
                   <div className="mt-2 flex items-end justify-between">
-                    <span className="k-mono text-[9px] k-faint">9 days behind</span>
+                    <span className="k-mono text-[11px] k-faint">9 days behind</span>
                     <span className="k-num text-[12px] font-semibold text-[var(--k-amber)]">41%</span>
                   </div>
                   <Progress value={41} tone="amber" className="mt-1.5" />
@@ -225,7 +225,7 @@ export const MaterialsScreen: React.FC = () => {
               <SectionHead eyebrow="Cover" title="Days of stock." />
               <div className="mt-3">
                 <SparkBars data={[18, 21, 24, 19, 16, 14, 12, 10]} tone="amber" height={54} />
-                <div className="mt-2 flex items-center justify-between text-[9px] k-faint">
+                <div className="mt-2 flex items-center justify-between text-[11px] k-faint">
                   <span>Last 8 weeks</span>
                   <span className="text-[var(--k-amber)]">10 days cover</span>
                 </div>
@@ -248,36 +248,36 @@ export const MaterialsScreen: React.FC = () => {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-[12.5px] font-bold text-[var(--k-t1)]">{material.name}</div>
-                    <div className="mt-0.5 text-[9px] k-faint">{material.grade} · {material.unit}</div>
+                    <div className="mt-0.5 text-[11px] k-faint">{material.grade} · {material.unit}</div>
                   </div>
                   <Chip tone="neutral">HSN {material.hsn}</Chip>
                 </div>
                 <div className="mt-4 grid grid-cols-3 gap-2">
                   <div>
-                    <div className="k-eyebrow !text-[7.5px]">rate</div>
+                    <div className="k-eyebrow">rate</div>
                     <div className="mt-1 k-num text-[13px] font-semibold text-[var(--k-t1)]">{material.rate}</div>
                   </div>
                   <div>
-                    <div className="k-eyebrow !text-[7.5px]">cost</div>
+                    <div className="k-eyebrow">cost</div>
                     <div className="mt-1 k-num text-[13px] font-semibold text-[var(--k-t2)]">{material.cost}</div>
                   </div>
                   <div>
-                    <div className="k-eyebrow !text-[7.5px]">margin</div>
+                    <div className="k-eyebrow">margin</div>
                     <div className="mt-1 k-num text-[13px] font-semibold text-[var(--k-cyan)]">{material.margin}</div>
                   </div>
                 </div>
                 <div className="mt-3">
-                  <div className="flex items-center justify-between text-[8.5px] k-faint">
+                  <div className="flex items-center justify-between text-[10.5px] k-faint">
                     <span>Margin held</span>
                     <span>{margin.toFixed(0)}%</span>
                   </div>
                   <Progress value={margin * 2.4} tone="cyan" className="mt-1" />
                 </div>
                 <div className="mt-3 flex items-center justify-between border-t border-[var(--k-line)] pt-2.5">
-                  <span className="text-[8.5px] k-faint">w.e.f. 01 Nov 2026</span>
+                  <span className="text-[10.5px] k-faint">w.e.f. 01 Nov 2026</span>
                   <button
                     onClick={() => notify(`Rate revision note opened for ${material.name}.`, 'info')}
-                    className="text-[9px] font-semibold text-[var(--k-cyan)] hover:underline"
+                    className="text-[11px] font-semibold text-[var(--k-cyan)] hover:underline"
                   >
                     Revise rate
                   </button>
@@ -288,7 +288,7 @@ export const MaterialsScreen: React.FC = () => {
           <Panel className="flex flex-col justify-between p-4">
             <div>
               <div className="k-eyebrow">rate discipline</div>
-              <h3 className="mt-2 text-[14px] font-bold text-[var(--k-t1)]">Every rate has a reason.</h3>
+              <h3 className="k-title mt-2 text-[14.5px]">Every rate has a reason.</h3>
               <p className="mt-2 text-[10.5px] leading-relaxed k-muted">
                 Rates are reviewed against royalty, diesel, crusher power and freight. A rate is never changed inside a
                 running work order without a credit or debit note.
@@ -326,22 +326,22 @@ export const MaterialsScreen: React.FC = () => {
                 <tbody>
                   {snapshot.dispatches.map((dispatch) => (
                     <tr key={dispatch.id}>
-                      <td className="k-mono text-[9.5px] text-[var(--k-t1)]">{dispatch.challan}</td>
-                      <td className="k-mono text-[9.5px]">{dispatch.vehicle}</td>
+                      <td className="k-mono text-[11px] text-[var(--k-t1)]">{dispatch.challan}</td>
+                      <td className="k-mono text-[11px]">{dispatch.vehicle}</td>
                       <td>
                         <div className="text-[10.5px] text-[var(--k-t1)]">{dispatch.material}</div>
-                        <div className="mt-0.5 text-[8.5px] k-faint">{dispatch.quantity}</div>
+                        <div className="mt-0.5 text-[10.5px] k-faint">{dispatch.quantity}</div>
                       </td>
                       <td className="text-[10px]">{dispatch.to}</td>
                       <td><StatusChip status={dispatch.status} /></td>
-                      <td className="text-right k-mono text-[9px]">{dispatch.eta}</td>
+                      <td className="text-right k-mono text-[11px]">{dispatch.eta}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <div className="flex items-center justify-between border-t border-[var(--k-line)] px-4 py-3">
-              <span className="text-[9.5px] k-faint">Total dispatched today · 108 T</span>
+              <span className="text-[11px] k-faint">Total dispatched today · 108 T</span>
               <Button size="sm" onClick={() => notify('E-way bundle generated for today’s loads.', 'info')}>
                 Generate e-way bundle
               </Button>
@@ -359,21 +359,21 @@ export const MaterialsScreen: React.FC = () => {
                 ].map((slip) => (
                   <div key={slip.slip} className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
                     <div className="flex items-center justify-between">
-                      <span className="k-mono text-[9px] text-[var(--k-t1)]">{slip.slip}</span>
-                      <span className="k-mono text-[8.5px] k-faint">{slip.time} IST</span>
+                      <span className="k-mono text-[11px] text-[var(--k-t1)]">{slip.slip}</span>
+                      <span className="k-mono text-[10.5px] k-faint">{slip.time} IST</span>
                     </div>
                     <div className="mt-2 grid grid-cols-3 gap-1 text-center">
                       <div>
-                        <div className="k-eyebrow !text-[7px]">gross</div>
-                        <div className="k-num mt-0.5 text-[9.5px]">{slip.gross}</div>
+                        <div className="k-eyebrow">gross</div>
+                        <div className="k-num mt-0.5 text-[11px]">{slip.gross}</div>
                       </div>
                       <div>
-                        <div className="k-eyebrow !text-[7px]">tare</div>
-                        <div className="k-num mt-0.5 text-[9.5px]">{slip.tare}</div>
+                        <div className="k-eyebrow">tare</div>
+                        <div className="k-num mt-0.5 text-[11px]">{slip.tare}</div>
                       </div>
                       <div>
-                        <div className="k-eyebrow !text-[7px] text-[var(--k-cyan)]">net</div>
-                        <div className="k-num mt-0.5 text-[9.5px] font-semibold text-[var(--k-cyan)]">{slip.net}</div>
+                        <div className="k-eyebrow text-[var(--k-cyan)]">net</div>
+                        <div className="k-num mt-0.5 text-[11px] font-semibold text-[var(--k-cyan)]">{slip.net}</div>
                       </div>
                     </div>
                   </div>
@@ -388,8 +388,8 @@ export const MaterialsScreen: React.FC = () => {
               </p>
               <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5">
                 <Layers size={13} className="text-[var(--k-violet)]" />
-                <span className="text-[9.5px] k-muted">3 of 5 slips reconciled to challans</span>
-                <span className="ml-auto k-mono text-[9px] text-[var(--k-amber)]">2 open</span>
+                <span className="text-[11px] k-muted">3 of 5 slips reconciled to challans</span>
+                <span className="ml-auto k-mono text-[11px] text-[var(--k-amber)]">2 open</span>
               </div>
             </Panel>
           </div>
@@ -409,19 +409,19 @@ export const MaterialsScreen: React.FC = () => {
             <div className="text-[11px] k-faint">{selected.grade} · {selected.location}</div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <div className="k-eyebrow !text-[8px]">stock</div>
+                <div className="k-eyebrow">stock</div>
                 <div className="mt-1 k-num text-[20px] font-semibold text-[var(--k-t1)]">{selected.stock}</div>
               </div>
               <div>
-                <div className="k-eyebrow !text-[8px]">reorder</div>
+                <div className="k-eyebrow">reorder</div>
                 <div className="mt-1 k-num text-[20px] font-semibold text-[var(--k-t2)]">{selected.reorder}</div>
               </div>
               <div>
-                <div className="k-eyebrow !text-[8px]">rate</div>
+                <div className="k-eyebrow">rate</div>
                 <div className="mt-1 k-num text-[16px] font-semibold text-[var(--k-cyan)]">{selected.rate}</div>
               </div>
               <div>
-                <div className="k-eyebrow !text-[8px]">margin</div>
+                <div className="k-eyebrow">margin</div>
                 <div className="mt-1 k-num text-[16px] font-semibold text-[var(--k-violet)]">{selected.margin}</div>
               </div>
             </div>
@@ -429,7 +429,7 @@ export const MaterialsScreen: React.FC = () => {
               <div className="k-rule mb-2">movement</div>
               <div className="flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
                 <StatusChip status={selected.movement} />
-                <span className="text-[9.5px] k-faint">last 24 hours · weighbridge synced</span>
+                <span className="text-[11px] k-faint">last 24 hours · weighbridge synced</span>
               </div>
             </div>
             <div>

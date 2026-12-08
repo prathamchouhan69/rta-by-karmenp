@@ -4,6 +4,14 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      '@karm/shared': resolve(__dirname, '../../packages/shared/src/index.ts'),
+    },
+  },
+  optimizeDeps: {
+    include: ['react', 'react-dom', 'react/jsx-runtime', 'lucide-react', 'recharts', 'zod'],
+  },
   plugins: [
     react(),
     VitePWA({
@@ -12,9 +20,7 @@ export default defineConfig({
       manifest: false,
       filename: 'sw.js',
       devOptions: {
-        enabled: true,
-        type: 'module',
-        navigateFallbackAllowlist: [/^\/$/],
+        enabled: false,
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
@@ -64,6 +70,7 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 3000,
+    hmr: false,
     fs: {
       allow: [resolve(__dirname, '../..')],
     },

@@ -141,7 +141,7 @@ export const SelfTestScreen: React.FC = () => {
 
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Ṛta-BY-KARM Self-Test Results', text });
+        await navigator.share({ title: 'ṚTA by KARM Self-Test Results', text });
       } catch {
         // user cancelled
       }
@@ -171,8 +171,8 @@ export const SelfTestScreen: React.FC = () => {
             </svg>
           </button>
           <div>
-            <h1 className="font-bold text-white text-lg">Self-Test</h1>
-            <p className="text-xs text-slate-400">Diagnostic report for Ṛta-BY-KARM</p>
+            <h1 className="font-display font-bold text-white text-lg">Self-Test</h1>
+            <p className="text-xs text-slate-400">Diagnostic report for ṚTA by KARM</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -265,7 +265,7 @@ export const SelfTestScreen: React.FC = () => {
       {/* Footer */}
       <footer className="fixed bottom-0 left-0 right-0 bg-[#06080d]/95 backdrop-blur-xl border-t border-white/10 p-4">
         <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
-          <span>Ṛta-BY-KARM Self-Test v1.0</span>
+          <span>ṚTA by KARM Self-Test v1.0</span>
           <span>Run on device for accurate results</span>
           <span>{new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</span>
         </div>

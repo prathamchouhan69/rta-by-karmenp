@@ -233,7 +233,7 @@ export const ConnectedIntelligenceNode: React.FC<ConnectedIntelligenceNodeProps>
           <div>
             <div className="flex items-center gap-2">
               <h3 className="type-h4 text-sm font-bold text-white tracking-tight">{title}</h3>
-              <span className="type-label text-[9px] px-2 py-0.5 rounded bg-purple-950/70 text-purple-300 border border-purple-500/30">
+              <span className="type-label text-[10.5px] px-2 py-0.5 rounded bg-purple-950/70 text-purple-300 border border-purple-500/30">
                 {actionBadge}
               </span>
             </div>
@@ -292,7 +292,7 @@ export const ConnectedIntelligenceNode: React.FC<ConnectedIntelligenceNodeProps>
           <div className="grid grid-cols-3 gap-2">
             {impactMetrics.map((metric, i) => (
               <div key={i} className="p-2.5 rounded-xl bg-black/40 border border-white/5">
-                <span className="type-label text-[9px] text-slate-400 block">{metric.label}</span>
+                <span className="type-label text-[10.5px] text-slate-400 block">{metric.label}</span>
                 <span className="type-data text-xs font-bold text-white mt-0.5 block">{metric.value}</span>
                 {metric.trend && (
                   <span className="text-[10px] text-cyan-400 font-mono block mt-0.5">{metric.trend}</span>
@@ -344,7 +344,7 @@ export const ConnectedIntelligenceNode: React.FC<ConnectedIntelligenceNodeProps>
           )}
 
           {/* Mode Watermark Overlay */}
-          <div className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-black/70 border border-white/10 text-[9px] font-mono text-slate-400 backdrop-blur-md">
+          <div className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-black/70 border border-white/10 text-[10.5px] font-mono text-slate-400 backdrop-blur-md">
             {viewMode === 'replay' ? 'MP4 RECORDING' : viewMode === 'try' ? 'LIVE HEURISTIC' : 'STILL BLUEPRINT'}
           </div>
         </div>

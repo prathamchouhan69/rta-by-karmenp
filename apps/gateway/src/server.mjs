@@ -417,7 +417,13 @@ export async function startGateway({ env = process.env, logger = console } = {})
   };
 
   const handleFlux = (req, res, url, ip, requestId) => {
-    const path = url.pathname.replace(/^\/flux/, '') || '/';
+    let path = url.pathname;
+    if (path.startsWith('/api/v1/flux/')) {
+      path = path.replace(/^\/api\/v1\/flux/, '');
+    } else {
+      path = path.replace(/^\/flux/, '');
+    }
+    path = path || '/';
     const publicPath = req.method === 'OPTIONS' || path === '/health' || path === '/v1/auth/login';
     const resolved = bridge.resolve(req.headers.authorization);
     if (!publicPath && !resolved) {
@@ -528,7 +534,7 @@ export async function startGateway({ env = process.env, logger = console } = {})
       if (url.pathname === '/api/v1/flux/status') return handleStatus(req, res, ip);
       if (url.pathname === '/api/v1/flux/briefing') return handleBriefing(req, res, ip);
       if (url.pathname === '/api/v1/flux/ask') return handleAsk(req, res, ip);
-      if (url.pathname === '/flux' || url.pathname.startsWith('/flux/')) return handleFlux(req, res, url, ip, requestId);
+      if (url.pathname.startsWith('/api/v1/flux/v1/') || url.pathname === '/flux' || url.pathname.startsWith('/flux/')) return handleFlux(req, res, url, ip, requestId);
       return handleProxy(req, res, url, ip);
     };
 

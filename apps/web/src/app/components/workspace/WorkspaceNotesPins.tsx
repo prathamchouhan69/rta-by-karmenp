@@ -134,7 +134,7 @@ export const WorkspaceNotesPins: React.FC<WorkspaceNotesPinsProps> = ({
                 </p>
               </div>
               <div className="mt-4 flex items-center justify-between border-t border-[var(--k-line)] pt-2.5">
-                <span className="k-mono text-[9px] k-faint">
+                <span className="k-mono text-[11px] k-faint">
                   {new Date(note.updatedAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -272,11 +272,11 @@ export const WorkspaceNotesPins: React.FC<WorkspaceNotesPinsProps> = ({
                   <div className="truncate text-[11.5px] font-semibold text-[var(--k-t1)]">
                     {entry.action.replace(/_/g, ' ')} · {entry.targetLabel}
                   </div>
-                  <div className="mt-0.5 k-mono text-[9px] uppercase tracking-[0.08em] k-faint">
+                  <div className="mt-0.5 k-mono text-[11px] uppercase tracking-[0.08em] k-faint">
                     {entry.service}
                   </div>
                 </div>
-                <span className="shrink-0 k-mono text-[9px] k-faint">
+                <span className="shrink-0 k-mono text-[11px] k-faint">
                   {new Date(entry.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>

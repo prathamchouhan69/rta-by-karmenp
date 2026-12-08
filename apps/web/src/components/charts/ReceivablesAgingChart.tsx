@@ -20,7 +20,7 @@ export const ReceivablesAgingChart: React.FC<{ height?: number }> = ({ height = 
             <h4 className="text-xs font-bold text-white uppercase tracking-wider">
               RECEIVABLES AGING HORIZON
             </h4>
-            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-500/30">
+            <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-500/30">
               Chart #3 Receivables Aging
             </span>
           </div>

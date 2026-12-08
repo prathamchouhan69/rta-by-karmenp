@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowDown,
@@ -93,6 +94,20 @@ export const DocumentStudioModal: React.FC<Props> = ({
   } | null>(null);
 
   const previewRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (confirmState) setConfirmState(null);
+      else onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+    };
+  }, [confirmState, onClose]);
 
   const matchingSeries = useMemo(
     () => seriesList.filter((s) => s.documentType === draft.documentType),
@@ -272,8 +287,13 @@ export const DocumentStudioModal: React.FC<Props> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-4">
+  const modalNode = (
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Document studio for ${draft.documentNumber}`}
+    >
       <div className="flex h-[94vh] w-full max-w-[1440px] flex-col overflow-hidden rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-bg)] shadow-2xl">
         {/* Top Studio Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--k-line)] bg-[var(--k-panel-solid)] px-4 py-3">
@@ -480,7 +500,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                 <div className="space-y-4">
                   {/* Zoho Books Per-Document Numbering */}
                   <Panel className="p-3.5 space-y-2.5">
-                    <div className="k-eyebrow !text-[8.5px]">Zoho Books Document Numbering</div>
+                    <div className="k-eyebrow">Zoho Books Document Numbering</div>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <div>
                         <label className="block text-[10px] k-faint">Series</label>
@@ -536,7 +556,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
 
                   {/* Status & Tags (user chooses status, cannot alter colour tokens) */}
                   <Panel className="p-3.5 space-y-2.5">
-                    <div className="k-eyebrow !text-[8.5px]">Status (Colour Token Applied Automatically)</div>
+                    <div className="k-eyebrow">Status (Colour Token Applied Automatically)</div>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <div>
                         <label className="block text-[10px] k-faint">Semantic Status</label>
@@ -605,7 +625,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
 
                   {/* Parties & Subject */}
                   <Panel className="p-3.5 space-y-2.5">
-                    <div className="k-eyebrow !text-[8.5px]">Parties, Site &amp; Subject</div>
+                    <div className="k-eyebrow">Parties, Site &amp; Subject</div>
                     <div>
                       <label className="block text-[10px] k-faint">Bill To Party</label>
                       <input
@@ -663,7 +683,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <div className="k-eyebrow !text-[8.5px]">Line Items &amp; HSN Check</div>
+                      <div className="k-eyebrow">Line Items &amp; HSN Check</div>
                       <div className="text-[11px] k-faint">
                         Subtotal {formatIndianCurrency(totals.subtotal, draft.currencyDisplaySymbol ?? '₹')} · Grand Total{' '}
                         <strong className="text-[var(--k-cyan)]">
@@ -704,7 +724,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                         <div className="flex items-center justify-between gap-2">
                           <span className="k-mono text-[11px] font-bold">#{idx + 1}</span>
                           <span
-                            className="rounded px-1.5 py-0.5 text-[9.5px] font-bold"
+                            className="rounded px-1.5 py-0.5 text-[11px] font-bold"
                             style={{
                               backgroundColor: hsnRes.verified ? KARM_COLOR_TOKENS.teal.fillHex : KARM_COLOR_TOKENS.amber.fillHex,
                               color: hsnRes.verified ? KARM_COLOR_TOKENS.teal.textOnFillHex : KARM_COLOR_TOKENS.amber.textOnFillHex,
@@ -753,7 +773,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                         />
                         <div className="grid grid-cols-4 gap-2">
                           <div>
-                            <label className="block text-[9.5px] k-faint">HSN</label>
+                            <label className="block text-[11px] k-faint">HSN</label>
                             <input
                               disabled={isLocked}
                               value={line.hsn ?? ''}
@@ -767,7 +787,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                             />
                           </div>
                           <div>
-                            <label className="block text-[9.5px] k-faint">Qty</label>
+                            <label className="block text-[11px] k-faint">Qty</label>
                             <input
                               disabled={isLocked}
                               type="number"
@@ -784,7 +804,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                             />
                           </div>
                           <div>
-                            <label className="block text-[9.5px] k-faint">Rate (₹)</label>
+                            <label className="block text-[11px] k-faint">Rate (₹)</label>
                             <input
                               disabled={isLocked}
                               type="number"
@@ -802,7 +822,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                             />
                           </div>
                           <div>
-                            <label className="block text-[9.5px] k-faint">GST %</label>
+                            <label className="block text-[11px] k-faint">GST %</label>
                             <select
                               disabled={isLocked}
                               value={line.gstPercent}
@@ -834,7 +854,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                 <div className="space-y-3">
                   {/* T&C Library Loader + Save as Preset */}
                   <Panel className="p-3 space-y-2">
-                    <div className="k-eyebrow !text-[8.5px]">T&amp;C Library &amp; Annexure Overflow</div>
+                    <div className="k-eyebrow">T&amp;C Library &amp; Annexure Overflow</div>
                     <div className="flex flex-wrap gap-2">
                       <select
                         disabled={isLocked}
@@ -903,7 +923,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                   {/* Notes Editor */}
                   <Panel className="p-3 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="k-eyebrow !text-[8.5px]">Notes ({draft.notes.length})</span>
+                      <span className="k-eyebrow">Notes ({draft.notes.length})</span>
                       {!isLocked ? (
                         <Button
                           size="sm"
@@ -943,7 +963,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
 
                   {/* Numbered T&C Sections & Clauses */}
                   <div className="flex items-center justify-between">
-                    <span className="k-eyebrow !text-[8.5px]">Numbered T&amp;C Sections (Auto-Annexures on Overflow)</span>
+                    <span className="k-eyebrow">Numbered T&amp;C Sections (Auto-Annexures on Overflow)</span>
                     {!isLocked ? (
                       <Button size="sm" onClick={addSection}>
                         <Plus size={12} /> Add Section
@@ -1010,7 +1030,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
               {activePane === 'audit' ? (
                 <div className="space-y-3">
                   <Panel className="p-3.5 space-y-2 text-[11px]">
-                    <div className="k-eyebrow !text-[8.5px]">Template Lock &amp; Source of Truth</div>
+                    <div className="k-eyebrow">Template Lock &amp; Source of Truth</div>
                     <div>
                       <strong>Template:</strong> {draft.templateId} ({draft.templateVersion})
                     </div>
@@ -1023,7 +1043,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                   </Panel>
 
                   <Panel className="p-3.5 space-y-2 text-[11px]">
-                    <div className="k-eyebrow !text-[8.5px]">Automatic Signals &amp; Clause Checks</div>
+                    <div className="k-eyebrow">Automatic Signals &amp; Clause Checks</div>
                     <div>Missing clauses: {evaluation.missingClauses.length === 0 ? 'None' : evaluation.missingClauses.join(', ')}</div>
                     <div>Uncertain HSN lines: {evaluation.uncertainHsnLines.length === 0 ? 'None (all verified)' : evaluation.uncertainHsnLines.map((i) => `#${i + 1}`).join(', ')}</div>
                     <div>Expired / Overdue: {evaluation.isExpired || evaluation.isOverdue ? 'Yes (red active)' : 'No'}</div>
@@ -1072,7 +1092,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
 
       {/* Explicit Approval Modal */}
       {confirmState ? (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4">
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/75 p-4">
           <Panel className="w-full max-w-md space-y-4 p-5">
             <div className="k-eyebrow">Explicit Approval Required</div>
             <h3 className="k-title text-[16px]">{confirmState.title}</h3>
@@ -1098,4 +1118,6 @@ export const DocumentStudioModal: React.FC<Props> = ({
       ) : null}
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 };

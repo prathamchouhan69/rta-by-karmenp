@@ -50,14 +50,14 @@ export const PageHeader: React.FC<{
       {eyebrow ? (
         <div className="mb-3 flex items-center gap-2.5">
           <span className="h-px w-7" style={{ background: 'var(--k-cyan)' }} />
-          <span className="k-eyebrow !text-[9px]">{eyebrow}</span>
+          <span className="k-eyebrow">{eyebrow}</span>
         </div>
       ) : null}
-      <h1 className="k-page-title k-display text-[30px] leading-[1.02] text-[var(--k-t1)] sm:text-[36px] xl:text-[42px]">
+      <h1 className="k-page-title k-display text-[clamp(1.95rem,3.4vw,2.75rem)] leading-[1.04] text-[var(--k-t1)]">
         {title}
       </h1>
       {description ? (
-        <p className="mt-2.5 max-w-[680px] text-[12.5px] leading-relaxed k-muted">{description}</p>
+        <p className="mt-2.5 max-w-[680px] text-[14px] leading-[1.65] k-muted">{description}</p>
       ) : null}
       {meta ? <div className="mt-3.5 flex flex-wrap items-center gap-2">{meta}</div> : null}
     </div>
@@ -75,8 +75,8 @@ export const SectionHead: React.FC<{
   <div className={cx('flex items-end justify-between gap-4', className)}>
     <div className="min-w-0">
       {eyebrow ? <div className="k-eyebrow mb-2">{eyebrow}</div> : null}
-      <h2 className="k-title text-[19px] md:text-[21px] leading-tight">{title}</h2>
-      {subtitle ? <p className="mt-1 text-[12px] leading-relaxed k-muted max-w-2xl">{subtitle}</p> : null}
+      <h2 className="k-title text-[20px] md:text-[22px] leading-[1.18]">{title}</h2>
+      {subtitle ? <p className="mt-1 max-w-2xl text-[13.5px] leading-[1.62] k-muted">{subtitle}</p> : null}
     </div>
     {action ? <div className="shrink-0">{action}</div> : null}
   </div>
@@ -113,7 +113,7 @@ export const Button: React.FC<
       variant === 'primary' && 'k-btn-primary',
       variant === 'violet' && 'k-btn-violet',
       variant === 'ghost' && 'k-btn-ghost',
-      size === 'sm' && '!min-h-[32px] !px-2.5 !text-[11px] !rounded-[9px]',
+      size === 'sm' && '!min-h-[32px] !px-2.5 !text-[12px] !rounded-[9px]',
       className,
     )}
     {...rest}
@@ -198,22 +198,22 @@ export const KpiCard: React.FC<{ kpi: Kpi; index?: number; onClick?: () => void 
       />
       <div className="relative z-10 w-full">
         <div className="flex items-start justify-between gap-2">
-          <span className="k-label text-[11px]">{kpi.label}</span>
+          <span className="k-label text-[12px]">{kpi.label}</span>
           <span
-            className="k-mono shrink-0 rounded-full px-2 py-0.5 text-[9px] uppercase tracking-[0.12em]"
+            className="k-mono shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.1em]"
             style={{ color, background: TONE_SOFT[kpi.tone] }}
           >
             {kpi.id === 'gst' ? 'due' : kpi.id === 'receivables' ? 'watch' : 'live'}
           </span>
         </div>
         <div className="mt-3 flex items-baseline gap-1.5">
-          <span className="k-number-hero text-[27px] md:text-[29px] text-[var(--k-t1)]">{kpi.value}</span>
+          <span className="k-number-hero text-[28px] md:text-[31px] text-[var(--k-t1)]">{kpi.value}</span>
         </div>
-        <div className="mt-2 flex items-center gap-1.5 text-[11px]" style={{ color }}>
+        <div className="mt-2 flex items-center gap-1.5 text-[12px]" style={{ color }}>
           <TrendIcon size={12} strokeWidth={2.2} />
-          <span className="font-semibold">{kpi.delta}</span>
+          <span className="font-semibold tracking-[-0.006em]">{kpi.delta}</span>
         </div>
-        <div className="mt-1 text-[10.5px] k-faint truncate">{kpi.caption}</div>
+        <div className="mt-1 text-[11.5px] k-faint truncate">{kpi.caption}</div>
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 opacity-65 transition-opacity duration-300 group-hover:opacity-100">
         <Sparkline values={kpi.spark} tone={kpi.tone} height={24} />
@@ -251,8 +251,8 @@ export const Ring: React.FC<{
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="k-num font-semibold text-[15px] leading-none">{label ?? `${Math.round(value)}`}</span>
-        {sublabel ? <span className="k-mono mt-1 text-[7px] uppercase tracking-[0.12em] k-faint">{sublabel}</span> : null}
+        <span className="k-num font-bold text-[16px] leading-none">{label ?? `${Math.round(value)}`}</span>
+        {sublabel ? <span className="k-mono mt-1 text-[11px] font-semibold uppercase tracking-[0.1em] k-faint">{sublabel}</span> : null}
       </div>
     </div>
   );
@@ -383,7 +383,7 @@ export const Tabs: React.FC<{
         aria-selected={active === item.id}
         onClick={() => onChange(item.id)}
         className={cx(
-          'relative flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[11.5px] font-semibold transition-all',
+          'relative flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold tracking-[-0.008em] transition-all',
           active === item.id ? 'text-[var(--k-t1)]' : 'text-[var(--k-t3)] hover:text-[var(--k-t2)]',
         )}
       >
@@ -399,7 +399,7 @@ export const Tabs: React.FC<{
         ) : null}
         <span className="relative">{item.label}</span>
         {typeof item.count === 'number' ? (
-          <span className="relative k-mono text-[9px] opacity-70">{item.count}</span>
+          <span className="relative k-mono text-[10.5px] opacity-75">{item.count}</span>
         ) : null}
       </button>
     ))}
@@ -450,7 +450,7 @@ export const Modal: React.FC<{
         <div className="flex items-start justify-between gap-4 border-b border-[var(--k-line)] px-5 py-4">
           <div>
             {eyebrow ? <div className="k-eyebrow mb-1">{eyebrow}</div> : null}
-            <h3 className="k-title text-[17px]">{title}</h3>
+            <h3 className="k-title text-[18.5px]">{title}</h3>
           </div>
           <IconButton onClick={onClose} aria-label="Close">
             <X size={16} />
@@ -467,7 +467,7 @@ export const Modal: React.FC<{
 export const Toast: React.FC<{ message: string; tone: 'success' | 'warning' | 'info' }> = ({ message, tone }) => (
   <div className="pointer-events-none fixed top-[112px] left-1/2 z-[160] -translate-x-1/2 lg:top-auto lg:bottom-6 lg:left-auto lg:right-[324px] lg:translate-x-0">
     <div
-      className="k-glass k-fade flex max-w-[92vw] items-center gap-2.5 rounded-full px-4 py-2.5 text-[12px] shadow-xl"
+      className="k-glass k-fade flex max-w-[92vw] items-center gap-2.5 rounded-full px-4 py-2.5 text-[13px] font-medium tracking-[-0.005em] shadow-xl"
       style={{
         borderColor:
           tone === 'success'
@@ -495,8 +495,8 @@ export const EmptyState: React.FC<{
 }> = ({ title, detail, action, icon }) => (
   <div className="k-dashed flex flex-col items-center justify-center px-6 py-10 text-center">
     {icon ? <div className="mb-3 text-[var(--k-t3)]">{icon}</div> : null}
-    <div className="text-[14px] font-semibold text-[var(--k-t1)]">{title}</div>
-    <p className="mt-1 max-w-sm text-[12px] k-muted">{detail}</p>
+    <div className="k-state-title text-[19px]">{title}</div>
+    <p className="mt-1.5 max-w-sm text-[13.5px] leading-[1.62] k-muted">{detail}</p>
     {action ? <div className="mt-4">{action}</div> : null}
   </div>
 );
@@ -555,8 +555,8 @@ export const DrawerRow: React.FC<{ label: string; children: React.ReactNode; mon
   mono,
 }) => (
   <div className="flex items-start justify-between gap-5 border-b border-[var(--k-line)] py-3 last:border-0">
-    <span className="text-[11px] k-faint">{label}</span>
-    <span className={cx('text-right text-[12px] text-[var(--k-t1)]', mono && 'k-num')}>{children}</span>
+    <span className="text-[12px] font-medium k-faint">{label}</span>
+    <span className={cx('text-right text-[13px] font-medium text-[var(--k-t1)]', mono && 'k-num')}>{children}</span>
   </div>
 );
 
@@ -567,11 +567,11 @@ export const MetricInline: React.FC<{ label: string; value: string; tone?: Tone;
   hint,
 }) => (
   <div>
-    <div className="k-eyebrow !text-[8.5px]">{label}</div>
-    <div className="mt-1 k-num text-[15px] font-semibold" style={{ color: toneVar(tone) }}>
+    <div className="k-eyebrow">{label}</div>
+    <div className="mt-1 k-num text-[16px] font-bold" style={{ color: toneVar(tone) }}>
       {value}
     </div>
-    {hint ? <div className="mt-0.5 text-[10px] k-faint">{hint}</div> : null}
+    {hint ? <div className="mt-0.5 text-[11px] k-faint">{hint}</div> : null}
   </div>
 );
 
@@ -580,8 +580,8 @@ export const ScoreDial: React.FC<{ score: number; risk?: string }> = ({ score, r
     <Ring value={score} size={94} stroke={7} tone={score > 75 ? 'cyan' : score > 50 ? 'amber' : 'rose'} label={`${score}`} sublabel="health" />
     <div>
       <div className="k-eyebrow">flux assessment</div>
-      <div className="mt-1 text-[13px] font-semibold capitalize text-[var(--k-t1)]">{risk ?? 'stable'} operating picture</div>
-      <div className="mt-1 text-[11px] k-muted">Recomputed from loaded records.</div>
+      <div className="mt-1 k-title text-[15px] capitalize text-[var(--k-t1)]">{risk ?? 'stable'} operating picture</div>
+      <div className="mt-1 text-[12px] k-muted">Recomputed from loaded records.</div>
     </div>
   </div>
 );

@@ -80,7 +80,10 @@ const PERMISSION_GROUPS = {
   audit: ['audit:read', 'audit:write', 'audit:admin'],
 
   // Settings
-  settings: ['settings:read', 'settings:write', 'settings:admin']
+  settings: ['settings:read', 'settings:write', 'settings:admin'],
+
+  // Sourcing / Procurement
+  sourcing: ['sourcing:read', 'sourcing:write', 'sourcing:admin'],
 };
 
 // Expand groups into flat permission list
@@ -96,16 +99,16 @@ function expand(groupNames) {
   return Array.from(set);
 }
 
-// Role definitions using groups
-const ROLE_DEFS = {
-  owner: ['*'],
-  admin: ['ai', 'models', 'zoho', 'web', 'documents', 'hsn', 'approvals', 'briefing', 'proposals', 'memory', 'measure', 'finance', 'construction', 'materials', 'knowledge', 'jugaad', 'health', 'money', 'wealth', 'startup', 'live', 'economy', 'opportunities', 'local', 'automations', 'users', 'audit', 'settings'],
-  accountant: ['ai', 'zoho', 'web', 'documents', 'hsn', 'approvals:G1', 'approvals:G2', 'briefing', 'proposals', 'memory', 'measure', 'finance', 'construction', 'materials', 'knowledge', 'jugaad', 'health', 'money', 'wealth', 'startup', 'live', 'economy', 'opportunities', 'local', 'automations'],
-  project_manager: ['ai', 'zoho:read', 'documents', 'briefing', 'proposals', 'memory', 'measure', 'construction', 'materials', 'knowledge', 'jugaad', 'health', 'automations'],
-  staff: ['ai', 'briefing', 'memory', 'measure', 'construction:read', 'materials:read', 'knowledge', 'jugaad', 'health', 'money:read', 'wealth:read', 'startup:read', 'live', 'economy:read', 'opportunities:read', 'local:read', 'automations:read'],
-  viewer: ['briefing:read', 'knowledge:read', 'live:read', 'economy:read', 'opportunities:read', 'local:read'],
-  guest: ['briefing:read', 'knowledge:read']
-};
+  // Role definitions using groups
+  const ROLE_DEFS = {
+    owner: ['*'],
+    admin: ['ai', 'models', 'zoho', 'web', 'documents', 'hsn', 'approvals', 'briefing', 'proposals', 'memory', 'measure', 'finance', 'construction', 'materials', 'knowledge', 'jugaad', 'health', 'money', 'wealth', 'startup', 'live', 'economy', 'opportunities', 'local', 'automations', 'users', 'audit', 'settings', 'sourcing'],
+    accountant: ['ai', 'zoho', 'web', 'documents', 'hsn', 'approvals:G1', 'approvals:G2', 'briefing', 'proposals', 'memory', 'measure', 'finance', 'construction', 'materials', 'knowledge', 'jugaad', 'health', 'money', 'wealth', 'startup', 'live', 'economy', 'opportunities', 'local', 'automations', 'sourcing'],
+    project_manager: ['ai', 'zoho:read', 'documents', 'briefing', 'proposals', 'memory', 'measure', 'construction', 'materials', 'knowledge', 'jugaad', 'health', 'automations', 'sourcing'],
+    staff: ['ai', 'briefing', 'memory', 'measure', 'construction:read', 'materials:read', 'knowledge', 'jugaad', 'health', 'money:read', 'wealth:read', 'startup:read', 'live', 'economy:read', 'opportunities:read', 'local:read', 'automations:read', 'sourcing:read'],
+    viewer: ['briefing:read', 'knowledge:read', 'live:read', 'economy:read', 'opportunities:read', 'local:read'],
+    guest: ['briefing:read', 'knowledge:read']
+  };
 
 // Expand role definitions - ensure backward compatibility with test expectations
 const P = {};

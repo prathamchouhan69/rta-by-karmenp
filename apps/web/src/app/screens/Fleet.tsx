@@ -155,7 +155,7 @@ export const FleetScreen: React.FC = () => {
               key={value}
               onClick={() => setKind(value)}
               className={cx(
-                'rounded-full border px-2.5 py-1.5 text-[9.5px] font-semibold capitalize transition-colors',
+                'rounded-full border px-2.5 py-1.5 text-[11px] font-semibold capitalize transition-colors',
                 kind === value
                   ? 'border-[var(--k-cyan)]/30 bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]'
                   : 'border-[var(--k-line)] text-[var(--k-t3)] hover:text-[var(--k-t1)]',
@@ -186,7 +186,7 @@ export const FleetScreen: React.FC = () => {
                   { label: 'Metro V4', value: '78% complete', tone: 'amber' as const },
                 ].map((item) => (
                   <div key={item.label} className="rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] p-2.5">
-                    <div className="k-eyebrow !text-[7.5px]">{item.label}</div>
+                    <div className="k-eyebrow">{item.label}</div>
                     <div className="mt-1 text-[10px] font-semibold" style={{ color: toneVar(item.tone) }}>{item.value}</div>
                   </div>
                 ))}
@@ -208,14 +208,14 @@ export const FleetScreen: React.FC = () => {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="k-mono text-[9px] text-[var(--k-t1)]">{dispatch.vehicle}</span>
+                          <span className="k-mono text-[11px] text-[var(--k-t1)]">{dispatch.vehicle}</span>
                           <StatusChip status={dispatch.status} />
                         </div>
                         <div className="mt-1 text-[10px] k-muted">{dispatch.material}</div>
                       </div>
-                      <span className="k-mono shrink-0 text-[9px] text-[var(--k-t3)]">{dispatch.eta}</span>
+                      <span className="k-mono shrink-0 text-[11px] text-[var(--k-t3)]">{dispatch.eta}</span>
                     </div>
-                    <div className="mt-1.5 flex items-center gap-1 text-[9px] k-faint">
+                    <div className="mt-1.5 flex items-center gap-1 text-[11px] k-faint">
                       <MapPin size={9} /> {dispatch.from} → {dispatch.to}
                       <span className="ml-auto k-mono">{dispatch.challan}</span>
                     </div>
@@ -248,8 +248,8 @@ export const FleetScreen: React.FC = () => {
                   <Panel key={unit.id} className="p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="k-mono text-[9.5px] font-medium text-[var(--k-t1)]">{unit.plate}</div>
-                        <div className="mt-0.5 truncate text-[9.5px] k-faint">{unit.model}</div>
+                        <div className="k-mono text-[11px] font-medium text-[var(--k-t1)]">{unit.plate}</div>
+                        <div className="mt-0.5 truncate text-[11px] k-faint">{unit.model}</div>
                       </div>
                       <span
                         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
@@ -262,28 +262,28 @@ export const FleetScreen: React.FC = () => {
                       <Ring value={unit.utilisation} size={54} stroke={4} tone={unit.utilisation > 80 ? 'cyan' : unit.utilisation > 55 ? 'violet' : 'amber'} label={`${unit.utilisation}%`} />
                       <div className="min-w-0 flex-1">
                         <StatusChip status={unit.status} label={STATUS_LABEL[unit.status]} />
-                        <div className="mt-2 flex items-center gap-1.5 text-[9px] k-faint">
+                        <div className="mt-2 flex items-center gap-1.5 text-[11px] k-faint">
                           <Fuel size={9} /> {unit.fuel}% fuel
                         </div>
                         <Progress value={unit.fuel} tone={unit.fuel < 30 ? 'rose' : unit.fuel < 55 ? 'amber' : 'cyan'} className="mt-1" />
                       </div>
                     </div>
                     <div className="mt-3 rounded-lg bg-[var(--k-inset)] px-2.5 py-2">
-                      <div className="flex items-center gap-1.5 text-[9px] k-faint">
+                      <div className="flex items-center gap-1.5 text-[11px] k-faint">
                         <MapPin size={9} /> <span className="truncate">{unit.destination}</span>
                       </div>
                       <div className="mt-1 flex items-center justify-between">
-                        <span className="text-[9.5px] text-[var(--k-t2)]">{unit.driver}</span>
-                        <span className="k-mono text-[8.5px] text-[var(--k-t3)]">{unit.eta}</span>
+                        <span className="text-[11px] text-[var(--k-t2)]">{unit.driver}</span>
+                        <span className="k-mono text-[10.5px] text-[var(--k-t3)]">{unit.eta}</span>
                       </div>
                     </div>
                     <div className="mt-2.5 flex items-center justify-between">
-                      <span className="flex items-center gap-1 text-[8.5px] k-faint">
+                      <span className="flex items-center gap-1 text-[10.5px] k-faint">
                         <CircleGauge size={9} /> {unit.health}% health
                       </span>
                       <button
                         onClick={() => notify(`Calling ${unit.driver} on the fleet radio.`, 'info')}
-                        className="flex items-center gap-1 text-[9px] font-semibold text-[var(--k-cyan)] hover:underline"
+                        className="flex items-center gap-1 text-[11px] font-semibold text-[var(--k-cyan)] hover:underline"
                       >
                         <Phone size={9} /> Call
                       </button>
@@ -332,7 +332,7 @@ export const FleetScreen: React.FC = () => {
                   <tr key={unit.id}>
                     <td>
                       <div className="k-mono text-[10px] font-medium text-[var(--k-t1)]">{unit.plate}</div>
-                      <div className="mt-0.5 text-[9px] k-faint">{unit.model} · {unit.kind}</div>
+                      <div className="mt-0.5 text-[11px] k-faint">{unit.model} · {unit.kind}</div>
                     </td>
                     <td>
                       <div className="flex items-center gap-2">
@@ -343,16 +343,16 @@ export const FleetScreen: React.FC = () => {
                     <td><StatusChip status={unit.status} label={STATUS_LABEL[unit.status]} /></td>
                     <td>
                       <div className="flex items-center gap-2">
-                        <span className="k-mono w-8 text-[9.5px]">{unit.utilisation}%</span>
+                        <span className="k-mono w-8 text-[11px]">{unit.utilisation}%</span>
                         <div className="w-20"><Progress value={unit.utilisation} tone={unit.utilisation > 80 ? 'cyan' : 'violet'} /></div>
                       </div>
                     </td>
                     <td>
-                      <span className={cx('k-mono text-[9.5px]', unit.fuel < 30 ? 'text-[var(--k-rose)]' : '')}>{unit.fuel}%</span>
+                      <span className={cx('k-mono text-[11px]', unit.fuel < 30 ? 'text-[var(--k-rose)]' : '')}>{unit.fuel}%</span>
                     </td>
-                    <td className="k-mono text-[9.5px]">{unit.odometer}</td>
+                    <td className="k-mono text-[11px]">{unit.odometer}</td>
                     <td>
-                      <span className="rounded-full px-2 py-0.5 text-[9px] font-semibold" style={{ background: `color-mix(in srgb, ${toneVar(healthTone(unit.health))} 12%, transparent)`, color: toneVar(healthTone(unit.health)) }}>
+                      <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: `color-mix(in srgb, ${toneVar(healthTone(unit.health))} 12%, transparent)`, color: toneVar(healthTone(unit.health)) }}>
                         {unit.health}%
                       </span>
                     </td>
@@ -366,7 +366,7 @@ export const FleetScreen: React.FC = () => {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between border-t border-[var(--k-line)] px-4 py-3 text-[9.5px] k-faint">
+          <div className="flex items-center justify-between border-t border-[var(--k-line)] px-4 py-3 text-[11px] k-faint">
             <span>{filtered.length} units in this view</span>
             <span className="k-mono">last service cycle · November 2026</span>
           </div>
@@ -393,22 +393,22 @@ export const FleetScreen: React.FC = () => {
                       <div className="mt-1 text-[10px] k-faint">{unit.model} · {unit.cargo}</div>
                     </div>
                     <div className="text-right">
-                      <div className="k-eyebrow !text-[8px]">expected back</div>
+                      <div className="k-eyebrow">expected back</div>
                       <div className="mt-1 text-[11px] font-semibold text-[var(--k-amber)]">{unit.eta}</div>
                     </div>
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     <div>
-                      <div className="k-eyebrow !text-[7.5px]">health</div>
+                      <div className="k-eyebrow">health</div>
                       <div className="mt-1"><Progress value={unit.health} tone={healthTone(unit.health)} /></div>
                     </div>
                     <div>
-                      <div className="k-eyebrow !text-[7.5px]">last service</div>
-                      <div className="mt-1 text-[9.5px] text-[var(--k-t2)]">{unit.lastService}</div>
+                      <div className="k-eyebrow">last service</div>
+                      <div className="mt-1 text-[11px] text-[var(--k-t2)]">{unit.lastService}</div>
                     </div>
                     <div>
-                      <div className="k-eyebrow !text-[7.5px]">standby cost</div>
-                      <div className="mt-1 text-[9.5px] text-[var(--k-amber)]">₹9,000 / day</div>
+                      <div className="k-eyebrow">standby cost</div>
+                      <div className="mt-1 text-[11px] text-[var(--k-amber)]">₹9,000 / day</div>
                     </div>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -437,10 +437,10 @@ export const FleetScreen: React.FC = () => {
                   <div key={item.plate} className="flex items-start gap-2.5">
                     <span className="mt-1 h-1.5 w-1.5 rounded-full" style={{ background: toneVar(item.severity) }} />
                     <div className="min-w-0 flex-1">
-                      <div className="k-mono text-[9px] text-[var(--k-t1)]">{item.plate}</div>
+                      <div className="k-mono text-[11px] text-[var(--k-t1)]">{item.plate}</div>
                       <div className="mt-0.5 text-[10px] k-muted">{item.task}</div>
                     </div>
-                    <span className="k-mono shrink-0 text-[8.5px] k-faint">{item.due}</span>
+                    <span className="k-mono shrink-0 text-[10.5px] k-faint">{item.due}</span>
                   </div>
                 ))}
               </div>
@@ -468,10 +468,10 @@ export const FleetScreen: React.FC = () => {
       ) : null}
 
       <Panel className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <span className="flex items-center gap-2 text-[9.5px] k-faint">
+        <span className="flex items-center gap-2 text-[11px] k-faint">
           <RefreshCw size={11} /> Dispatch telemetry updates every 30 seconds · synced {snapshot.syncedAt}
         </span>
-        <span className="k-mono text-[8.5px] uppercase tracking-[0.12em] k-faint">
+        <span className="k-mono text-[10.5px] uppercase tracking-[0.12em] k-faint">
           {snapshot.fleet.length} units · {snapshot.dispatches.length} challans · ozone-safe routing
         </span>
       </Panel>

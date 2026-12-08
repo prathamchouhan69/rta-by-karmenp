@@ -86,10 +86,10 @@ const BrandMark: React.FC<{ collapsed?: boolean }> = ({ collapsed }) => {
       </span>
       {!collapsed ? (
         <span className="min-w-0">
-          <span className="block text-[15px] font-extrabold leading-none tracking-[-0.05em] text-[var(--k-t1)]">
-            ṚTA <span className="font-medium text-[var(--k-t3)]">by</span> KARM
+          <span className="k-brand block text-[16px] text-[var(--k-t1)]">
+            ṚTA <span className="k-brand-by text-[var(--k-t3)]">by</span> KARM
           </span>
-          <span className="mt-1 block k-mono text-[7.5px] uppercase tracking-[0.22em] text-[var(--k-cyan)]">
+          <span className="mt-1 block k-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--k-cyan)]">
             living business OS
           </span>
         </span>
@@ -136,7 +136,7 @@ const Sidebar: React.FC<{
       <div className="min-h-0 flex-1 overflow-y-auto py-3.5 k-hide-scroll">
         {NAV_GROUPS.map((group) => (
           <div key={group.label} className="mb-3.5 last:mb-0">
-            {!collapsed ? <div className="k-eyebrow mb-1.5 px-[22px] !text-[8.5px]">{group.label}</div> : null}
+            {!collapsed ? <div className="k-eyebrow mb-1.5 px-[22px] !text-[10.5px]">{group.label}</div> : null}
             <div className="space-y-0.5 px-3">
               {group.items.map((item) => {
                 const active = route.key === item.key;
@@ -157,10 +157,10 @@ const Sidebar: React.FC<{
                       <>
                         <span className="flex-1 truncate">{item.label}</span>
                         {item.key === 'gates' && criticalGatesCount > 0 ? (
-                          <span className="k-chip !min-h-[18px] !border-[var(--k-rose)]/25 !bg-[var(--k-rose-soft)] !px-1.5 !text-[8px] !text-[var(--k-rose)]">{criticalGatesCount}</span>
+                          <span className="k-chip !min-h-[18px] !border-[var(--k-rose)]/25 !bg-[var(--k-rose-soft)] !px-1.5 !text-[10px] !text-[var(--k-rose)]">{criticalGatesCount}</span>
                         ) : null}
                         {item.key === 'flux' ? (
-                          <span className="k-mono text-[8px] uppercase tracking-[0.12em] text-[var(--k-violet)]">AI</span>
+                          <span className="k-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--k-violet)]">AI</span>
                         ) : null}
                       </>
                     ) : null}
@@ -179,8 +179,8 @@ const Sidebar: React.FC<{
               <div className="flex items-center gap-2">
                 <Ring value={healthScore} size={34} stroke={3.5} tone="cyan" label="" />
                 <div>
-                  <div className="text-[10.5px] font-bold text-[var(--k-t1)]">Workspace healthy</div>
-                  <div className="mt-0.5 text-[9px] text-[var(--k-t3)]">Flux · {source === 'demo' ? 'sample records' : 'live records'}</div>
+                  <div className="text-[12px] font-bold tracking-[-0.01em] text-[var(--k-t1)]">Workspace healthy</div>
+                  <div className="mt-0.5 text-[11px] text-[var(--k-t3)]">Flux · {source === 'demo' ? 'sample records' : 'live records'}</div>
                 </div>
               </div>
               <button
@@ -191,9 +191,9 @@ const Sidebar: React.FC<{
                 <RefreshCw size={13} className={loading ? 'k-spin' : ''} />
               </button>
             </div>
-            <div className="mt-2.5 flex items-center justify-between text-[9px] text-[var(--k-t3)]">
-              <span className="k-mono">SYNC {snapshot.syncedAt}</span>
-              <span className="k-mono text-[var(--k-cyan)]">99.9%</span>
+            <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-[var(--k-t3)]">
+              <span className="k-mono font-medium">SYNC {snapshot.syncedAt}</span>
+              <span className="k-mono font-semibold text-[var(--k-cyan)]">99.9%</span>
             </div>
           </div>
         ) : null}
@@ -210,8 +210,8 @@ const Sidebar: React.FC<{
             <Avatar name={snapshot.operator} size={30} tone="violet" />
             {!collapsed ? (
               <span className="min-w-0 text-left">
-                <span className="block truncate text-[11px] font-bold text-[var(--k-t1)]">{operatorFullName}</span>
-                <span className="block text-[9px] text-[var(--k-t3)]">Owner · Bhopal</span>
+                <span className="block truncate text-[12.5px] font-bold tracking-[-0.01em] text-[var(--k-t1)]">{operatorFullName}</span>
+                <span className="block text-[11px] text-[var(--k-t3)]">Owner · Bhopal</span>
               </span>
             ) : null}
           </button>
@@ -252,7 +252,7 @@ const Sidebar: React.FC<{
         width={420}
       >
         <div className="space-y-4">
-          <p className="text-[12px] leading-relaxed k-muted">
+          <p className="text-[13.5px] leading-relaxed k-muted">
             {mode === 'demo'
               ? 'This leaves the demo workspace and returns to the workspace gate.'
               : 'This clears your local session and returns to the workspace gate.'}
@@ -451,7 +451,7 @@ const CommandPalette: React.FC<{ open: boolean; onClose: () => void }> = ({ open
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search the workspace, or jump to a module…"
-            className="h-[56px] flex-1 bg-transparent text-[13px] outline-none placeholder:text-[var(--k-t3)]"
+            className="h-[56px] flex-1 bg-transparent text-[14px] outline-none placeholder:text-[var(--k-t3)]"
             aria-label="Search the workspace"
           />
           <span className="k-kbd">ESC</span>
@@ -478,18 +478,18 @@ const CommandPalette: React.FC<{ open: boolean; onClose: () => void }> = ({ open
                   {result.type === 'nav' ? <Command size={13} /> : result.type === 'action' ? <Sparkles size={13} /> : <FileText size={13} />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12.5px] font-semibold text-[var(--k-t1)]">{result.label}</span>
-                  <span className="mt-0.5 block truncate text-[10.5px] text-[var(--k-t3)]">{result.detail}</span>
+                  <span className="block truncate text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--k-t1)]">{result.label}</span>
+                  <span className="mt-0.5 block truncate text-[11.5px] text-[var(--k-t3)]">{result.detail}</span>
                 </span>
                 <ArrowRight size={13} className={isSelected ? 'text-[var(--k-cyan)]' : 'text-[var(--k-t3)]'} />
               </button>
             );
           })}
           {results.length === 0 ? (
-            <div className="px-4 py-8 text-center text-[12px] text-[var(--k-t3)]">No records match “{query}”.</div>
+            <div className="px-4 py-8 text-center k-state-title text-[16px] text-[var(--k-t3)]">No records match “{query}”.</div>
           ) : null}
         </div>
-        <div className="flex items-center justify-between border-t border-[var(--k-line)] px-4 py-2.5 text-[9px] text-[var(--k-t3)]">
+        <div className="flex items-center justify-between border-t border-[var(--k-line)] px-4 py-2.5 text-[10.5px] text-[var(--k-t3)]">
           <span className="k-mono">KARM COMMAND · {snapshot.invoices.length} invoices · {snapshot.projects.length} sites</span>
           <span className="k-mono">↑↓ to navigate · ↵ to open</span>
         </div>
@@ -522,8 +522,8 @@ const NotificationsPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ 
       <div className="k-fade absolute right-0 top-[calc(100%+10px)] z-[100] w-[360px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[var(--k-line)] px-4 py-3">
           <div>
-            <div className="text-[12px] font-bold">Attention signal</div>
-            <div className="mt-0.5 text-[9.5px] text-[var(--k-t3)]">{urgentGates.length + overdue.length} live items</div>
+            <div className="k-title text-[14.5px]">Attention signal</div>
+            <div className="k-mono mt-0.5 text-[11px] text-[var(--k-t3)]">{urgentGates.length + overdue.length} live items</div>
           </div>
           <Chip tone="rose" dot>live</Chip>
         </div>
@@ -539,8 +539,8 @@ const NotificationsPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ 
             >
               <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[var(--k-rose)] shadow-[0_0_8px_var(--k-rose)]" />
               <span>
-                <span className="block text-[11.5px] font-semibold">{gate.title}</span>
-                <span className="mt-0.5 block text-[10px] text-[var(--k-t3)]">{gate.due} · {gate.owner}</span>
+                <span className="block text-[12.5px] font-semibold tracking-[-0.006em]">{gate.title}</span>
+                <span className="mt-0.5 block text-[11px] text-[var(--k-t3)]">{gate.due} · {gate.owner}</span>
               </span>
             </button>
           ))}
@@ -555,13 +555,13 @@ const NotificationsPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ 
             >
               <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[var(--k-amber)] shadow-[0_0_8px_var(--k-amber)]" />
               <span>
-                <span className="block text-[11.5px] font-semibold">{invoice.customer} · {inrCompact(invoice.balance)}</span>
-                <span className="mt-0.5 block text-[10px] text-[var(--k-t3)]">{dueLabel(invoice.dueDate)} · {invoice.number}</span>
+                <span className="block text-[12.5px] font-semibold tracking-[-0.006em]">{invoice.customer} · {inrCompact(invoice.balance)}</span>
+                <span className="mt-0.5 block text-[11px] text-[var(--k-t3)]">{dueLabel(invoice.dueDate)} · {invoice.number}</span>
               </span>
             </button>
           ))}
           {urgentGates.length + overdue.length === 0 ? (
-            <div className="px-3 py-6 text-center text-[11px] k-faint">
+            <div className="px-3 py-6 text-center text-[12.5px] k-faint">
               All clear — no critical gates or overdue invoices.
             </div>
           ) : null}
@@ -571,7 +571,7 @@ const NotificationsPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ 
             navigate('flux');
             onClose();
           }}
-          className="flex w-full items-center justify-between border-t border-[var(--k-line)] px-4 py-3 text-[10.5px] font-semibold text-[var(--k-violet)] hover:bg-[var(--k-raised)]"
+          className="flex w-full items-center justify-between border-t border-[var(--k-line)] px-4 py-3 text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-violet)] hover:bg-[var(--k-raised)]"
         >
           Ask Flux what matters most
           <Sparkles size={13} />
@@ -583,11 +583,12 @@ const NotificationsPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ 
 
 const LiveTicker: React.FC = () => {
   const { snapshot, source } = useWorkspace();
+  const [cashKpi, receivablesKpi, revenueKpi, gstKpi] = snapshot.kpis;
   const items = [
-    `CASH ${snapshot.kpis[0]?.value ?? '—'}`,
-    `RECEIVABLES ${snapshot.kpis[1]?.value ?? '—'}`,
-    `BILLINGS ${snapshot.kpis[2]?.value ?? '—'}`,
-    `GST ${snapshot.kpis[3]?.value ?? '—'} · DUE 20 DEC`,
+    cashKpi ? `${cashKpi.label.toUpperCase()} ${cashKpi.value}` : 'CASH —',
+    receivablesKpi ? `${receivablesKpi.label.toUpperCase()} ${receivablesKpi.value}` : 'RECEIVABLES —',
+    revenueKpi ? `${revenueKpi.label.toUpperCase()} ${revenueKpi.value}` : 'SALES —',
+    gstKpi ? `${gstKpi.label.toUpperCase()} ${gstKpi.value} · ${gstKpi.delta.toUpperCase()}` : 'GST —',
     `${snapshot.dispatches.filter((dispatch) => dispatch.status === 'in_transit').length} CONSIGNMENTS IN TRANSIT`,
     `${snapshot.projects.length} LIVE SITES`,
     `${snapshot.gates.filter((gate) => gate.severity === 'critical').length} CRITICAL GATES`,
@@ -597,12 +598,12 @@ const LiveTicker: React.FC = () => {
     <div className="flex h-9 items-center overflow-hidden border-b border-[var(--k-line)] bg-[var(--k-bg-2)]/60">
       <div className="flex shrink-0 items-center gap-2 border-r border-[var(--k-line)] px-4 h-full">
         <span className="k-dot k-dot-pulse text-[var(--k-cyan)]" />
-        <span className="k-mono text-[8px] uppercase tracking-[0.18em] text-[var(--k-t3)]">live signal</span>
+        <span className="k-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--k-t3)]">live signal</span>
       </div>
       <div className="relative flex-1 overflow-hidden">
         <div className="k-marquee flex w-max items-center gap-8 whitespace-nowrap px-5">
           {[...items, ...items].map((item, index) => (
-            <span key={`${item}-${index}`} className="flex items-center gap-2 k-mono text-[9px] uppercase tracking-[0.1em] text-[var(--k-t3)]">
+            <span key={`${item}-${index}`} className="flex items-center gap-2 k-mono text-[10.5px] font-medium uppercase tracking-[0.09em] text-[var(--k-t3)]">
               <span className="h-1 w-1 rounded-full bg-[var(--k-t3)]/50" />
               {item}
             </span>
@@ -611,7 +612,7 @@ const LiveTicker: React.FC = () => {
       </div>
       <div className="hidden shrink-0 items-center gap-2 border-l border-[var(--k-line)] px-4 h-full md:flex">
         <Sparkles size={11} className="text-[var(--k-violet)]" />
-        <span className="k-mono text-[8px] uppercase tracking-[0.16em] text-[var(--k-violet)]">flux ready</span>
+        <span className="k-mono text-[10px] font-semibold uppercase tracking-[0.13em] text-[var(--k-violet)]">flux ready</span>
       </div>
     </div>
   );
@@ -661,7 +662,7 @@ const Topbar: React.FC<{
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--k-line)] bg-[var(--k-bg)]/82 backdrop-blur-2xl">
       <DynamicIsland />
-      <div className="flex h-[58px] items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-6">
+      <div className="k-landscape-header flex h-[58px] items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-6">
         <button
           onClick={onMenu}
           className="k-icon-btn lg:!hidden"
@@ -678,11 +679,11 @@ const Topbar: React.FC<{
         </button>
 
         <div className="hidden min-w-0 items-center gap-2 sm:flex">
-          <span className="k-mono text-[9px] uppercase tracking-[0.14em] text-[var(--k-t3)]">ṚTA</span>
+          <span className="k-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--k-t3)]">ṚTA</span>
           <ChevronRight size={11} className="text-[var(--k-t4)]" />
-          <span className="k-mono text-[9px] uppercase tracking-[0.14em] text-[var(--k-t3)]">{organization?.name ?? 'Karm Enterprises'}</span>
+          <span className="k-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--k-t3)]">{organization?.name ?? 'Karm Enterprises'}</span>
           <ChevronRight size={11} className="text-[var(--k-t4)]" />
-          <span className="truncate text-[11.5px] font-semibold text-[var(--k-t1)]">{ROUTE_LABELS[route.key]}</span>
+          <span className="font-display truncate text-[13px] font-bold tracking-[-0.018em] text-[var(--k-t1)]">{ROUTE_LABELS[route.key]}</span>
         </div>
 
         <div className="ml-auto flex items-center gap-2">
@@ -695,7 +696,7 @@ const Topbar: React.FC<{
               className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-2 py-1 text-[var(--k-amber)]"
             >
               <span className="k-dot" aria-hidden="true" />
-              <span className="k-mono text-[8.5px] uppercase tracking-[0.14em] text-[var(--k-t2)]">
+              <span className="k-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--k-t2)]">
                 offline
               </span>
             </span>
@@ -707,13 +708,13 @@ const Topbar: React.FC<{
             aria-label="Search the workspace, Command K"
           >
             <Search size={14} />
-            <span className="hidden text-[11px] md:inline">Search the workspace</span>
+            <span className="hidden text-[12px] font-medium md:inline">Search the workspace</span>
             <span className="k-kbd ml-2 !hidden md:!inline-flex">⌘K</span>
           </button>
 
           <div className="hidden items-center gap-2 xl:flex">
             <SourceBadge source={source} />
-            <span className="k-mono text-[8.5px] uppercase tracking-[0.12em] text-[var(--k-t3)]">{clock} IST</span>
+            <span className="k-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-[var(--k-t3)]">{clock} IST</span>
           </div>
 
           <Button
@@ -741,7 +742,7 @@ const Topbar: React.FC<{
               {alerts > 0 ? (
                 <span
                   className={cx(
-                    'absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--k-rose)] px-1 text-[8px] font-bold',
+                    'absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--k-rose)] px-1 text-[10px] font-bold',
                     isLightTheme ? 'text-white' : 'text-[#1b0710]',
                   )}
                 >
@@ -763,7 +764,7 @@ const Topbar: React.FC<{
               aria-expanded={profileOpen}
             >
               <Avatar name={snapshot.operator} size={28} tone="violet" />
-              <span className="hidden text-[10.5px] font-semibold text-[var(--k-t2)] md:block">{snapshot.operator}</span>
+              <span className="hidden text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-t2)] md:block">{snapshot.operator}</span>
               <ChevronRight size={11} className={cx('hidden text-[var(--k-t3)] transition-transform md:block', profileOpen && 'rotate-90')} />
             </button>
             {profileOpen ? (
@@ -771,19 +772,19 @@ const Topbar: React.FC<{
                 <button className="fixed inset-0 z-[90] cursor-default" onClick={() => setProfileOpen(false)} aria-label="Close account menu" tabIndex={-1} />
                 <div className="k-fade absolute right-0 top-[calc(100%+10px)] z-[100] w-[260px] overflow-hidden rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] p-2 shadow-2xl">
                   <div className="mb-1 rounded-xl bg-[var(--k-inset)] px-3 py-2.5">
-                    <div className="text-[11.5px] font-bold">{operatorFullName}</div>
-                    <div className="mt-0.5 text-[9.5px] text-[var(--k-t3)]">Owner · {organization?.name ?? 'Karm Enterprises'}</div>
+                    <div className="text-[13px] font-bold tracking-[-0.01em]">{operatorFullName}</div>
+                    <div className="mt-0.5 text-[11px] text-[var(--k-t3)]">Owner · {organization?.name ?? 'Karm Enterprises'}</div>
                     <div className="mt-2 flex items-center gap-1.5">
                       <SourceBadge source={source} />
                     </div>
                   </div>
-                  <button onClick={() => { navigate('settings'); setProfileOpen(false); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[11.5px] text-[var(--k-t2)] hover:bg-[var(--k-raised)] hover:text-[var(--k-t1)]">
+                  <button onClick={() => { navigate('settings'); setProfileOpen(false); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] font-medium text-[var(--k-t2)] hover:bg-[var(--k-raised)] hover:text-[var(--k-t1)]">
                     <Settings size={14} /> Workspace settings
                   </button>
-                  <button onClick={() => { setIsLocked(true); setProfileOpen(false); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[11.5px] text-[var(--k-t2)] hover:bg-[var(--k-raised)] hover:text-[var(--k-t1)]">
+                  <button onClick={() => { setIsLocked(true); setProfileOpen(false); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] font-medium text-[var(--k-t2)] hover:bg-[var(--k-raised)] hover:text-[var(--k-t1)]">
                     <Lock size={14} /> Lock this session
                   </button>
-                  <button onClick={() => { navigate('flux'); setProfileOpen(false); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[11.5px] text-[var(--k-t2)] hover:bg-[var(--k-raised)] hover:text-[var(--k-t1)]">
+                  <button onClick={() => { navigate('flux'); setProfileOpen(false); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] font-medium text-[var(--k-t2)] hover:bg-[var(--k-raised)] hover:text-[var(--k-t1)]">
                     <Sparkles size={14} /> Ask Flux
                   </button>
                   <div className="mt-1 border-t border-[var(--k-line)] pt-1.5 px-1">
@@ -813,8 +814,8 @@ const SessionLock: React.FC = () => {
           <Lock size={22} />
         </div>
         <div className="k-eyebrow mb-2">Session locked</div>
-        <h2 className="k-title text-[24px]">Welcome back, {snapshot.operator}.</h2>
-        <p className="mt-2 text-[11.5px] k-muted">Enter the local passcode to reopen the operating deck.</p>
+        <h2 className="k-title text-[26px]">Welcome back, {snapshot.operator}.</h2>
+        <p className="mt-2 text-[13px] k-muted">Enter the local passcode to reopen the operating deck.</p>
         <form
           className="mt-5 space-y-3"
           onSubmit={(event) => {
@@ -843,7 +844,7 @@ const SessionLock: React.FC = () => {
             aria-label="Passcode"
             className="k-input !h-[52px] text-center !text-[22px] !tracking-[0.5em]"
           />
-          {error ? <div className="text-[10.5px] text-[var(--k-rose)]">That passcode did not match. Demo passcode: 1234.</div> : null}
+          {error ? <div className="k-state-error">That passcode did not match. Demo passcode: 1234.</div> : null}
           <Button type="submit" variant="primary" className="w-full !h-[44px]">Unlock workspace</Button>
         </form>
       </div>
@@ -864,7 +865,7 @@ const MobileNav: React.FC<{ onMore: () => void }> = ({ onMore }) => {
               key={item.key}
               onClick={() => navigate(item.key)}
               className={cx(
-                'flex min-w-[52px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[8.5px] font-semibold transition-colors',
+                'flex min-w-[52px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10.5px] font-semibold tracking-[-0.01em] transition-colors',
                 active ? 'text-[var(--k-cyan)]' : 'text-[var(--k-t3)]',
               )}
               aria-current={active ? 'page' : undefined}
@@ -876,7 +877,7 @@ const MobileNav: React.FC<{ onMore: () => void }> = ({ onMore }) => {
         })}
         <button
           onClick={onMore}
-          className="flex min-w-[52px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[8.5px] font-semibold text-[var(--k-t3)]"
+          className="flex min-w-[52px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10.5px] font-semibold tracking-[-0.01em] text-[var(--k-t3)]"
         >
           <Menu size={18} />
           More
@@ -926,7 +927,7 @@ const MobileSheet: React.FC<{ open: boolean; onClose: () => void }> = ({ open, o
                       navigate(item.key);
                       onClose();
                     }}
-                    className="flex items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5 text-left text-[11px] font-semibold text-[var(--k-t2)]"
+                    className="flex items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5 text-left text-[12.5px] font-semibold tracking-[-0.008em] text-[var(--k-t2)]"
                   >
                     <Icon size={15} className="text-[var(--k-cyan)]" />
                     {item.label}
@@ -990,9 +991,9 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
         />
         <main id="main-content" className="k-safe-bottom px-4 py-5 md:px-6 md:py-6 xl:px-8">
           <div className="mx-auto w-full max-w-[1540px]">{children}</div>
-          <footer className="mx-auto mt-10 flex w-full max-w-[1540px] flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] pt-4 text-[9px] text-[var(--k-t3)]">
-            <span className="k-mono uppercase tracking-[0.12em]">ṚTA by KARM · Operator console 2.4</span>
-            <span className="k-mono uppercase tracking-[0.12em]">Ṛta · living order · Bhopal · IST</span>
+          <footer className="mx-auto mt-10 flex w-full max-w-[1540px] flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] pt-4 text-[10.5px] text-[var(--k-t3)]">
+            <span className="k-mono tracking-[0.11em]">ṚTA by KARM <span className="uppercase">· Operator console 2.4</span></span>
+            <span className="k-mono uppercase tracking-[0.11em]">Ṛta · living order · Bhopal · IST</span>
           </footer>
         </main>
       </div>

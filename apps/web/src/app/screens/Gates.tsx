@@ -187,10 +187,10 @@ export const GatesScreen: React.FC = () => {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <Chip tone={tone}>{SEVERITY_LABEL[gate.severity]}</Chip>
-                        <span className="k-mono text-[8.5px] uppercase tracking-[0.12em] k-faint">{gate.reference}</span>
+                        <span className="k-mono text-[10.5px] uppercase tracking-[0.12em] k-faint">{gate.reference}</span>
                       </div>
-                      <h3 className="mt-2 text-[14px] font-bold leading-snug text-[var(--k-t1)]">{gate.title}</h3>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9.5px] k-faint">
+                      <h3 className="k-title mt-2 text-[14.5px] leading-snug">{gate.title}</h3>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] k-faint">
                         <span>{gate.authority}</span>
                         <span className="flex items-center gap-1"><CalendarDays size={9} /> {gate.due}</span>
                       </div>
@@ -203,7 +203,7 @@ export const GatesScreen: React.FC = () => {
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] pt-3">
                     <span className="flex items-center gap-2">
                       <Avatar name={gate.owner} size={22} tone="violet" />
-                      <span className="text-[9.5px] k-faint">{gate.owner}</span>
+                      <span className="text-[11px] k-faint">{gate.owner}</span>
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {gate.status !== 'cleared' ? (
@@ -261,7 +261,7 @@ export const GatesScreen: React.FC = () => {
                 { date: '20 Dec', title: 'GSTR-3B · November', tone: 'violet' as const },
               ].map((item) => (
                 <div key={`${item.date}-${item.title}`} className="flex gap-3">
-                  <span className="k-mono w-11 shrink-0 text-[8.5px] uppercase tracking-[0.08em]" style={{ color: toneVar(item.tone) }}>
+                  <span className="k-mono w-11 shrink-0 text-[10.5px] uppercase tracking-[0.08em]" style={{ color: toneVar(item.tone) }}>
                     {item.date}
                   </span>
                   <span className="border-l border-[var(--k-line)] pl-3 text-[10.5px] leading-snug text-[var(--k-t2)]">
@@ -294,7 +294,7 @@ export const GatesScreen: React.FC = () => {
                   <div className="k-num text-[17px] font-semibold text-[var(--k-t1)]">
                     {Math.round((cleared.length / Math.max(1, snapshot.gates.length)) * 100)}%
                   </div>
-                  <div className="k-mono text-[7px] uppercase tracking-[0.1em] k-faint">cleared</div>
+                  <div className="k-mono text-[10.5px] uppercase tracking-[0.1em] k-faint">cleared</div>
                 </div>
               </div>
               <div>
@@ -313,7 +313,7 @@ export const GatesScreen: React.FC = () => {
                 { label: 'Safety & labour', value: 92, tone: 'sage' as const },
               ].map((row) => (
                 <div key={row.label}>
-                  <div className="flex items-center justify-between text-[9px]">
+                  <div className="flex items-center justify-between text-[11px]">
                     <span className="k-faint">{row.label}</span>
                     <span className="k-mono">{row.value}%</span>
                   </div>
@@ -331,17 +331,17 @@ export const GatesScreen: React.FC = () => {
             </p>
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--k-rose)]/20 bg-[var(--k-rose-soft)] px-3 py-2.5">
               <CircleAlert size={13} className="shrink-0 text-[var(--k-rose)]" />
-              <span className="text-[9.5px] leading-snug text-[var(--k-t2)]">
+              <span className="text-[11px] leading-snug text-[var(--k-t2)]">
                 Two expiring e-way bills can stop ₹4.2 L of material before noon.
               </span>
             </div>
             <div className="mt-3 flex items-center justify-between border-t border-[var(--k-line)] pt-3">
-              <span className="flex items-center gap-1.5 text-[9px] k-faint">
+              <span className="flex items-center gap-1.5 text-[11px] k-faint">
                 <UserRound size={10} /> Owner: Farhan Sheikh
               </span>
               <button
                 onClick={() => notify('Gate escalation sent to Farhan Sheikh.', 'info')}
-                className="flex items-center gap-1 text-[9px] font-semibold text-[var(--k-rose)] hover:underline"
+                className="flex items-center gap-1 text-[11px] font-semibold text-[var(--k-rose)] hover:underline"
               >
                 Escalate <ArrowRight size={10} />
               </button>
@@ -351,12 +351,12 @@ export const GatesScreen: React.FC = () => {
       </div>
 
       <Panel className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <span className="flex items-center gap-2 text-[9.5px] k-faint">
+        <span className="flex items-center gap-2 text-[11px] k-faint">
           <FileCheck2 size={11} /> Register last reconciled {longDate('2026-11-22')} · every clearance has a document
         </span>
         <button
           onClick={() => notify('Statutory calendar subscribed to Google Workspace.', 'success')}
-          className="flex items-center gap-1 text-[9.5px] font-semibold text-[var(--k-cyan)] hover:underline"
+          className="flex items-center gap-1 text-[11px] font-semibold text-[var(--k-cyan)] hover:underline"
         >
           Sync calendar <ArrowUpRight size={11} />
         </button>

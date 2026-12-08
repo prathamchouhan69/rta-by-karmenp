@@ -63,6 +63,8 @@ export interface LedgerInvoice {
   placeOfSupply: string;
   lines: InvoiceLine[];
   note: string;
+  subTotal?: string;
+  taxTotal?: string;
 }
 
 export interface LedgerBill {

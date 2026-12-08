@@ -24,6 +24,9 @@ import {
   updateWorkspaceNote,
   type UpdateNoteInput,
 } from './src/db/workspace.ts';
+import { createBusinessOsRouter } from './src/routes/business-os.ts';
+import { createAiSuiteRouter } from './src/routes/ai-suite.ts';
+import { attachLiveTranslateWebSocket } from './src/lib/live-translate-ws.ts';
 
 const HOST = process.env.HOST || '0.0.0.0';
 const PREFERRED_PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
@@ -511,7 +514,7 @@ async function main() {
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(self)');
     const forwardedProto = (String(req.headers['x-forwarded-proto'] || '').split(',')[0] ?? '').trim();
     if (req.secure || forwardedProto === 'https') {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -547,11 +550,14 @@ async function main() {
 
   const gatewayHandler = forwardToGateway(gatewayPort);
   app.use('/api/db', createApiDbRouter());
+  app.use('/api/business-os', createBusinessOsRouter());
+  app.use('/api/ai-suite', createAiSuiteRouter());
   app.use('/api', gatewayHandler);
   app.use('/flux', gatewayHandler);
   app.get('/readyz', gatewayHandler);
 
   const server = http.createServer(app);
+  const liveTranslateWss = attachLiveTranslateWebSocket(server);
   let closeFrontend = async () => {};
   const webRoot = resolve('apps/web');
   const distDir = resolve('apps/web/dist');
@@ -594,7 +600,7 @@ async function main() {
       root: webRoot,
       server: {
         middlewareMode: true,
-        hmr: { server },
+        hmr: false,
       },
       appType: 'spa',
     });
@@ -626,6 +632,7 @@ async function main() {
     const forceExitTimer = setTimeout(() => process.exit(1), 8_000);
     forceExitTimer.unref();
 
+    liveTranslateWss.close();
     server.closeIdleConnections?.();
     await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
     await closeFrontend().catch(() => {});

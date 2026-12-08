@@ -54,6 +54,10 @@ export const CommandDeckScreen: React.FC = () => {
   );
   const insight = snapshot.insights[0];
   const overdueValue = overdue.reduce((sum, invoice) => sum + Number.parseFloat(invoice.balance || '0'), 0);
+  const latestCashflow = snapshot.cashflow[snapshot.cashflow.length - 1];
+  const cashKpi = snapshot.kpis.find((kpi) => kpi.id === 'cash');
+  const receivablesKpi = snapshot.kpis.find((kpi) => kpi.id === 'receivables');
+  const focusInvoice = overdue[0];
   const activeDispatches = snapshot.dispatches.filter((dispatch) => dispatch.status !== 'delivered');
   const criticalGates = snapshot.gates.filter((gate) => gate.severity === 'critical');
 
@@ -94,7 +98,7 @@ export const CommandDeckScreen: React.FC = () => {
         eyebrow={`${longDate(new Date().toISOString().slice(0, 10))} · Bhopal · IST`}
         title={
           <>
-            {dayGreeting()}, <em className="not-italic" style={{ color: 'var(--k-cyan)' }}>{snapshot.operator}</em>.
+            {dayGreeting()}, <em style={{ color: 'var(--k-cyan)' }}>{snapshot.operator}</em>.
             <br className="hidden sm:block" /> Here is the shape of today.
           </>
         }
@@ -151,20 +155,20 @@ export const CommandDeckScreen: React.FC = () => {
               />
               <div className="relative">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="k-eyebrow flex items-center gap-1.5 !text-[8.5px] !text-[var(--k-cyan)]">
+                  <span className="k-eyebrow flex items-center gap-1.5 !text-[var(--k-cyan)]">
                     <span className="k-dot k-dot-pulse" /> Flux · the morning signal
                   </span>
                   <Chip tone={insight?.confidence === 'high' ? 'cyan' : 'amber'}>
                     {insight?.confidence ?? 'medium'} confidence
                   </Chip>
-                  <span className="k-mono text-[8px] uppercase tracking-[0.12em] k-faint">
+                  <span className="k-mono text-[10.5px] font-medium uppercase tracking-[0.1em] k-faint">
                     source-grounded
                   </span>
                 </div>
-                <h2 className="k-serif mt-4 max-w-[540px] text-[22px] leading-[1.25] text-[var(--k-t1)] md:text-[27px]">
+                <h2 className="k-editorial-quote mt-4 max-w-[560px] text-[23px] leading-[1.26] text-[var(--k-t1)] md:text-[28px]">
                   “{insight?.question ?? 'What needs my attention before 11am?'}”
                 </h2>
-                <p className="mt-3 max-w-[560px] text-[12.5px] leading-[1.8] k-muted">
+                <p className="mt-3 max-w-[580px] text-[13.5px] leading-[1.72] k-muted">
                   {insight?.answer ??
                     'Two statutory gates and one late invoice shape the next two hours. Start with the e-way bills, then call Apex Infra before their accounts desk closes.'}
                 </p>
@@ -174,7 +178,7 @@ export const CommandDeckScreen: React.FC = () => {
                     (item) => (
                       <span
                         key={item}
-                        className="rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] px-2.5 py-1 text-[9.5px] k-faint"
+                        className="rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] px-2.5 py-1 text-[11px] font-medium k-faint"
                       >
                         {item}
                       </span>
@@ -195,8 +199,8 @@ export const CommandDeckScreen: React.FC = () => {
 
             <div className="relative border-t border-[var(--k-line)] p-4 lg:border-l lg:border-t-0">
               <div className="mb-3 flex items-center justify-between px-1">
-                <span className="k-eyebrow !text-[8.5px]">Attention · {attention.length}</span>
-                <span className="k-mono text-[8px] uppercase tracking-[0.12em] text-[var(--k-rose)]">live</span>
+                <span className="k-eyebrow">Attention · {attention.length}</span>
+                <span className="k-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--k-rose)]">live</span>
               </div>
               <div className="space-y-1.5">
                 {attention.map((item) => {
@@ -214,8 +218,8 @@ export const CommandDeckScreen: React.FC = () => {
                         <Icon size={13} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[11.5px] font-semibold text-[var(--k-t1)]">{item.title}</span>
-                        <span className="mt-0.5 block truncate text-[9.5px] k-faint">{item.detail}</span>
+                        <span className="block truncate text-[13px] font-semibold tracking-[-0.008em] text-[var(--k-t1)]">{item.title}</span>
+                        <span className="mt-0.5 block truncate k-caption">{item.detail}</span>
                       </span>
                       <ChevronRight size={13} className="mt-1 shrink-0 text-[var(--k-t4)] transition-transform group-hover:translate-x-0.5" />
                     </button>
@@ -224,10 +228,10 @@ export const CommandDeckScreen: React.FC = () => {
               </div>
               <div className="mt-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
                 <div className="flex items-center justify-between">
-                  <span className="k-eyebrow !text-[8px]">decision clock</span>
-                  <span className="k-mono text-[9px] text-[var(--k-amber)]">2h 18m</span>
+                  <span className="k-eyebrow">decision clock</span>
+                  <span className="k-mono text-[11px] font-semibold text-[var(--k-amber)]">2h 18m</span>
                 </div>
-                <p className="mt-1.5 text-[10.5px] leading-relaxed k-muted">
+                <p className="mt-1.5 text-[12px] leading-[1.55] k-muted">
                   E-way extensions must be filed before the NH-46 gate closes at 18:00.
                 </p>
                 <div className="mt-2.5">
@@ -245,7 +249,7 @@ export const CommandDeckScreen: React.FC = () => {
             eyebrow="Today’s order"
             title="Three moves, in sequence."
             action={
-              <span className="k-mono text-[8px] uppercase tracking-[0.12em] k-faint">01 — 03</span>
+              <span className="k-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] k-faint">01 — 03</span>
             }
           />
           <div className="mt-4 flex-1 space-y-2">
@@ -260,10 +264,12 @@ export const CommandDeckScreen: React.FC = () => {
               },
               {
                 step: '02',
-                title: 'Call Apex Infra commercial head',
-                detail: '₹18,400 · 14 days past due · health 38',
+                title: focusInvoice ? `Follow up ${focusInvoice.customer}` : 'Review open receivables',
+                detail: focusInvoice
+                  ? `${inrCompact(focusInvoice.balance)} · ${dueLabel(focusInvoice.dueDate)}`
+                  : 'No overdue invoices in the current Zoho ledger',
                 tone: 'amber' as Tone,
-                action: () => navigate('clients'),
+                action: () => navigate('money', { sub: 'invoices' }),
                 icon: Wallet,
               },
               {
@@ -280,12 +286,12 @@ export const CommandDeckScreen: React.FC = () => {
                 onClick={item.action}
                 className="group flex w-full items-start gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-left transition-all hover:border-[var(--k-line-strong)] hover:bg-[var(--k-raised)]"
               >
-                <span className="k-mono mt-0.5 text-[10px]" style={{ color: toneVar(item.tone) }}>
+                <span className="k-mono mt-0.5 text-[11px] font-semibold" style={{ color: toneVar(item.tone) }}>
                   {item.step}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[11.5px] font-semibold leading-snug text-[var(--k-t1)]">{item.title}</span>
-                  <span className="mt-1 block text-[9.5px] k-faint">{item.detail}</span>
+                  <span className="block text-[13px] font-semibold leading-snug tracking-[-0.008em] text-[var(--k-t1)]">{item.title}</span>
+                  <span className="mt-1 block k-caption">{item.detail}</span>
                 </span>
                 <item.icon size={14} className="mt-1 shrink-0" style={{ color: toneVar(item.tone) }} />
               </button>
@@ -297,18 +303,18 @@ export const CommandDeckScreen: React.FC = () => {
                 {snapshot.team.slice(1, 4).map((member) => (
                   <span
                     key={member.id}
-                    className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--k-panel-solid)] bg-[var(--k-raised)] text-[7.5px] font-bold text-[var(--k-t2)]"
+                    className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--k-panel-solid)] bg-[var(--k-raised)] text-[11px] font-bold text-[var(--k-t2)]"
                     title={member.name}
                   >
                     {member.initials}
                   </span>
                 ))}
               </span>
-              <span className="text-[9.5px] k-faint">{liveFleet} units moving</span>
+              <span className="k-caption">{liveFleet} units moving</span>
             </div>
             <button
               onClick={() => navigate('people')}
-              className="flex items-center gap-1 text-[9.5px] font-semibold text-[var(--k-cyan)] hover:underline"
+              className="flex items-center gap-1 text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-cyan)] hover:underline"
             >
               Team <ArrowUpRight size={11} />
             </button>
@@ -322,42 +328,50 @@ export const CommandDeckScreen: React.FC = () => {
           <SectionHead
             eyebrow="Liquidity"
             title="Cash in, cash out, net position."
-            subtitle="Eight months of operating flow. Values in lakhs; Zoho Books remains the ledger of record."
+            subtitle={`${snapshot.cashflow.length} months of Zoho operating flow. Values in lakhs; Zoho Books remains the ledger of record.`}
             action={
               <button
                 onClick={() => navigate('money', { sub: 'reports' })}
-                className="flex items-center gap-1 text-[10px] font-semibold text-[var(--k-cyan)] hover:underline"
+                className="flex items-center gap-1 text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-cyan)] hover:underline"
               >
                 Full ledger <ArrowUpRight size={11} />
               </button>
             }
           />
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-            <span className="flex items-center gap-1.5 text-[10px] k-muted">
+            <span className="flex items-center gap-1.5 text-[11.5px] font-medium k-muted">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--k-cyan)]" /> Inflow
             </span>
-            <span className="flex items-center gap-1.5 text-[10px] k-muted">
+            <span className="flex items-center gap-1.5 text-[11.5px] font-medium k-muted">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--k-violet)]" /> Outflow
             </span>
-            <span className="flex items-center gap-1.5 text-[10px] k-muted">
+            <span className="flex items-center gap-1.5 text-[11.5px] font-medium k-muted">
               <span className="h-px w-4 border-t border-dashed border-[var(--k-amber)]" /> Net
             </span>
           </div>
           <div className="mt-2">
-            <CashFlowArea data={snapshot.cashflow} height={238} />
+            {snapshot.cashflow.length ? (
+              <CashFlowArea data={snapshot.cashflow} height={238} />
+            ) : (
+              <div className="flex h-[238px] items-center justify-center rounded-xl border border-dashed border-[var(--k-line)] px-6 text-center text-[11px] k-faint">
+                No customer or vendor payments were posted in Zoho for the current period.
+              </div>
+            )}
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[var(--k-line)] pt-3.5">
             <div>
-              <div className="k-eyebrow !text-[8px]">November net</div>
-              <div className="mt-1 k-num text-[15px] font-semibold text-[var(--k-cyan)]">₹68.0 L</div>
+              <div className="k-eyebrow">{latestCashflow?.month ?? 'Latest'} net</div>
+              <div className="mt-1 k-num text-[16px] font-bold text-[var(--k-cyan)]">
+                {latestCashflow ? `₹${latestCashflow.net.toFixed(2)} L` : '—'}
+              </div>
             </div>
             <div>
-              <div className="k-eyebrow !text-[8px]">Runway</div>
-              <div className="mt-1 k-num text-[15px] font-semibold text-[var(--k-t1)]">7.4 months</div>
+              <div className="k-eyebrow">Cash &amp; bank</div>
+              <div className="mt-1 k-num text-[16px] font-bold text-[var(--k-t1)]">{cashKpi?.value ?? '—'}</div>
             </div>
             <div>
-              <div className="k-eyebrow !text-[8px]">Collections</div>
-              <div className="mt-1 k-num text-[15px] font-semibold text-[var(--k-t1)]">82.4%</div>
+              <div className="k-eyebrow">Open AR</div>
+              <div className="mt-1 k-num text-[16px] font-bold text-[var(--k-t1)]">{receivablesKpi?.value ?? '—'}</div>
             </div>
           </div>
         </Panel>
@@ -376,13 +390,13 @@ export const CommandDeckScreen: React.FC = () => {
             <DottedArcDonut
               data={snapshot.receivables}
               total={inrCompact(snapshot.receivables.reduce((sum, item) => sum + item.value, 0))}
-              caption={`${snapshot.invoices.filter((invoice) => hasOpenBalance(invoice.balance)).length} open invoices`}
+              caption={`${snapshot.invoices.filter((invoice) => invoice.status !== 'draft' && invoice.status !== 'paid' && invoice.status !== 'void' && hasOpenBalance(invoice.balance)).length} open invoices`}
             />
           </div>
           <div className="mt-4 flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5">
             <div>
-              <div className="k-eyebrow !text-[8px]">overdue exposure</div>
-              <div className="mt-1 k-num text-[14px] font-semibold text-[var(--k-amber)]">{inrCompact(overdueValue)}</div>
+              <div className="k-eyebrow">overdue exposure</div>
+              <div className="mt-1 k-num text-[16px] font-bold text-[var(--k-amber)]">{inrCompact(overdueValue)}</div>
             </div>
             <Button size="sm" onClick={() => navigate('money', { sub: 'invoices' })}>
               Chase <ArrowRight size={12} />
@@ -401,7 +415,7 @@ export const CommandDeckScreen: React.FC = () => {
               action={
                 <button
                   onClick={() => navigate('money', { sub: 'invoices' })}
-                  className="flex items-center gap-1 text-[10px] font-semibold text-[var(--k-cyan)] hover:underline"
+                  className="flex items-center gap-1 text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-cyan)] hover:underline"
                 >
                   All invoices <ArrowUpRight size={11} />
                 </button>
@@ -427,19 +441,19 @@ export const CommandDeckScreen: React.FC = () => {
                     onClick={() => navigate('money', { sub: 'invoice', id: invoice.id })}
                   >
                     <td>
-                      <div className="k-mono text-[10px] text-[var(--k-t3)]">{invoice.number}</div>
-                      <div className="mt-0.5 text-[10px] k-faint">{invoice.project}</div>
+                      <div className="k-mono text-[11px] font-medium text-[var(--k-t3)]">{invoice.number}</div>
+                      <div className="mt-0.5 text-[11.5px] k-faint">{invoice.project}</div>
                     </td>
                     <td>
-                      <div className="text-[11.5px] font-semibold text-[var(--k-t1)]">{invoice.customer}</div>
+                      <div className="text-[13px] font-semibold tracking-[-0.008em] text-[var(--k-t1)]">{invoice.customer}</div>
                       <div className="mt-0.5"><StatusChip status={invoice.status} /></div>
                     </td>
                     <td>
-                      <div className="text-[10.5px] text-[var(--k-t2)]">{dueLabel(invoice.dueDate)}</div>
-                      <div className="k-mono mt-0.5 text-[9px] text-[var(--k-rose)]">risk {invoice.risk}</div>
+                      <div className="text-[12px] text-[var(--k-t2)]">{dueLabel(invoice.dueDate)}</div>
+                      <div className="k-mono mt-0.5 text-[10.5px] font-semibold text-[var(--k-rose)]">risk {invoice.risk}</div>
                     </td>
                     <td className="text-right">
-                      <Amount value={invoice.balance} className="text-[11.5px] font-semibold text-[var(--k-t1)]" />
+                      <Amount value={invoice.balance} className="text-[13px] font-bold text-[var(--k-t1)]" />
                     </td>
                     <td className="text-right">
                       <ChevronRight size={13} className="inline text-[var(--k-t4)]" />
@@ -448,7 +462,7 @@ export const CommandDeckScreen: React.FC = () => {
                 ))}
                 {overdue.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-[11px] k-faint">
+                    <td colSpan={5} className="py-8 text-center text-[12.5px] k-faint">
                       No overdue invoices in the loaded record set.
                     </td>
                   </tr>
@@ -457,15 +471,20 @@ export const CommandDeckScreen: React.FC = () => {
             </table>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] px-5 py-3">
-            <span className="text-[10px] k-faint">
+            <span className="text-[11.5px] k-faint">
               {overdue.length} invoices · {inrCompact(overdueValue)} at risk
             </span>
             <button
               onClick={() => {
-                notify('Reminder drafted for the three past-due accounts.', 'info');
+                notify(
+                  overdue.length > 0
+                    ? `Reminder drafted for ${overdue.length} past-due account${overdue.length === 1 ? '' : 's'}.`
+                    : 'No overdue invoices to remind.',
+                  'info',
+                );
                 navigate('flux');
               }}
-              className="flex items-center gap-1 text-[10px] font-semibold text-[var(--k-amber)] hover:underline"
+              className="flex items-center gap-1 text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-amber)] hover:underline"
             >
               Draft reminders with Flux <Sparkles size={11} />
             </button>
@@ -503,20 +522,20 @@ export const CommandDeckScreen: React.FC = () => {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
-                    <span className="truncate text-[11px] font-semibold text-[var(--k-t1)]">{dispatch.vehicle}</span>
+                    <span className="truncate text-[12.5px] font-semibold text-[var(--k-t1)]">{dispatch.vehicle}</span>
                     <StatusChip status={dispatch.status} />
                   </span>
-                  <span className="mt-0.5 flex items-center gap-1 truncate text-[9.5px] k-faint">
+                  <span className="mt-0.5 flex items-center gap-1 truncate k-caption">
                     <MapPin size={9} /> {dispatch.from} → {dispatch.to}
                   </span>
                 </span>
-                <span className="k-mono shrink-0 text-[9px] text-[var(--k-t3)]">{dispatch.eta}</span>
+                <span className="k-mono shrink-0 text-[10.5px] font-medium text-[var(--k-t3)]">{dispatch.eta}</span>
               </button>
             ))}
           </div>
           <button
             onClick={() => navigate('fleet')}
-            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--k-line)] py-2 text-[10px] font-semibold text-[var(--k-t2)] transition-colors hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)]"
+            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--k-line)] py-2 text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-t2)] transition-colors hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)]"
           >
             Open dispatch board <ArrowRight size={11} />
           </button>
@@ -533,7 +552,7 @@ export const CommandDeckScreen: React.FC = () => {
             action={
               <button
                 onClick={() => navigate('projects')}
-                className="flex items-center gap-1 text-[10px] font-semibold text-[var(--k-cyan)] hover:underline"
+                className="flex items-center gap-1 text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-cyan)] hover:underline"
               >
                 All projects <ArrowUpRight size={11} />
               </button>
@@ -550,23 +569,23 @@ export const CommandDeckScreen: React.FC = () => {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="k-mono text-[8.5px] uppercase tracking-[0.14em] k-faint">{project.code}</div>
-                      <div className="mt-1 truncate text-[11.5px] font-semibold text-[var(--k-t1)]">{project.name}</div>
+                      <div className="k-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] k-faint">{project.code}</div>
+                      <div className="mt-1 truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--k-t1)]">{project.name}</div>
                     </div>
                     <StatusChip status={project.status} />
                   </div>
                   <div className="mt-3 flex items-end justify-between">
-                    <span className="k-num text-[19px] font-semibold leading-none text-[var(--k-t1)]">
+                    <span className="k-num text-[21px] font-bold leading-none text-[var(--k-t1)]">
                       {project.progress}%
                     </span>
-                    <span className="k-mono text-[8.5px] k-faint">{project.headcount} people</span>
+                    <span className="k-mono text-[10.5px] k-faint">{project.headcount} people</span>
                   </div>
                   <Progress
                     value={project.progress}
                     tone={project.status === 'delayed' ? 'rose' : project.status === 'at_risk' ? 'amber' : 'cyan'}
                     className="mt-2"
                   />
-                  <div className="mt-2.5 flex items-center gap-1.5 text-[9.5px] k-faint">
+                  <div className="mt-2.5 flex items-center gap-1.5 text-[11.5px] k-faint">
                     <CalendarDays size={10} />
                     <span className="truncate">{next ? next.title : 'Final handover'}</span>
                   </div>
@@ -590,11 +609,11 @@ export const CommandDeckScreen: React.FC = () => {
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[10.5px] font-semibold text-[var(--k-t1)]">{event.actor}</span>
-                    <span className="k-mono shrink-0 text-[8.5px] text-[var(--k-t3)]">{event.time}</span>
+                    <span className="text-[12.5px] font-semibold text-[var(--k-t1)]">{event.actor}</span>
+                    <span className="k-mono shrink-0 text-[10.5px] text-[var(--k-t3)]">{event.time}</span>
                   </div>
-                  <p className="mt-0.5 text-[10.5px] leading-snug k-muted">{event.action}</p>
-                  <span className="k-mono mt-0.5 block text-[8.5px] text-[var(--k-t4)]">{event.target}</span>
+                  <p className="mt-0.5 text-[12px] leading-snug k-muted">{event.action}</p>
+                  <span className="k-mono mt-0.5 block text-[10.5px] text-[var(--k-t3)]">{event.target}</span>
                 </div>
               </div>
             ))}
@@ -604,8 +623,8 @@ export const CommandDeckScreen: React.FC = () => {
             className="mt-3 flex w-full items-center justify-between rounded-xl border border-[var(--k-violet)]/20 bg-[var(--k-violet-soft)] px-3 py-2.5 text-left"
           >
             <span>
-              <span className="block text-[10px] font-semibold text-[var(--k-violet)]">Ask Flux what changed</span>
-              <span className="mt-0.5 block text-[9px] k-faint">The day, summarised from records</span>
+              <span className="block text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-violet)]">Ask Flux what changed</span>
+              <span className="mt-0.5 block text-[11px] k-faint">The day, summarised from records</span>
             </span>
             <Sparkles size={14} className="text-[var(--k-violet)]" />
           </button>

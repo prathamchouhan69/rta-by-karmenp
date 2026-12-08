@@ -22,7 +22,7 @@ Live mode is deliberately disabled until you supply and verify the Zoho OAuth cl
 
 1. Create a Zoho OAuth client for the correct data center and grant only the Books scopes needed by the workflows you plan to use.
 2. Generate an authorization grant and exchange it for a refresh token through the Zoho Accounts OAuth flow. Keep the client secret, grant, and refresh token out of source control, terminal recordings, and chat.
-3. Configure `apps/proxy/.env` for local live mode (this file is ignored by Git) or put the corresponding values in a deployment secret manager.
+3. For local live mode, copy `.env.zoho.example` to the repository root as `.env` and fill it in locally; the proxy dev command loads the root `.env`, which is ignored by Git. Never commit or send the completed file. For deployment, put the values in the host's secret manager instead.
 4. Set `HOST=0.0.0.0` only behind HTTPS and a trusted reverse proxy. Configure `APP_ORIGIN`, a unique `SETUP_CODE`, and a cryptographically random `SESSION_SECRET` of at least 32 bytes. `DATA_DIR` is for local practice/live development only; production must use PostgreSQL.
 5. Start the API and verify `/api/v1/health`, `/api/v1/organization`, and read-only resources first. Then complete `reports/zoho/LIVE_CHECKLIST.md` with a test record and the organization's approved cleanup policy.
 

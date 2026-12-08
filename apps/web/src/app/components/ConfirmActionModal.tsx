@@ -53,7 +53,7 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
 
         {pending.affectedItems.length > 0 ? (
           <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
-            <div className="k-eyebrow mb-2 !text-[8px]">Affected target{pending.affectedItems.length === 1 ? '' : 's'}</div>
+            <div className="k-eyebrow mb-2">Affected target{pending.affectedItems.length === 1 ? '' : 's'}</div>
             <ul className="max-h-36 space-y-1.5 overflow-y-auto text-[11.5px] text-[var(--k-t1)]">
               {pending.affectedItems.map((item, idx) => (
                 <li key={`${item}-${idx}`} className="flex items-center gap-2 truncate">

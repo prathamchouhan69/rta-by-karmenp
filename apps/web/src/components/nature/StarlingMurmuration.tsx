@@ -6,7 +6,7 @@ export const StarlingMurmuration: React.FC = () => {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h4 className="text-xs font-bold text-white">STARLING MURMURATION SWARM</h4>
-          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-500/30">
+          <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-500/30">
             Ref #12 Flocking Vectors
           </span>
         </div>
@@ -38,7 +38,7 @@ export const StarlingMurmuration: React.FC = () => {
             );
           })}
         </svg>
-        <span className="absolute bottom-2 right-2 text-[9px] font-mono text-slate-400">
+        <span className="absolute bottom-2 right-2 text-[10.5px] font-mono text-slate-400">
           Scale-free behavioral correlations (N=7 neighbors)
         </span>
       </div>

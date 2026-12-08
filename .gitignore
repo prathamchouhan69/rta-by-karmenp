@@ -1,9 +1,11 @@
 node_modules
+.expo/
 dist
 .env
 .env.*
 !.env.example
 !.env.production.example
+!.env.zoho.example
 coverage
 .tools
 .source

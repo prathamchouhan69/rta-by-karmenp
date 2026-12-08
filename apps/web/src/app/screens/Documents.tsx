@@ -350,7 +350,7 @@ export const DocumentsScreen: React.FC = () => {
                       return (
                         <span
                           key={idx}
-                          className="rounded px-2 py-0.5 text-[9.5px] font-bold"
+                          className="rounded px-2 py-0.5 text-[11px] font-bold"
                           style={{ backgroundColor: tok.hex, color: tok.textOnBadgeHex }}
                         >
                           {tag.icon} {tag.label}
@@ -359,7 +359,7 @@ export const DocumentsScreen: React.FC = () => {
                     })}
                     {evalRes.warnings.length > 0 && !evalRes.hasAnyRed ? (
                       <span
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[9.5px] font-bold"
+                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold"
                         style={{
                           backgroundColor: KARM_COLOR_TOKENS.amber.fillHex,
                           color: KARM_COLOR_TOKENS.amber.textOnFillHex,
@@ -472,7 +472,7 @@ export const DocumentsScreen: React.FC = () => {
                         </span>
                         <div className="min-w-0">
                           <div className="max-w-[240px] truncate text-[11px] font-semibold text-[var(--k-t1)]">{document.title}</div>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-[8.5px] k-faint">
+                          <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] k-faint">
                             <span className="k-mono">{document.reference}</span>
                             <span>·</span>
                             <span>{document.kind}</span>
@@ -481,12 +481,12 @@ export const DocumentsScreen: React.FC = () => {
                       </div>
                     </td>
                     <td className="text-[10px]">{document.party}</td>
-                    <td className="whitespace-nowrap text-[9.5px]">
+                    <td className="whitespace-nowrap text-[11px]">
                       {document.updated}
-                      <div className="mt-0.5 text-[8px] k-faint">{document.owner}</div>
+                      <div className="mt-0.5 text-[10.5px] k-faint">{document.owner}</div>
                     </td>
                     <td>
-                      <span className="k-mono rounded border border-[var(--k-line)] bg-[var(--k-inset)] px-1.5 py-0.5 text-[8.5px]">{document.version}</span>
+                      <span className="k-mono rounded border border-[var(--k-line)] bg-[var(--k-inset)] px-1.5 py-0.5 text-[10.5px]">{document.version}</span>
                     </td>
                     <td><StatusChip status={document.status} /></td>
                     <td className="text-right"><ArrowUpRight size={12} className="inline text-[var(--k-t4)]" /></td>
@@ -500,7 +500,7 @@ export const DocumentsScreen: React.FC = () => {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between border-t border-[var(--k-line)] px-4 py-3 text-[9.5px] k-faint">
+          <div className="flex items-center justify-between border-t border-[var(--k-line)] px-4 py-3 text-[11px] k-faint">
             <span>{filtered.length} documents · {counts[tab]} in this category</span>
             <span className="k-mono">Storage 42% of 50 GB</span>
           </div>
@@ -537,7 +537,7 @@ export const DocumentsScreen: React.FC = () => {
                   if (record) downloadDocumentSummary(record);
                 }}
               />
-              <div className="flex items-center justify-between border-t border-[var(--k-line)] px-4 py-3 text-[9.5px] k-faint">
+              <div className="flex items-center justify-between border-t border-[var(--k-line)] px-4 py-3 text-[11px] k-faint">
                 <span>{filtered.length} documents · {counts[tab]} in this category</span>
                 <span className="k-mono">Storage 42% of 50 GB</span>
               </div>
@@ -560,8 +560,8 @@ export const DocumentsScreen: React.FC = () => {
                     }}
                     className="flex items-center justify-between rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-2.5 py-1.5 text-left transition-colors hover:border-[var(--k-line-strong)]"
                   >
-                    <span className="text-[9.5px] text-[var(--k-t2)]">{kind}</span>
-                    <span className="k-mono text-[8.5px] k-faint">{count}</span>
+                    <span className="text-[11px] text-[var(--k-t2)]">{kind}</span>
+                    <span className="k-mono text-[10.5px] k-faint">{count}</span>
                   </button>
                 );
               })}
@@ -609,15 +609,15 @@ export const DocumentsScreen: React.FC = () => {
               <div className="flex items-start justify-between border-b border-[var(--k-line)] pb-4">
                 <div>
                   <div className="text-[15px] font-extrabold tracking-[-0.03em] text-[var(--k-t1)]">{docSystem.state.company.legalName}</div>
-                  <div className="mt-1 text-[8.5px] k-faint">{docSystem.state.company.footerAddress} · GSTIN {docSystem.state.company.gstin}</div>
+                  <div className="mt-1 text-[10.5px] k-faint">{docSystem.state.company.footerAddress} · GSTIN {docSystem.state.company.gstin}</div>
                 </div>
                 <div className="text-right">
-                  <div className="k-mono text-[8px] uppercase tracking-[0.14em] k-faint">{preview.kind}</div>
-                  <div className="mt-1 k-mono text-[9px] font-semibold text-[var(--k-t1)]">{preview.reference}</div>
+                  <div className="k-mono text-[10.5px] uppercase tracking-[0.14em] k-faint">{preview.kind}</div>
+                  <div className="mt-1 k-mono text-[11px] font-semibold text-[var(--k-t1)]">{preview.reference}</div>
                 </div>
               </div>
               <div className="mt-4">
-                <div className="k-eyebrow !text-[8px]">issued to</div>
+                <div className="k-eyebrow">issued to</div>
                 <div className="mt-1 text-[12px] font-semibold text-[var(--k-t1)]">{preview.party}</div>
               </div>
               <div className="mt-4 h-px bg-[var(--k-line)]" />
@@ -636,9 +636,9 @@ export const DocumentsScreen: React.FC = () => {
                 ))}
               </div>
               <div className="mt-4 rounded-lg border border-dashed border-[var(--k-line-strong)] p-3 text-center">
-                <div className="text-[9px] k-faint">Original PDF preview · generated from the workspace record</div>
+                <div className="k-caption">Original PDF preview · generated from the workspace record</div>
               </div>
-              <div className="mt-3 flex items-center justify-between text-[8px] k-faint">
+              <div className="mt-3 flex items-center justify-between text-[10.5px] k-faint">
                 <span>KARM · ṚTA OS 2.4</span>
                 <span className="k-mono">page 1 of 1</span>
               </div>
@@ -707,7 +707,7 @@ export const DocumentsScreen: React.FC = () => {
               className="k-input"
             />
           </div>
-          <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-[9.5px] leading-relaxed k-faint">
+          <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 k-fineprint">
             A draft is created locally. Numbering and tax fields are validated again in Zoho Books before the document is
             sent. Nothing is posted automatically.
           </div>

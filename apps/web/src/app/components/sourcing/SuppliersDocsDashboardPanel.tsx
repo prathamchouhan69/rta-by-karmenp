@@ -234,7 +234,7 @@ export const SuppliersDocsDashboardPanel: React.FC<Props> = ({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {kpiCards.map((card) => (
             <Panel key={card.label} className="p-4">
-              <div className="k-eyebrow !text-[8.5px]">{card.label}</div>
+              <div className="k-eyebrow">{card.label}</div>
               <div className="mt-2 k-num text-[24px] font-bold text-[var(--k-t1)]">{card.value}</div>
               <div className="mt-1 text-[10.5px] k-muted">{card.note}</div>
             </Panel>
@@ -383,7 +383,7 @@ export const SuppliersDocsDashboardPanel: React.FC<Props> = ({
         {rankedSuppliers.length > 0 ? (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[960px] text-left text-[11px]">
-              <thead className="border-b border-[var(--k-line)] text-[9.5px] uppercase tracking-wider k-faint">
+              <thead className="border-b border-[var(--k-line)] text-[11px] uppercase tracking-wider k-faint">
                 <tr>
                   <th className="py-2 pr-3">Supplier</th>
                   <th className="py-2 pr-3">Location</th>
@@ -409,17 +409,17 @@ export const SuppliersDocsDashboardPanel: React.FC<Props> = ({
                       </td>
                       <td className="py-2.5 pr-3">
                         <div>{[sup.city, sup.state].filter(Boolean).join(', ') || sup.country}</div>
-                        <div className="text-[9.5px] k-faint">{sup.isIndia ? 'India Priority' : sup.country}</div>
+                        <div className="text-[11px] k-faint">{sup.isIndia ? 'India Priority' : sup.country}</div>
                       </td>
                       <td className="py-2.5 pr-3">
                         <Chip tone={sup.verified ? 'cyan' : 'amber'}>{sup.verificationStatus}</Chip>
-                        {sup.gstin ? <div className="k-mono mt-1 text-[9.5px] k-faint">{sup.gstin}</div> : null}
+                        {sup.gstin ? <div className="k-mono mt-1 text-[11px] k-faint">{sup.gstin}</div> : null}
                       </td>
                       <td className="py-2.5 pr-3">
                         <div className="k-num font-bold text-[var(--k-cyan)]">
                           {sup.score?.overallScore !== null ? `${sup.score.overallScore}` : '—'}
                         </div>
-                        <div className="text-[9.5px] k-faint">{sup.score?.tier}</div>
+                        <div className="text-[11px] k-faint">{sup.score?.tier}</div>
                       </td>
                       <td className="py-2.5 pr-3 k-num">{sup.score?.breakdown?.priceCompetitiveness ?? '—'}</td>
                       <td className="py-2.5 pr-3 k-num">{sup.score?.breakdown?.productQuality ?? '—'}</td>

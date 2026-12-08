@@ -213,7 +213,7 @@ export const RearrangeableMetrics: React.FC<RearrangeableMetricsProps> = ({
                   )}
                   <div className="min-w-0">
                     <h3 className="k-title text-[14px] truncate text-[var(--k-t1)]">{metric.label}</h3>
-                    {metric.unit && <span className="k-label text-[9px] uppercase tracking-[0.12em]">{metric.unit}</span>}
+                    {metric.unit && <span className="k-label text-[11px] uppercase tracking-[0.12em]">{metric.unit}</span>}
                   </div>
                 </div>
                 <button className="p-1.5 rounded-lg bg-[var(--k-inset)] border border-[var(--k-line)] hover:border-[var(--k-cyan)] text-[var(--k-t3)] hover:text-[var(--k-cyan)] opacity-0 group-hover:opacity-100 transition-opacity" aria-label="More options">
@@ -237,7 +237,7 @@ export const RearrangeableMetrics: React.FC<RearrangeableMetricsProps> = ({
               </div>
 
               {metric.trend && (
-                <span className="k-label text-[9px] text-[var(--k-t3)]">{metric.trend}</span>
+                <span className="k-label text-[11px] text-[var(--k-t3)]">{metric.trend}</span>
               )}
 
               {metric.spark && metric.spark.length > 1 && (

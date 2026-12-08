@@ -124,7 +124,7 @@ export const PWAInstallButton: React.FC<{
         aria-label="Install ṚTA by KARM app"
       >
         <Download size={compact ? 13 : 15} className="text-[var(--k-cyan)]" />
-        <span>{compact ? 'Install app' : 'Install ṚTA KARM'}</span>
+        <span>{compact ? 'Install app' : 'Install ṚTA by KARM'}</span>
       </button>
 
       {guideOpen ? (

@@ -16,6 +16,8 @@ const idKeys = {
   doc_company: 'id',
   doc_records: 'id',
   doc_audit: 'id',
+  flux_command_state: 'id',
+  flux_command_audit: 'id',
 };
 const fingerprint = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 

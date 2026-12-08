@@ -34,7 +34,7 @@ const CashTooltip: React.FC<ChartTooltipProps> = ({ active, payload, label }) =>
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] px-3 py-2 shadow-xl">
-      <div className="k-mono mb-1 text-[8px] uppercase tracking-[0.14em] text-[var(--k-t3)]">{label} 2026</div>
+      <div className="k-mono mb-1 text-[10.5px] uppercase tracking-[0.14em] text-[var(--k-t3)]">{label} 2026</div>
       {payload.map((entry, index) => (
         <div key={`${String(entry.name)}-${index}`} className="flex items-center justify-between gap-4 text-[10px]">
           <span className="flex items-center gap-1.5 text-[var(--k-t2)]">
@@ -52,7 +52,7 @@ const RevenueTooltip: React.FC<ChartTooltipProps> = ({ active, payload, label })
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] px-3 py-2 shadow-xl">
-      <div className="k-mono mb-1 text-[8px] uppercase tracking-[0.14em] text-[var(--k-t3)]">{label}</div>
+      <div className="k-mono mb-1 text-[10.5px] uppercase tracking-[0.14em] text-[var(--k-t3)]">{label}</div>
       {payload.map((entry, index) => (
         <div key={`${String(entry.name)}-${index}`} className="flex items-center justify-between gap-4 text-[10px]">
           <span className="text-[var(--k-t2)]">{entry.name === 'revenue' ? 'Billed' : 'Target'}</span>
@@ -67,7 +67,7 @@ const SCurveTooltip: React.FC<ChartTooltipProps> = ({ active, payload, label }) 
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] px-3 py-2 shadow-xl">
-      <div className="k-mono mb-1 text-[8px] uppercase tracking-[0.14em] text-[var(--k-t3)]">{label}</div>
+      <div className="k-mono mb-1 text-[10.5px] uppercase tracking-[0.14em] text-[var(--k-t3)]">{label}</div>
       {payload.map((entry, index) => (
         <div key={`${String(entry.name)}-${index}`} className="flex items-center justify-between gap-4 text-[10px]">
           <span className="text-[var(--k-t2)]">{entry.name === 'planned' ? 'Planned' : 'Earned'}</span>
@@ -207,9 +207,9 @@ export const DottedArcDonut: React.FC<{
           ))}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <div className="k-eyebrow !text-[8px]">open AR</div>
+          <div className="k-eyebrow">open AR</div>
           <div className="k-number-hero mt-1 text-[25px] text-[var(--k-t1)]">{total}</div>
-          <div className="mt-1 text-[9px] text-[var(--k-t3)]">{caption}</div>
+          <div className="mt-1 text-[11px] text-[var(--k-t3)]">{caption}</div>
         </div>
       </div>
       <div className="w-full space-y-2.5">
@@ -273,7 +273,7 @@ export const DispatchMap: React.FC<{ className?: string; height?: number }> = ({
     </svg>
     <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-white/10 bg-black/45 px-2 py-1 backdrop-blur">
       <span className="h-1.5 w-1.5 rounded-full bg-[#22d3ee] shadow-[0_0_8px_#22d3ee]" />
-      <span className="k-mono text-[8px] uppercase tracking-[0.14em] text-[#a7a4b4]">live corridor</span>
+      <span className="k-mono text-[10.5px] uppercase tracking-[0.14em] text-[#a7a4b4]">live corridor</span>
     </div>
   </div>
 );
