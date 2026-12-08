@@ -7,6 +7,7 @@ import type {
   TermsPreset,
 } from '@karm/shared';
 import type {
+  BankLine,
   LedgerBill,
   LedgerInvoice,
   InvoiceStatus,
@@ -63,6 +64,7 @@ export interface RawInvoice {
   total?: string;
   balance?: string;
   sub_total?: string;
+  tax_total?: string;
   currency_symbol?: string;
   reference_number?: string;
   place_of_supply?: string;
@@ -114,6 +116,91 @@ export interface RawBill {
   category?: string;
 }
 
+export interface RawCustomerPayment {
+  payment_id?: string;
+  payment_number?: string;
+  date?: string;
+  amount?: string;
+  customer_name?: string;
+  account_name?: string;
+  invoice_numbers?: string;
+  reference_number?: string;
+  payment_mode?: string;
+}
+
+export interface RawVendorPayment {
+  payment_id?: string;
+  payment_number?: string;
+  date?: string;
+  amount?: string;
+  vendor_name?: string;
+  account_name?: string;
+  bill_numbers?: string;
+  reference_number?: string;
+  payment_mode?: string;
+}
+
+export interface RawBankTransaction {
+  transaction_id?: string;
+  date?: string;
+  amount?: string;
+  transaction_type?: string;
+  transaction_type_formatted?: string;
+  status?: string;
+  account_name?: string;
+  payee?: string;
+  reference_number?: string;
+  description?: string;
+  debit_or_credit?: string;
+  reconcile_status?: string;
+  offset_account_name?: string;
+  customer_name?: string;
+  vendor_name?: string;
+}
+
+export interface LiveSummaryLine {
+  name: string;
+  total: string;
+}
+
+export interface LiveSummary {
+  mode: string;
+  available: boolean;
+  message?: string;
+  asOf: string;
+  period: {
+    from: string;
+    to: string;
+    asOf: string;
+    fy: string;
+  };
+  cash: { value: string; cash: string; bank: string; source: string } | null;
+  receivables: { value: string; source: string } | null;
+  payables: { value: string; source: string };
+  billings: { value: string; label: string; source: string } | null;
+  netProfit: { value: string; source: string } | null;
+  gst: { net: string; label: string; lines: LiveSummaryLine[]; source: string } | null;
+  bankAccounts: Array<{
+    id: string;
+    name: string;
+    number: string;
+    type: string;
+    currency: string;
+    balance: string;
+  }>;
+  reports: {
+    profitAndLoss: LiveSummaryLine[];
+    balanceSheet: LiveSummaryLine[];
+    cashflow: {
+      beginning: string | null;
+      netChange: string | null;
+      ending: string | null;
+    };
+  };
+  warnings: string[];
+  fetchedAt: string;
+}
+
 export interface RawTask {
   task_id?: string;
   title?: string;
@@ -159,7 +246,15 @@ export interface FluxBriefing {
     goals?: number;
     openTasks?: number;
   };
-  attention?: Array<{ title?: string; detail?: string; severity?: string }>;
+  attention?: Array<{
+    kind?: string;
+    title?: string;
+    detail?: string;
+    severity?: string;
+    source?: string;
+    action?: string;
+    recordId?: string;
+  }>;
   health?: { score?: number; riskLevel?: string; summary?: string; nextBestAction?: string };
   sources?: Array<{ name?: string; records?: number; scope?: string }>;
 }
@@ -266,6 +361,22 @@ export const api = {
 
   bills(): Promise<RawBill[]> {
     return request<RawBill[]>('/bills?per_page=200');
+  },
+
+  summary(): Promise<LiveSummary> {
+    return request<LiveSummary>('/zoho-summary');
+  },
+
+  customerPayments(): Promise<RawCustomerPayment[]> {
+    return request<RawCustomerPayment[]>('/customerpayments?per_page=200');
+  },
+
+  vendorPayments(): Promise<RawVendorPayment[]> {
+    return request<RawVendorPayment[]>('/vendorpayments?per_page=200');
+  },
+
+  bankTransactions(): Promise<RawBankTransaction[]> {
+    return request<RawBankTransaction[]>('/banktransactions?per_page=200');
   },
 
   tasks(): Promise<RawTask[]> {
@@ -746,6 +857,8 @@ export function liveInvoiceToRecord(
     project: invoice.reference_number || 'Zoho Books',
     gstin: contact?.gstin || '—',
     placeOfSupply: invoice.place_of_supply || '—',
+    ...(invoice.sub_total ? { subTotal: invoice.sub_total } : {}),
+    ...(invoice.tax_total ? { taxTotal: invoice.tax_total } : {}),
     lines: (invoice.line_items ?? []).map((line) => {
       const item = line.item_id ? items.get(line.item_id) : undefined;
       return {
@@ -775,12 +888,45 @@ export function liveBillToRecord(bill: RawBill): LedgerBill {
   };
 }
 
+export function liveBankTransactionToRecord(transaction: RawBankTransaction): BankLine {
+  const reconcile = String(transaction.reconcile_status || '').toLowerCase();
+  const rawStatus = String(transaction.status || '').toLowerCase();
+  const status: BankLine['status'] = reconcile === 'reconciled' || rawStatus === 'reconciled'
+    ? 'reconciled'
+    : rawStatus === 'matched'
+      ? 'matched'
+      : 'unreconciled';
+  return {
+    id: transaction.transaction_id || `bank-${transaction.date || ''}-${Math.random().toString(36).slice(2)}`,
+    date: transaction.date || new Date().toISOString().slice(0, 10),
+    account: transaction.account_name || 'Zoho bank account',
+    party: transaction.payee
+      || transaction.customer_name
+      || transaction.vendor_name
+      || transaction.offset_account_name
+      || transaction.transaction_type_formatted
+      || 'Bank transaction',
+    reference: transaction.reference_number
+      || transaction.description
+      || transaction.transaction_type_formatted
+      || transaction.transaction_id
+      || '—',
+    direction: transaction.debit_or_credit === 'debit' ? 'credit' : 'debit',
+    amount: transaction.amount || '0',
+    status,
+  };
+}
+
 export interface LiveWorkspacePayload {
   organization: Organization;
+  summary: LiveSummary | null;
   invoices: LedgerInvoice[];
   bills: LedgerBill[];
+  bank: BankLine[];
   contacts: RawContact[];
   items: RawItem[];
+  customerPayments: RawCustomerPayment[];
+  vendorPayments: RawVendorPayment[];
   tasks: RawTask[];
   goals: RawGoal[];
   briefing: FluxBriefing | null;
@@ -789,11 +935,27 @@ export interface LiveWorkspacePayload {
 
 export async function loadLiveWorkspace(): Promise<LiveWorkspacePayload> {
   const organization = await api.organization();
-  const [rawInvoices, rawBills, rawContacts, rawItems, tasks, goals, briefing] = await Promise.all([
+  const [
+    summary,
+    rawInvoices,
+    rawBills,
+    rawContacts,
+    rawItems,
+    rawCustomerPayments,
+    rawVendorPayments,
+    rawBankTransactions,
+    tasks,
+    goals,
+    briefing,
+  ] = await Promise.all([
+    api.summary().catch(() => null),
     api.invoices().catch(() => [] as RawInvoice[]),
     api.bills().catch(() => [] as RawBill[]),
     api.contacts().catch(() => [] as RawContact[]),
     api.items().catch(() => [] as RawItem[]),
+    api.customerPayments().catch(() => [] as RawCustomerPayment[]),
+    api.vendorPayments().catch(() => [] as RawVendorPayment[]),
+    api.bankTransactions().catch(() => [] as RawBankTransaction[]),
     api.tasks().catch(() => [] as RawTask[]),
     api.goals().catch(() => [] as RawGoal[]),
     api.briefing().catch(() => null),
@@ -806,10 +968,16 @@ export async function loadLiveWorkspace(): Promise<LiveWorkspacePayload> {
 
   return {
     organization,
+    summary,
     invoices: rawInvoices.map((invoice) => liveInvoiceToRecord(invoice, contactMap, itemMap)),
     bills: rawBills.map(liveBillToRecord),
+    bank: rawBankTransactions
+      .map(liveBankTransactionToRecord)
+      .sort((a, b) => b.date.localeCompare(a.date)),
     contacts: rawContacts,
     items: rawItems,
+    customerPayments: rawCustomerPayments,
+    vendorPayments: rawVendorPayments,
     tasks,
     goals,
     briefing,

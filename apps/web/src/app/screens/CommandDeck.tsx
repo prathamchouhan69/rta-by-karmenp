@@ -54,6 +54,10 @@ export const CommandDeckScreen: React.FC = () => {
   );
   const insight = snapshot.insights[0];
   const overdueValue = overdue.reduce((sum, invoice) => sum + Number.parseFloat(invoice.balance || '0'), 0);
+  const latestCashflow = snapshot.cashflow[snapshot.cashflow.length - 1];
+  const cashKpi = snapshot.kpis.find((kpi) => kpi.id === 'cash');
+  const receivablesKpi = snapshot.kpis.find((kpi) => kpi.id === 'receivables');
+  const focusInvoice = overdue[0];
   const activeDispatches = snapshot.dispatches.filter((dispatch) => dispatch.status !== 'delivered');
   const criticalGates = snapshot.gates.filter((gate) => gate.severity === 'critical');
 
@@ -260,10 +264,12 @@ export const CommandDeckScreen: React.FC = () => {
               },
               {
                 step: '02',
-                title: 'Call Apex Infra commercial head',
-                detail: '₹18,400 · 14 days past due · health 38',
+                title: focusInvoice ? `Follow up ${focusInvoice.customer}` : 'Review open receivables',
+                detail: focusInvoice
+                  ? `${inrCompact(focusInvoice.balance)} · ${dueLabel(focusInvoice.dueDate)}`
+                  : 'No overdue invoices in the current Zoho ledger',
                 tone: 'amber' as Tone,
-                action: () => navigate('clients'),
+                action: () => navigate('money', { sub: 'invoices' }),
                 icon: Wallet,
               },
               {
@@ -322,7 +328,7 @@ export const CommandDeckScreen: React.FC = () => {
           <SectionHead
             eyebrow="Liquidity"
             title="Cash in, cash out, net position."
-            subtitle="Eight months of operating flow. Values in lakhs; Zoho Books remains the ledger of record."
+            subtitle={`${snapshot.cashflow.length} months of Zoho operating flow. Values in lakhs; Zoho Books remains the ledger of record.`}
             action={
               <button
                 onClick={() => navigate('money', { sub: 'reports' })}
@@ -344,20 +350,28 @@ export const CommandDeckScreen: React.FC = () => {
             </span>
           </div>
           <div className="mt-2">
-            <CashFlowArea data={snapshot.cashflow} height={238} />
+            {snapshot.cashflow.length ? (
+              <CashFlowArea data={snapshot.cashflow} height={238} />
+            ) : (
+              <div className="flex h-[238px] items-center justify-center rounded-xl border border-dashed border-[var(--k-line)] px-6 text-center text-[11px] k-faint">
+                No customer or vendor payments were posted in Zoho for the current period.
+              </div>
+            )}
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[var(--k-line)] pt-3.5">
             <div>
-              <div className="k-eyebrow">November net</div>
-              <div className="mt-1 k-num text-[16px] font-bold text-[var(--k-cyan)]">₹68.0 L</div>
+              <div className="k-eyebrow">{latestCashflow?.month ?? 'Latest'} net</div>
+              <div className="mt-1 k-num text-[16px] font-bold text-[var(--k-cyan)]">
+                {latestCashflow ? `₹${latestCashflow.net.toFixed(2)} L` : '—'}
+              </div>
             </div>
             <div>
-              <div className="k-eyebrow">Runway</div>
-              <div className="mt-1 k-num text-[16px] font-bold text-[var(--k-t1)]">7.4 months</div>
+              <div className="k-eyebrow">Cash &amp; bank</div>
+              <div className="mt-1 k-num text-[16px] font-bold text-[var(--k-t1)]">{cashKpi?.value ?? '—'}</div>
             </div>
             <div>
-              <div className="k-eyebrow">Collections</div>
-              <div className="mt-1 k-num text-[16px] font-bold text-[var(--k-t1)]">82.4%</div>
+              <div className="k-eyebrow">Open AR</div>
+              <div className="mt-1 k-num text-[16px] font-bold text-[var(--k-t1)]">{receivablesKpi?.value ?? '—'}</div>
             </div>
           </div>
         </Panel>
@@ -376,7 +390,7 @@ export const CommandDeckScreen: React.FC = () => {
             <DottedArcDonut
               data={snapshot.receivables}
               total={inrCompact(snapshot.receivables.reduce((sum, item) => sum + item.value, 0))}
-              caption={`${snapshot.invoices.filter((invoice) => hasOpenBalance(invoice.balance)).length} open invoices`}
+              caption={`${snapshot.invoices.filter((invoice) => invoice.status !== 'draft' && invoice.status !== 'paid' && invoice.status !== 'void' && hasOpenBalance(invoice.balance)).length} open invoices`}
             />
           </div>
           <div className="mt-4 flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5">
@@ -462,7 +476,12 @@ export const CommandDeckScreen: React.FC = () => {
             </span>
             <button
               onClick={() => {
-                notify('Reminder drafted for the three past-due accounts.', 'info');
+                notify(
+                  overdue.length > 0
+                    ? `Reminder drafted for ${overdue.length} past-due account${overdue.length === 1 ? '' : 's'}.`
+                    : 'No overdue invoices to remind.',
+                  'info',
+                );
                 navigate('flux');
               }}
               className="flex items-center gap-1 text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-amber)] hover:underline"

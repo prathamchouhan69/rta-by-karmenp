@@ -13,17 +13,23 @@ import {
   api,
   isSubstantiveInvoice,
   loadLiveWorkspace,
+  type FluxBriefing,
+  type LiveSummary,
   type LiveWorkspacePayload,
+  type RawCustomerPayment,
+  type RawVendorPayment,
 } from './api';
 import { useAuth } from './auth';
 import { getFirebaseUser } from '../lib/firebase';
-import { timeStamp } from './format';
+import { inr, inrCompact, timeStamp } from './format';
 import type {
   ClientRecord,
   DocumentRecord,
   FleetUnit,
+  FluxInsight,
   FluxMessage,
   GateItem,
+  Kpi,
   LedgerInvoice,
   MaterialStock,
   ProjectSite,
@@ -222,6 +228,353 @@ function nowLabel(): string {
   return `${timeStamp()} IST`;
 }
 
+const AGING_BUCKETS = [
+  { name: '0–30 days', color: '#22d3ee', maxDays: 30 },
+  { name: '31–60 days', color: '#a78bfa', maxDays: 60 },
+  { name: '61–90 days', color: '#fbbf24', maxDays: 90 },
+  { name: '90+ days', color: '#fb7185', maxDays: Number.POSITIVE_INFINITY },
+];
+
+function amountOf(value: string | number | undefined): number {
+  const numeric = typeof value === 'number' ? value : Number.parseFloat(value || '0');
+  return Number.isFinite(numeric) ? numeric : 0;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function compactMoney(value: string | number): string {
+  const numeric = amountOf(value);
+  return Math.abs(numeric) >= 100000 ? inrCompact(numeric) : inr(numeric);
+}
+
+function monthKeyOf(date: string): string {
+  return date.slice(0, 7);
+}
+
+function monthShortOf(key: string): string {
+  const [year, month] = key.split('-').map(Number);
+  if (!year || !month) return key;
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-IN', {
+    month: 'short',
+    timeZone: 'UTC',
+  });
+}
+
+function monthInPeriod(key: string, period?: LiveSummary['period']): boolean {
+  if (!period) return true;
+  return key >= period.from.slice(0, 7) && key <= period.to.slice(0, 7);
+}
+
+function buildRevenueSeries(
+  invoices: LedgerInvoice[],
+  period?: LiveSummary['period'],
+): WorkspaceSnapshot['revenue'] {
+  const totals = new Map<string, number>();
+  for (const invoice of invoices) {
+    if (invoice.status === 'draft' || invoice.status === 'void') continue;
+    const key = monthKeyOf(invoice.date);
+    if (!key || !monthInPeriod(key, period)) continue;
+    totals.set(key, (totals.get(key) ?? 0) + amountOf(invoice.amount));
+  }
+  return [...totals.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, total]) => ({
+      month: monthShortOf(key),
+      revenue: round2(total / 100000),
+      target: 0,
+    }));
+}
+
+function buildCashflowSeries(
+  customerPayments: RawCustomerPayment[],
+  vendorPayments: RawVendorPayment[],
+  period?: LiveSummary['period'],
+): WorkspaceSnapshot['cashflow'] {
+  const inflow = new Map<string, number>();
+  const outflow = new Map<string, number>();
+  for (const payment of customerPayments) {
+    const key = monthKeyOf(payment.date || '');
+    if (!key || !monthInPeriod(key, period)) continue;
+    inflow.set(key, (inflow.get(key) ?? 0) + amountOf(payment.amount));
+  }
+  for (const payment of vendorPayments) {
+    const key = monthKeyOf(payment.date || '');
+    if (!key || !monthInPeriod(key, period)) continue;
+    outflow.set(key, (outflow.get(key) ?? 0) + amountOf(payment.amount));
+  }
+  const keys = [...new Set([...inflow.keys(), ...outflow.keys()])].sort();
+  return keys.map((key) => {
+    const inflowValue = round2((inflow.get(key) ?? 0) / 100000);
+    const outflowValue = round2((outflow.get(key) ?? 0) / 100000);
+    return {
+      month: monthShortOf(key),
+      inflow: inflowValue,
+      outflow: outflowValue,
+      net: round2(inflowValue - outflowValue),
+    };
+  });
+}
+
+function buildReceivableAging(
+  invoices: LedgerInvoice[],
+  asOf: string,
+): WorkspaceSnapshot['receivables'] {
+  const values = AGING_BUCKETS.map(() => 0);
+  const asOfTime = Date.parse(asOf);
+  for (const invoice of invoices) {
+    if (invoice.status === 'draft' || invoice.status === 'paid' || invoice.status === 'void') continue;
+    const balance = amountOf(invoice.balance);
+    if (balance <= 0) continue;
+    const dueTime = Date.parse(invoice.dueDate || invoice.date);
+    const days = Number.isFinite(dueTime) && Number.isFinite(asOfTime)
+      ? Math.floor((asOfTime - dueTime) / 86400000)
+      : 0;
+    const index = AGING_BUCKETS.findIndex((bucket) => days <= bucket.maxDays);
+    values[index === -1 ? values.length - 1 : index] += balance;
+  }
+  return AGING_BUCKETS.map((bucket, index) => ({
+    name: bucket.name,
+    value: round2(values[index] ?? 0),
+    color: bucket.color,
+  }));
+}
+
+function unavailableKpi(kpi: Kpi, caption: string): Kpi {
+  return {
+    ...kpi,
+    value: '—',
+    raw: 0,
+    delta: 'Not available',
+    direction: 'flat',
+    caption,
+    spark: [],
+  };
+}
+
+function applyLiveSummaryKpis(
+  kpis: Kpi[],
+  summary: LiveSummary,
+  revenueSeries: WorkspaceSnapshot['revenue'],
+): Kpi[] {
+  const fy = summary.period.fy;
+  return kpis.map((kpi) => {
+    if (kpi.id === 'cash') {
+      if (!summary.cash) return unavailableKpi(kpi, 'Zoho balance sheet did not return a cash balance.');
+      const value = amountOf(summary.cash.value);
+      const accountCount = summary.bankAccounts.length;
+      return {
+        ...kpi,
+        label: 'Cash & bank',
+        value: compactMoney(value),
+        raw: value,
+        delta: `${accountCount} Zoho bank account${accountCount === 1 ? '' : 's'}`,
+        direction: 'flat',
+        caption: `${summary.cash.source} · ${fy}`,
+        spark: [],
+      };
+    }
+    if (kpi.id === 'receivables') {
+      if (!summary.receivables) return unavailableKpi(kpi, 'Zoho balance sheet did not return receivables.');
+      const value = amountOf(summary.receivables.value);
+      return {
+        ...kpi,
+        label: 'Receivables',
+        value: compactMoney(value),
+        raw: value,
+        delta: value > 0 ? `${inrCompact(value)} open` : 'No open receivable',
+        direction: 'flat',
+        caption: `${summary.receivables.source} · ${fy}`,
+        spark: [],
+      };
+    }
+    if (kpi.id === 'revenue') {
+      if (!summary.billings) return unavailableKpi(kpi, 'Zoho profit & loss did not return sales.');
+      const value = amountOf(summary.billings.value);
+      return {
+        ...kpi,
+        label: `Sales · ${fy}`,
+        value: compactMoney(value),
+        raw: value,
+        delta: summary.billings.label,
+        direction: 'up',
+        caption: `${summary.billings.source} · ${fy}`,
+        spark: revenueSeries.map((row) => row.revenue),
+      };
+    }
+    if (kpi.id === 'gst') {
+      if (!summary.gst) return unavailableKpi(kpi, 'Zoho balance sheet did not return GST ledgers.');
+      const value = amountOf(summary.gst.net);
+      return {
+        ...kpi,
+        label: 'GST position',
+        value: inr(value),
+        raw: value,
+        delta: summary.gst.label,
+        direction: value <= 0 ? 'down' : 'up',
+        caption: `${summary.gst.source} · net GST ledgers`,
+        spark: [],
+      };
+    }
+    return kpi;
+  });
+}
+
+function applyInvoiceFallbackKpis(
+  kpis: Kpi[],
+  invoices: LedgerInvoice[],
+  bills: WorkspaceSnapshot['bills'],
+): Kpi[] {
+  const billed = invoices
+    .filter((invoice) => invoice.status !== 'draft' && invoice.status !== 'void')
+    .reduce((sum, invoice) => sum + amountOf(invoice.amount), 0);
+  const open = invoices
+    .filter((invoice) => invoice.status !== 'draft' && invoice.status !== 'paid' && invoice.status !== 'void')
+    .reduce((sum, invoice) => sum + amountOf(invoice.balance), 0);
+  const payable = bills
+    .filter((bill) => bill.status !== 'paid')
+    .reduce((sum, bill) => sum + amountOf(bill.balance), 0);
+  return kpis.map((kpi) => {
+    if (kpi.id === 'cash') return unavailableKpi(kpi, 'Live cash summary is unavailable from Zoho.');
+    if (kpi.id === 'receivables') {
+      return {
+        ...kpi,
+        value: compactMoney(open),
+        raw: open,
+        delta: open > 0 ? 'Computed from Zoho invoices' : 'No open receivable',
+        direction: 'flat',
+        caption: `Zoho invoices · payables ${compactMoney(payable)}`,
+        spark: [],
+      };
+    }
+    if (kpi.id === 'revenue') {
+      return {
+        ...kpi,
+        label: 'Sales · invoices',
+        value: compactMoney(billed),
+        raw: billed,
+        delta: 'Computed from Zoho invoices',
+        direction: 'up',
+        caption: 'Live summary unavailable; invoice records only.',
+        spark: [],
+      };
+    }
+    return unavailableKpi(kpi, 'Live GST summary is unavailable from Zoho.');
+  });
+}
+
+function briefingTone(riskLevel?: string): FluxInsight['tone'] {
+  const level = (riskLevel ?? '').toLowerCase();
+  if (level === 'critical') return 'rose';
+  if (level === 'high') return 'amber';
+  if (level === 'medium') return 'violet';
+  return 'cyan';
+}
+
+function briefingToInsights(
+  briefing: FluxBriefing | null,
+  summary: LiveSummary | null,
+): FluxInsight[] {
+  if (!briefing) {
+    if (!summary) {
+      return [
+        {
+          id: 'flux-live-unavailable',
+          question: 'What needs my attention before 11am?',
+          answer: 'The live briefing and Zoho summary are both unavailable in this sync. Nothing here is inferred from demo records.',
+          confidence: 'low',
+          evidence: ['Live sources unavailable'],
+          action: 'Retry the workspace sync',
+          tone: 'neutral',
+        },
+      ];
+    }
+    const cash = summary.cash ? compactMoney(summary.cash.value) : '—';
+    const sales = summary.billings ? compactMoney(summary.billings.value) : '—';
+    const gst = summary.gst ? `${summary.gst.label} ${inr(summary.gst.net)}` : '—';
+    return [
+      {
+        id: 'flux-live-summary',
+        question: 'What is the live financial position?',
+        answer: `Zoho Books reports ${cash} cash and bank, ${sales} operating income, and GST at ${gst} for ${summary.period.fy}. Open receivables are ${summary.receivables ? inr(summary.receivables.value) : '—'}.`,
+        confidence: 'high',
+        evidence: [
+          summary.cash?.source ?? 'Zoho Books',
+          summary.billings?.source ?? 'Zoho profit & loss',
+          summary.period.fy,
+        ],
+        action: 'Review the live ledger in Money',
+        tone: 'cyan',
+      },
+    ];
+  }
+
+  const health = briefing.health;
+  const counts = briefing.counts;
+  const attention = briefing.attention ?? [];
+  const evidence: string[] = [];
+  if (counts) {
+    evidence.push(`${counts.invoices ?? 0} invoices in Zoho`);
+    evidence.push(`${counts.overdueInvoices ?? 0} overdue`);
+    if (counts.openTasks !== undefined) evidence.push(`${counts.openTasks} open tasks`);
+  }
+  for (const source of briefing.sources ?? []) {
+    if (source.name && source.records !== undefined && source.name !== 'KARM goals' && source.name !== 'KARM tasks') {
+      evidence.push(`${source.name} · ${source.records} records`);
+      break;
+    }
+  }
+
+  const answerParts: string[] = [];
+  if (health?.summary) {
+    answerParts.push(health.summary);
+  } else if (attention.length > 0) {
+    answerParts.push(
+      attention
+        .slice(0, 3)
+        .map((item) => [item.title, item.detail].filter(Boolean).join(' · '))
+        .join(' '),
+    );
+  }
+  if (health?.nextBestAction) answerParts.push(`Next: ${health.nextBestAction}`);
+  if (answerParts.length === 0) {
+    answerParts.push('Flux is reading the live Zoho ledger and local operating records; no blockers were found in this sync.');
+  }
+
+  const score = health?.score;
+  const confidence: FluxInsight['confidence'] =
+    score === undefined ? 'medium' : score >= 70 ? 'high' : score >= 40 ? 'medium' : 'low';
+
+  const insights: FluxInsight[] = [
+    {
+      id: 'flux-live-briefing',
+      question: 'What needs my attention before 11am?',
+      answer: answerParts.join(' '),
+      confidence,
+      evidence: evidence.length > 0 ? evidence : ['Zoho Books'],
+      action: health?.nextBestAction ?? 'Review the live ledger',
+      tone: briefingTone(health?.riskLevel),
+    },
+  ];
+
+  for (const [index, item] of attention.slice(0, 3).entries()) {
+    insights.push({
+      id: `flux-live-attention-${index}`,
+      question: item.title ?? 'What needs attention?',
+      answer:
+        [item.detail, item.action].filter(Boolean).join(' — ')
+        || 'Review this record in the live workspace.',
+      confidence: 'high',
+      evidence: [item.source ?? 'Flux attention'],
+      action: item.action ?? 'Open the record',
+      tone: item.severity === 'critical' ? 'rose' : item.severity === 'high' ? 'amber' : 'violet',
+    });
+  }
+
+  return insights;
+}
+
 function makeAssistantMessage(
   content: string,
   confidence: FluxMessage['confidence'] = 'medium',
@@ -369,7 +722,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const payload = await loadLiveWorkspace();
       setLive(payload);
       const usableInvoices = payload.invoices.filter(isSubstantiveInvoice);
-      const connected = usableInvoices.length > 0;
+      const summary = payload.summary?.available ? payload.summary : null;
+      const connected = Boolean(summary) || usableInvoices.length > 0
+        || payload.bills.length > 0 || payload.bank.length > 0;
       setLedgerConnected(connected);
 
       const nextBase: WorkspaceSnapshot = {
@@ -379,27 +734,32 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         syncedAt: nowLabel(),
         references: REFERENCES,
       };
-      if (connected) {
-        nextBase.invoices = usableInvoices;
-        nextBase.kpis = nextBase.kpis.map((kpi) => {
-          if (kpi.id !== 'receivables') return kpi;
-          const overdue = usableInvoices
-            .filter((invoice) => invoice.status === 'overdue')
-            .reduce((sum, invoice) => sum + Number.parseFloat(invoice.balance || '0'), 0);
-          return {
-            ...kpi,
-            caption: `${usableInvoices.length} invoices from Zoho Books`,
-            delta: overdue > 0 ? `₹${(overdue / 100000).toFixed(1)} L overdue` : 'No overdue balance',
-          };
-        });
-      }
-      if (payload.bills.length > 0) nextBase.bills = payload.bills;
+      nextBase.invoices = usableInvoices;
+      nextBase.bills = payload.bills;
+      nextBase.bank = payload.bank;
+
+      const revenueSeries = buildRevenueSeries(usableInvoices, summary?.period);
+      const cashflowSeries = buildCashflowSeries(
+        payload.customerPayments,
+        payload.vendorPayments,
+        summary?.period,
+      );
+      nextBase.revenue = revenueSeries;
+      nextBase.cashflow = cashflowSeries;
+      nextBase.receivables = buildReceivableAging(
+        usableInvoices,
+        summary?.asOf ?? new Date().toISOString().slice(0, 10),
+      );
+      nextBase.kpis = summary
+        ? applyLiveSummaryKpis(nextBase.kpis, summary, revenueSeries)
+        : applyInvoiceFallbackKpis(nextBase.kpis, usableInvoices, payload.bills);
+      nextBase.insights = briefingToInsights(payload.briefing, summary);
 
       const hydrated = await hydrateFromPostgres(nextBase);
       setSnapshot(hydrated);
       notify(
         connected
-          ? `Zoho Books & PostgreSQL synced · ${usableInvoices.length} invoices loaded.`
+          ? `Zoho Books synced · ${usableInvoices.length} invoices · ${payload.bank.length} bank transactions.`
           : 'PostgreSQL workspace synced cleanly.',
         connected ? 'success' : 'info',
       );

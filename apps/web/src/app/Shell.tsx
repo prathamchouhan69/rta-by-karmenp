@@ -583,11 +583,12 @@ const NotificationsPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ 
 
 const LiveTicker: React.FC = () => {
   const { snapshot, source } = useWorkspace();
+  const [cashKpi, receivablesKpi, revenueKpi, gstKpi] = snapshot.kpis;
   const items = [
-    `CASH ${snapshot.kpis[0]?.value ?? '—'}`,
-    `RECEIVABLES ${snapshot.kpis[1]?.value ?? '—'}`,
-    `BILLINGS ${snapshot.kpis[2]?.value ?? '—'}`,
-    `GST ${snapshot.kpis[3]?.value ?? '—'} · DUE 20 DEC`,
+    cashKpi ? `${cashKpi.label.toUpperCase()} ${cashKpi.value}` : 'CASH —',
+    receivablesKpi ? `${receivablesKpi.label.toUpperCase()} ${receivablesKpi.value}` : 'RECEIVABLES —',
+    revenueKpi ? `${revenueKpi.label.toUpperCase()} ${revenueKpi.value}` : 'SALES —',
+    gstKpi ? `${gstKpi.label.toUpperCase()} ${gstKpi.value} · ${gstKpi.delta.toUpperCase()}` : 'GST —',
     `${snapshot.dispatches.filter((dispatch) => dispatch.status === 'in_transit').length} CONSIGNMENTS IN TRANSIT`,
     `${snapshot.projects.length} LIVE SITES`,
     `${snapshot.gates.filter((gate) => gate.severity === 'critical').length} CRITICAL GATES`,

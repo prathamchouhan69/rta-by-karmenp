@@ -57,6 +57,71 @@ const reports = {
   agedpayables: 'reports/agedpayables',
   taxsummary: 'reports/taxsummary'
 };
+const reportQueryKeys = [
+  'from_date', 'to_date', 'date', 'date_start', 'date_end', 'basis',
+  'filter_by', 'account_id', 'period'
+];
+
+function indiaDateString(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(date);
+}
+
+function financialYearPeriod(asOf) {
+  const year = Number(asOf.slice(0, 4));
+  const month = Number(asOf.slice(5, 7));
+  const startYear = month >= 4 ? year : year - 1;
+  const endYear = startYear + 1;
+  return {
+    from: `${startYear}-04-01`,
+    to: asOf,
+    asOf,
+    fy: `FY ${startYear}-${String(endYear).slice(2)}`
+  };
+}
+
+function walkReportNodes(nodes, visit) {
+  for (const node of Array.isArray(nodes) ? nodes : []) {
+    if (!isRecord(node)) continue;
+    visit(node);
+    walkReportNodes(node.account_transactions, visit);
+  }
+}
+
+function findReportNode(nodes, name) {
+  let found = null;
+  walkReportNodes(nodes, (node) => {
+    if (!found && (node.name === name || node.total_label === name)) found = node;
+  });
+  return found;
+}
+
+function moneyString(value) {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric.toFixed(2) : '0.00';
+}
+
+function addMoney(...values) {
+  return values.reduce((sum, value) => sum + (Number(value) || 0), 0).toFixed(2);
+}
+
+function reportLines(nodes, names) {
+  const rows = [];
+  for (const name of names) {
+    const node = findReportNode(nodes, name);
+    if (node) rows.push({ name, total: moneyString(node.total) });
+  }
+  return rows;
+}
+
+function reportTotal(nodes, name) {
+  const node = findReportNode(nodes, name);
+  return node ? moneyString(node.total) : null;
+}
 const listQueryKeys = new Set([
   'page', 'per_page', 'sort_column', 'sort_order', 'search_text', 'status',
   'contact_type', 'customer_id', 'vendor_id', 'invoice_id', 'account_id',
@@ -1148,13 +1213,134 @@ app.post('/api/v1/write-previews', async (c) => {
   });
 });
 
+app.get('/api/v1/zoho-summary', async (c) => {
+  if (!config.zoho) {
+    return c.json({
+      ok: true,
+      data: {
+        mode: 'practice',
+        available: false,
+        message: 'Summary requires a connected Zoho Books organization'
+      }
+    });
+  }
+
+  const requestedAsOf = c.req.query('as_of');
+  const asOf = requestedAsOf && /^\d{4}-\d{2}-\d{2}$/.test(requestedAsOf)
+    ? requestedAsOf
+    : indiaDateString();
+  const period = financialYearPeriod(asOf);
+  const warnings = [];
+  const read = async (label, resource, query) => {
+    try {
+      return await config.zoho.request('GET', resource, { query });
+    } catch (error) {
+      warnings.push(`${label} unavailable: ${error instanceof Error ? error.message : 'unknown error'}`);
+      return null;
+    }
+  };
+
+  const [profitAndLoss, balanceSheet, cashflow, bankAccounts] = await Promise.all([
+    read('Profit & loss', 'reports/profitandloss', { from_date: period.from, to_date: period.to }),
+    read('Balance sheet', 'reports/balancesheet', { date: period.asOf }),
+    read('Cash flow', 'reports/cashflow', { from_date: period.from, to_date: period.to }),
+    read('Bank accounts', 'bankaccounts', { per_page: 200 })
+  ]);
+
+  const profitRows = profitAndLoss?.profit_and_loss ?? [];
+  const balanceRows = balanceSheet?.balance_sheet ?? [];
+  const cashflowRows = cashflow?.cash_flow ?? [];
+  const bankRows = bankAccounts?.bankaccounts ?? [];
+
+  const cashLine = reportTotal(balanceRows, 'Cash');
+  const bankLine = reportTotal(balanceRows, 'Bank');
+  const receivableLine = reportTotal(balanceRows, 'Accounts Receivable');
+  const payableLine = reportTotal(balanceRows, 'Accounts Payable');
+  const gstLines = reportLines(balanceRows, ['GST Payable', 'Output CGST', 'Output SGST', 'Tax Payable']);
+  const gstNet = gstLines.length
+    ? addMoney(...gstLines.map((line) => line.total))
+    : null;
+  const billings = reportTotal(profitRows, 'Operating Income');
+  const netProfit = reportTotal(profitRows, 'Net Profit/Loss');
+  const beginningCash = reportTotal(cashflowRows, 'Beginning Cash Balance');
+  const netCashChange = reportTotal(cashflowRows, 'Net Change in cash');
+  const endingCash = reportTotal(cashflowRows, 'Ending Cash Balance');
+
+  const data = {
+    mode: config.mode,
+    available: true,
+    asOf,
+    period,
+    cash: cashLine !== null || bankLine !== null
+      ? {
+          value: addMoney(cashLine, bankLine),
+          cash: cashLine ?? '0.00',
+          bank: bankLine ?? '0.00',
+          source: 'Zoho balance sheet'
+        }
+      : null,
+    receivables: receivableLine !== null
+      ? { value: receivableLine, source: 'Zoho balance sheet' }
+      : null,
+    payables: {
+      value: payableLine ?? '0.00',
+      source: payableLine !== null
+        ? 'Zoho balance sheet'
+        : 'Zoho balance sheet · no Accounts Payable balance'
+    },
+    billings: billings !== null
+      ? { value: billings, label: 'Operating income', source: 'Zoho profit & loss' }
+      : null,
+    netProfit: netProfit !== null
+      ? { value: netProfit, source: 'Zoho profit & loss' }
+      : null,
+    gst: gstNet !== null
+      ? {
+          net: gstNet,
+          label: Number(gstNet) < 0 ? 'Net credit' : 'Net payable',
+          lines: gstLines,
+          source: 'Zoho balance sheet'
+        }
+      : null,
+    bankAccounts: bankRows.map((account) => ({
+      id: String(account.account_id ?? account.account_name ?? ''),
+      name: String(account.account_name ?? 'Bank account'),
+      number: String(account.account_number ?? ''),
+      type: String(account.account_type ?? ''),
+      currency: String(account.currency_code ?? 'INR'),
+      balance: moneyString(account.balance ?? account.bcy_balance ?? 0)
+    })),
+    reports: {
+      profitAndLoss: reportLines(profitRows, [
+        'Operating Income', 'Cost of Goods Sold', 'Gross Profit',
+        'Operating Expense', 'Net Profit/Loss'
+      ]),
+      balanceSheet: reportLines(balanceRows, [
+        'TOTAL ASSETS', 'Cash', 'Bank', 'Accounts Receivable',
+        'GST Payable', 'Output CGST', 'Output SGST', 'Tax Payable',
+        'TOTAL LIABILITIES & EQUITIES'
+      ]),
+      cashflow: {
+        beginning: beginningCash,
+        netChange: netCashChange,
+        ending: endingCash
+      }
+    },
+    warnings,
+    fetchedAt: new Date().toISOString()
+  };
+
+  await store.recordAudit({ action: 'read_report', resource: 'zoho-summary', result: 'success' });
+  return c.json({ ok: true, data });
+});
+
 app.get('/api/v1/reports/:report', async (c) => {
   const report = c.req.param('report');
   const path = reports[report];
   if (!path) return failure(c, 404, 'REPORT_NOT_SUPPORTED', 'That report is not supported by this API');
   if (!config.zoho) return c.json({ ok: true, data: { report, mode: 'practice', available: false, message: 'Reports require a connected Zoho Books organization' } });
   const query = {};
-  for (const key of ['date_start', 'date_end', 'filter_by', 'account_id', 'period']) {
+  for (const key of reportQueryKeys) {
     const value = c.req.query(key);
     if (value) query[key] = value;
   }
