@@ -8,9 +8,9 @@
     "tools/*"
   ],
   "scripts": {
-    "scan:money": "npm run scan -w apps/flux",
+    "scan:money": "node scripts/zero-math-scan.mjs && npm run scan -w apps/flux",
     "scan": "npm run scan -w apps/flux",
-    "predev": "npm run build -w packages/shared",
+    "predev": "test -f packages/shared/dist/index.js || npm run build -w packages/shared",
     "dev": "tsx server.ts",
     "dev:proxy": "npm run dev -w apps/proxy",
     "dev:web": "npm run dev -w apps/web",

@@ -986,5 +986,6 @@ export async function loadLiveWorkspace(): Promise<LiveWorkspacePayload> {
 }
 
 export function isSubstantiveInvoice(invoice: LedgerInvoice): boolean {
-  return Number.parseFloat(invoice.amount) > 0;
+  const cleaned = String(invoice.amount || '').replace(/[,₹\s]/g, '').trim();
+  return cleaned.length > 0 && !cleaned.startsWith('-') && /[1-9]/.test(cleaned);
 }

@@ -1,15 +1,16 @@
 {
-  "id": "/",
-  "name": "ṚTA by KARM — Business OS",
-  "short_name": "ṚTA KARM",
-  "description": "Living Organic-Tech Business Operating System Command Center for Indian Industrial and Construction Enterprises",
-  "start_url": "/",
+  "id": "/today?source=pwa",
+  "name": "ṚTA by KARM",
+  "short_name": "ṚTA by KARM",
+  "description": "Living Business Operating System & Zoho Books Console for Indian Industrial and Construction Enterprises",
+  "lang": "en-IN",
+  "start_url": "/today?source=pwa",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["window-controls-overlay", "standalone"],
+  "display_override": ["standalone", "window-controls-overlay"],
   "background_color": "#07070b",
   "theme_color": "#07070b",
-  "orientation": "any",
+  "orientation": "portrait",
   "icons": [
     {
       "src": "/karm-icon-192.png",
@@ -28,6 +29,29 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "New Invoice",
+      "short_name": "Invoice",
+      "description": "Draft a new Tax Invoice in Zoho Books",
+      "url": "/documents/invoices",
+      "icons": [{ "src": "/karm-icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Today",
+      "short_name": "Today",
+      "description": "Open the morning command deck",
+      "url": "/today?source=pwa",
+      "icons": [{ "src": "/karm-icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Search",
+      "short_name": "Search",
+      "description": "Search Zoho Books invoices and contacts",
+      "url": "/money",
+      "icons": [{ "src": "/karm-icon-192.png", "sizes": "192x192" }]
     }
   ],
   "screenshots": [],

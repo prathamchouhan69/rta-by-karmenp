@@ -15,6 +15,7 @@ export default [
       '.gmp_cache/**',
       '*.config.*',
       '*.md',
+      'tests/fixtures/**',
       'apps/web/src/components/charts/**',
       'apps/web/src/components/dashboard/**',
       'apps/web/src/components/layout/**',
@@ -116,6 +117,95 @@ export default [
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
+    },
+  },
+  {
+    files: [
+      'apps/web/src/app/format.ts',
+      'apps/web/src/app/ui.tsx',
+      'apps/web/src/app/screens/Money.tsx',
+      'apps/web/src/app/screens/Documents.tsx',
+      'apps/web/src/app/screens/Customers.tsx',
+      'apps/web/src/app/screens/Vendors.tsx',
+      'apps/web/src/app/screens/Charts.tsx',
+      'apps/web/src/app/components/documents/ZohoDocumentEditorModal.tsx',
+      'apps/web/src/app/components/documents/ZohoPdfViewerModal.tsx',
+      'apps/web/src/lib/offline-queue.ts',
+      'apps/web/src/lib/workspace-helpers.ts',
+    ],
+    plugins: {
+      'karm-money': {
+        rules: {
+          'no-local-money-math': {
+            meta: {
+              type: 'problem',
+              docs: { description: 'Disallow local money arithmetic and Intl.NumberFormat on monetary operands.' },
+              schema: [],
+            },
+            create(context) {
+              const moneyRegex = /^(?:amount|total|subTotal|sub_total|tax|taxTotal|tax_total|taxAmount|tax_amount|balance|price|rate|discount|receivable|receivables|payable|payables|inr|rupee|rupees|paise|money|outstanding|credit|debit|gst|cgst|sgst|igst|netProfit|cashflow|inflow|outflow|revenue|billed|billings|roundOff|round_off|invoiceTotal|billTotal|grandTotal|lineTotal|unitPrice|subtotal)$/i;
+              const hasMoneyName = (node) => {
+                if (!node) return false;
+                if (node.type === 'Identifier') return moneyRegex.test(node.name);
+                if (node.type === 'MemberExpression') return hasMoneyName(node.property) || hasMoneyName(node.object);
+                return false;
+              };
+              return {
+                NewExpression(node) {
+                  if (
+                    node.callee?.type === 'MemberExpression' &&
+                    node.callee.object?.name === 'Intl' &&
+                    node.callee.property?.name === 'NumberFormat'
+                  ) {
+                    context.report({ node, message: 'Intl.NumberFormat is forbidden for money formatting; use string-only groupDigits/formatZohoMoney.' });
+                  }
+                },
+                CallExpression(node) {
+                  const callee = node.callee;
+                  if (callee?.type === 'Identifier' && ['parseFloat', 'parseInt', 'Number', 'BigInt'].includes(callee.name)) {
+                    if (node.arguments.some((arg) => hasMoneyName(arg))) {
+                      context.report({ node, message: `Do not parse money operand with ${callee.name}(); Zoho Books owns all money math.` });
+                    }
+                  }
+                  if (callee?.type === 'MemberExpression') {
+                    const prop = callee.property?.name;
+                    if (prop === 'toFixed' || prop === 'toPrecision') {
+                      if (hasMoneyName(callee.object)) {
+                        context.report({ node, message: `Do not call .${prop}() on a money value.` });
+                      }
+                    }
+                    if (prop === 'toLocaleString' && (hasMoneyName(callee.object) || node.arguments?.[0]?.value === 'en-IN')) {
+                      context.report({ node, message: 'Do not format money with .toLocaleString(); use string-only formatZohoMoney.' });
+                    }
+                    if (callee.object?.name === 'Number' && (prop === 'parseFloat' || prop === 'parseInt')) {
+                      if (node.arguments.some((arg) => hasMoneyName(arg))) {
+                        context.report({ node, message: `Do not parse money operand with Number.${prop}().` });
+                      }
+                    }
+                    if (callee.object?.name === 'Math' && ['round', 'floor', 'ceil', 'trunc'].includes(prop)) {
+                      if (node.arguments.some((arg) => hasMoneyName(arg))) {
+                        context.report({ node, message: `Do not round money with Math.${prop}().` });
+                      }
+                    }
+                  }
+                },
+                BinaryExpression(node) {
+                  if (['+', '-', '*', '/', '%', '**'].includes(node.operator)) {
+                    if (hasMoneyName(node.left) || hasMoneyName(node.right)) {
+                      // Allow string concatenation when one side is a string literal
+                      if (node.operator === '+' && (typeof node.left?.value === 'string' || typeof node.right?.value === 'string')) return;
+                      context.report({ node, message: `Local arithmetic ("${node.operator}") on money operands is forbidden; Zoho Books is the sole calculator.` });
+                    }
+                  }
+                },
+              };
+            },
+          },
+        },
+      },
+    },
+    rules: {
+      'karm-money/no-local-money-math': 'error',
     },
   },
 ];

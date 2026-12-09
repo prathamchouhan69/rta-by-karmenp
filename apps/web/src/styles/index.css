@@ -1692,3 +1692,36 @@ a {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* iPhone PWA & mobile touch hygiene -------------------------------------- */
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
+html,
+body {
+  min-height: 100dvh;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-money] {
+  user-select: text;
+  -webkit-user-select: text;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea,
+  .k-input,
+  .k-select {
+    font-size: 16px;
+  }
+}
+

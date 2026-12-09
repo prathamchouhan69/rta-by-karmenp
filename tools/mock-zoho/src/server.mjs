@@ -14,12 +14,28 @@ const sendJson = (res, status, data) => {
   res.end(JSON.stringify(data));
 };
 
+const faultState = {
+  mode: null,
+  until: 0,
+};
+
+function activeFault(req) {
+  const headerFault = req.headers['x-mock-fail'];
+  if (typeof headerFault === 'string' && headerFault) return headerFault;
+  if (faultState.mode && (faultState.until === 0 || Date.now() < faultState.until)) {
+    return faultState.mode;
+  }
+  faultState.mode = null;
+  faultState.until = 0;
+  return null;
+}
+
 const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key'
+      'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key, X-Mock-Fail'
     });
     res.end();
     return;
@@ -28,15 +44,48 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://127.0.0.1:${port}`);
   const path = url.pathname.replace(/^\/api\/v1\//, '/');
 
-  // Support failure switch for testing (P5, P6)
-  if (req.headers['x-mock-fail'] === '401') {
+  // Fault injection control endpoints (Prompt 03)
+  if (path === '/__mock/fault' && req.method === 'POST') {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const body = raw ? JSON.parse(raw) : {};
+    const mode = body.mode || null;
+    const durations = { '429': 60_000, '5xx': 30_000, '500': 30_000 };
+    const ttl = typeof body.durationMs === 'number' ? body.durationMs : (durations[mode] ?? 0);
+    faultState.mode = mode;
+    faultState.until = ttl > 0 ? Date.now() + ttl : 0;
+    return sendJson(res, 200, { ok: true, mode: faultState.mode, until: faultState.until });
+  }
+  if (path === '/__mock/reset' && req.method === 'POST') {
+    faultState.mode = null;
+    faultState.until = 0;
+    return sendJson(res, 200, { ok: true, reset: true });
+  }
+
+  const fault = activeFault(req);
+  if (fault === 'drop') {
+    req.socket.destroy();
+    return;
+  }
+  if (fault === 'latency' || fault === 'slow') {
+    await new Promise((r) => setTimeout(r, 8000));
+  }
+  if (fault === 'token-store-down' && path.includes('/oauth')) {
+    return sendJson(res, 503, { error: 'token_store_unavailable', message: 'Token store unavailable' });
+  }
+  if (fault === '401') {
     return sendJson(res, 401, { code: 401, message: 'Invalid OAuth token' });
   }
-  if (req.headers['x-mock-fail'] === '429') {
+  if (fault === '429') {
+    res.setHeader('Retry-After', '60');
     return sendJson(res, 429, { code: 429, message: 'Too many requests to Zoho Books' });
   }
-  if (req.headers['x-mock-fail'] === '500') {
+  if (fault === '500' || fault === '5xx') {
     return sendJson(res, 500, { code: 500, message: 'Internal Zoho Books error' });
+  }
+
+  if (path === '/oauth/v2/token') {
+    return sendJson(res, 200, { access_token: 'mock-zoho-access-token', expires_in: 3600, token_type: 'Bearer' });
   }
 
   // /organizations
@@ -85,10 +134,10 @@ const server = createServer(async (req, res) => {
           invoice_id: `inv-created-${Date.now()}`,
           invoice_number: invNum,
           customer_name: 'Created via Mock',
-          total: '1000.00',
-          total_formatted: '₹1,000.00',
-          balance: '1000.00',
-          balance_formatted: '₹1,000.00',
+          total: '64944.84',
+          total_formatted: '₹64,944.84',
+          balance: '64944.84',
+          balance_formatted: '₹64,944.84',
           status: 'draft'
         };
         sendJson(res, 201, { code: 0, message: 'The invoice has been created.', invoice: created });
@@ -107,14 +156,14 @@ const server = createServer(async (req, res) => {
     const id = path.slice('/invoices/'.length);
     if (id.endsWith('/pdf')) {
       res.writeHead(200, { 'Content-Type': 'application/pdf' });
-      res.end('%PDF-1.4\n%mock zoho invoice pdf\n%%EOF');
+      res.end('%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >> endobj\nxref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \ntrailer << /Size 4 /Root 1 0 R >>\nstartxref\n190\n%%EOF\n');
       return;
     }
     const item = seed.invoices.find(i => i.invoice_id === id || i.invoice_number === id) || seed.invoices[0];
     return sendJson(res, 200, { code: 0, message: 'success', invoice: item });
   }
 
-  // Generic fallback for any other entity (estimates, bills, etc.)
+  // Generic fallback for any other entity (estimates, bills, retainerinvoices, etc.)
   return sendJson(res, 200, {
     code: 0,
     message: 'success',

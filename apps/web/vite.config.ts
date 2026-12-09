@@ -15,7 +15,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       injectRegister: false,
       manifest: false,
       filename: 'sw.js',
@@ -27,6 +27,10 @@ export default defineConfig({
         navigateFallback: '/offline.html',
         navigateFallbackDenylist: [/^\/api/, /^\/flux/, /^\/healthz/, /^\/readyz/],
         runtimeCaching: [
+          {
+            urlPattern: /^\/(?:api|flux|healthz|readyz)(?:\/|$)/,
+            handler: 'NetworkOnly',
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'StaleWhileRevalidate',
@@ -86,6 +90,7 @@ export default defineConfig({
     },
   },
   build: {
+    target: 'es2022',
     outDir: 'dist',
     sourcemap: true,
     chunkSizeWarningLimit: 800,

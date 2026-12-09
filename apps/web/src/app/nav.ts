@@ -1,17 +1,25 @@
 import {
+  Activity,
+  BarChart3,
   Boxes,
+  Building2,
+  Compass,
+  Factory,
   Files,
+  Gauge,
+  Globe,
   Handshake,
   HardHat,
   LayoutDashboard,
+  Lock,
+  Palette,
   Settings,
   ShieldCheck,
   Sparkles,
+  Stethoscope,
   Truck,
   Users,
   Wallet,
-  Gauge,
-  Globe,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -25,9 +33,18 @@ export type RouteKey =
   | 'gates'
   | 'people'
   | 'clients'
+  | 'customers'
+  | 'vendors'
   | 'documents'
+  | 'charts'
+  | 'atlas'
   | 'workspace'
   | 'flux'
+  | 'agent'
+  | 'gallery'
+  | 'motion-lab'
+  | 'selftest'
+  | 'lock'
   | 'settings'
   | 'vitals'
   | 'login';
@@ -44,17 +61,25 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', short: 'Dash', icon: Gauge, group: 'Operate', hint: 'Live command center' },
   { key: 'today', label: 'Command deck', short: 'Today', icon: LayoutDashboard, group: 'Operate', hint: 'The morning decision stack' },
-  { key: 'money', label: 'Money', short: 'Money', icon: Wallet, group: 'Operate', hint: 'Zoho Books ledger & cash' },
+  { key: 'money', label: 'Money', short: 'Money', icon: Wallet, group: 'Operate', hint: 'Zoho Books verbatim ledger' },
+  { key: 'documents', label: 'Documents', short: 'Docs', icon: Files, group: 'Record', hint: '13 Zoho accounting kinds & PDF viewer' },
+  { key: 'customers', label: 'Customers', short: 'Customers', icon: Building2, group: 'Record', hint: 'Zoho customer receivables' },
+  { key: 'vendors', label: 'Vendors', short: 'Vendors', icon: Factory, group: 'Record', hint: 'Zoho vendor payables' },
+  { key: 'charts', label: 'Charts gallery', short: 'Charts', icon: BarChart3, group: 'Intelligence', hint: '25 Zoho-verbatim chart presets' },
   { key: 'projects', label: 'Projects', short: 'Sites', icon: HardHat, group: 'Operate', hint: 'Delivery, S-curve & milestones' },
   { key: 'fleet', label: 'Fleet', short: 'Fleet', icon: Truck, group: 'Operate', hint: 'Dispatch, plant & telemetry' },
   { key: 'materials', label: 'Materials', short: 'Stock', icon: Boxes, group: 'Record', hint: 'Stock, rates & HSN' },
   { key: 'gates', label: 'Gates', short: 'Gates', icon: ShieldCheck, group: 'Record', hint: 'Statutory approvals & audit' },
   { key: 'people', label: 'People', short: 'People', icon: Users, group: 'Record', hint: 'Team, load & field presence' },
-  { key: 'clients', label: 'Clients', short: 'Clients', icon: Handshake, group: 'Record', hint: 'Relationships & receivables' },
-  { key: 'documents', label: 'Documents', short: 'Docs', icon: Files, group: 'Record', hint: '13 document kinds' },
+  { key: 'clients', label: 'Clients', short: 'Clients', icon: Handshake, group: 'Record', hint: 'Relationships & site history' },
   { key: 'workspace', label: 'Google Workspace', short: 'Workspace', icon: Globe, group: 'Operate', hint: 'Drive, Gmail, Calendar, Sheets & Docs' },
-  { key: 'flux', label: 'Flux', short: 'Flux', icon: Sparkles, group: 'Intelligence', hint: 'Plan deeply. Execute daily. Adapt automatically.' },
-  { key: 'settings', label: 'Settings', short: 'Settings', icon: Settings, group: 'Intelligence', hint: 'Workspace, theme & security' },
+  { key: 'atlas', label: 'Atlas', short: 'Atlas', icon: Compass, group: 'Intelligence', hint: 'Spatial & quarry site atlas' },
+  { key: 'flux', label: 'Flux / Agent', short: 'Flux', icon: Sparkles, group: 'Intelligence', hint: 'Plan deeply. Execute daily. Adapt automatically.' },
+  { key: 'motion-lab', label: 'Motion Lab', short: 'Motion', icon: Activity, group: 'Intelligence', hint: 'Physics springs, depth & governor tiers' },
+  { key: 'gallery', label: 'Gallery', short: 'Gallery', icon: Palette, group: 'Intelligence', hint: 'Design & money-law specimens' },
+  { key: 'selftest', label: 'Self-Test', short: 'Self-Test', icon: Stethoscope, group: 'Intelligence', hint: 'On-device PWA & hardware diagnostics' },
+  { key: 'lock', label: 'Lock desk', short: 'Lock', icon: Lock, group: 'Intelligence', hint: 'Operator privacy screen' },
+  { key: 'settings', label: 'Settings', short: 'Settings', icon: Settings, group: 'Intelligence', hint: 'Workspace, theme, install & security' },
 ];
 
 export const NAV_GROUPS: Array<{ label: NavItem['group']; items: NavItem[] }> = [
@@ -73,19 +98,28 @@ export const ROUTE_LABELS: Record<RouteKey, string> = {
   gates: 'Gates',
   people: 'People',
   clients: 'Clients',
+  customers: 'Customers',
+  vendors: 'Vendors',
   documents: 'Documents',
+  charts: 'Charts gallery',
+  atlas: 'Atlas',
   workspace: 'Google Workspace',
   flux: 'Flux',
+  agent: 'Agent',
+  gallery: 'Gallery',
+  'motion-lab': 'Motion Lab',
+  selftest: 'Self-Test',
+  lock: 'Lock',
   settings: 'Settings',
   vitals: 'Web Vitals',
   login: 'Sign in',
 };
 
 export const MOBILE_ITEMS: NavItem[] = [
-  NAV_ITEMS[0],
-  NAV_ITEMS[1],
-  NAV_ITEMS[2],
-  NAV_ITEMS[3],
-  NAV_ITEMS[4],
-  NAV_ITEMS[9],
+  NAV_ITEMS.find((i) => i.key === 'today')!,
+  NAV_ITEMS.find((i) => i.key === 'money')!,
+  NAV_ITEMS.find((i) => i.key === 'documents')!,
+  NAV_ITEMS.find((i) => i.key === 'charts')!,
+  NAV_ITEMS.find((i) => i.key === 'flux')!,
+  NAV_ITEMS.find((i) => i.key === 'settings')!,
 ];

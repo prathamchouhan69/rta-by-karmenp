@@ -66,7 +66,7 @@ export const DEMO_SNAPSHOT: WorkspaceSnapshot = {
   invoices: [
     {
       id: 'inv-270031',
-      number: 'INV-2026-270031',
+      number: 'INV-KE-270031',
       customer: 'Dilip Buildcon Ltd',
       clientId: 'cli-dilip',
       date: '2026-11-05',

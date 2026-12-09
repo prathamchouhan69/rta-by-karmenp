@@ -1,16 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowDown,
   ArrowDownLeft,
-  ArrowRight,
+  ArrowUp,
   ArrowUpRight,
+  BarChart3,
   CheckCircle2,
   Download,
+  ExternalLink,
   Landmark,
+  Layers,
+  Package,
   Plus,
   ReceiptText,
   RefreshCw,
-  Send,
-  TrendingUp,
+  RotateCcw,
+  Truck,
 } from 'lucide-react';
 import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
@@ -19,30 +24,58 @@ import {
   Button,
   Chip,
   DrawerRow,
+  Modal,
   PageHeader,
   Panel,
-  Progress,
   SearchField,
   SectionHead,
   StatusChip,
   Tabs,
-  Modal,
   toneVar,
 } from '../ui';
-import { CashFlowArea, DottedArcDonut, RevenueBars } from '../charts';
-import { cx, dueLabel, inr, inrCompact, longDate, shortDate } from '../format';
+import { cx, dueLabel, inr, longDate, shortDate } from '../format';
 import type { LedgerInvoice } from '../types';
 import { hasOpenBalance } from '../../lib/workspace-helpers';
-import { ConnectedIntelligenceNode } from '../components/ConnectedIntelligenceNode';
 import {
-  formatSummaryDocumentText,
   sanitizeDownloadName,
   toCsv,
   triggerBrowserDownload,
 } from '../../lib/export-helpers';
+import { ChartFrame, type ChartDatumRow } from '../../components/charts/ChartFrame';
+import {
+  computeTreemapRects,
+  scaleBarHeights,
+  scaleLineCoordinates,
+} from '../../components/charts/displayGeometry';
+import { WaitingLoader, RetryStateBanner } from '../../motion/Loaders';
 
 type MoneyTab = 'overview' | 'invoices' | 'bills' | 'banking' | 'reports';
 type InvoiceFilter = 'all' | 'overdue' | 'sent' | 'draft' | 'paid';
+
+type MoneyCardId =
+  | 'receivables'
+  | 'attention'
+  | 'gst'
+  | 'revenue'
+  | 'banking'
+  | 'concentration'
+  | 'materials'
+  | 'transport'
+  | 'counts';
+
+const DEFAULT_CARD_ORDER: readonly MoneyCardId[] = [
+  'receivables',
+  'attention',
+  'gst',
+  'revenue',
+  'banking',
+  'concentration',
+  'materials',
+  'transport',
+  'counts',
+];
+
+const CARD_ORDER_STORAGE_KEY = 'rta_money_card_order_v1';
 
 const TAB_FROM_SUB: Record<string, MoneyTab> = {
   overview: 'overview',
@@ -52,13 +85,40 @@ const TAB_FROM_SUB: Record<string, MoneyTab> = {
   reports: 'reports',
 };
 
+const PALETTE = [
+  'var(--k-cyan)',
+  'var(--k-violet)',
+  'var(--k-amber)',
+  'var(--k-rose)',
+  '#38bdf8',
+  '#34d399',
+  '#a78bfa',
+  '#f59e0b',
+];
+
 const DEMO_ACCOUNTS = [
-  { id: 'hdfc', name: 'HDFC Current', number: '•••• 4019', balance: '₹72,84,120.40', tone: 'cyan' as const, share: 52 },
-  { id: 'icici', name: 'ICICI Current', number: '•••• 9912', balance: '₹46,12,880.00', tone: 'violet' as const, share: 33 },
-  { id: 'sbi', name: 'SBI Current', number: '•••• 7701', balance: '₹21,03,410.20', tone: 'amber' as const, share: 15 },
+  { id: 'hdfc', name: 'HDFC Current', number: '•••• 4019', balanceText: '7284120.40', tone: 'cyan' as const },
+  { id: 'icici', name: 'ICICI Current', number: '•••• 9912', balanceText: '4612880.00', tone: 'violet' as const },
+  { id: 'sbi', name: 'SBI Current', number: '•••• 7701', balanceText: '2103410.20', tone: 'amber' as const },
 ];
 
 const ACCOUNT_TONES = ['cyan', 'violet', 'amber', 'sage'] as const;
+
+function readSavedCardOrder(): MoneyCardId[] {
+  if (typeof window === 'undefined') return [...DEFAULT_CARD_ORDER];
+  try {
+    const raw = window.localStorage.getItem(CARD_ORDER_STORAGE_KEY);
+    if (!raw) return [...DEFAULT_CARD_ORDER];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length === DEFAULT_CARD_ORDER.length) {
+      const valid = parsed.every((id) => (DEFAULT_CARD_ORDER as readonly string[]).includes(id));
+      if (valid) return parsed as MoneyCardId[];
+    }
+  } catch {
+    // ignore
+  }
+  return [...DEFAULT_CARD_ORDER];
+}
 
 export const MoneyScreen: React.FC = () => {
   const { snapshot, markInvoicePaid, notify, refresh, loading, source, live } = useWorkspace();
@@ -67,12 +127,15 @@ export const MoneyScreen: React.FC = () => {
   const [filter, setFilter] = useState<InvoiceFilter>('all');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<LedgerInvoice | null>(null);
-  const [reportPreview, setReportPreview] = useState<{
-    name: string;
-    detail: string;
-    headers: string[];
-    rows: Array<Array<string | number>>;
-  } | null>(null);
+  const [cardOrder, setCardOrder] = useState<MoneyCardId[]>(readSavedCardOrder);
+  const [showAllCustomers, setShowAllCustomers] = useState(false);
+  const [activeRecIdx, setActiveRecIdx] = useState<number | null>(null);
+  const [activeRevIdx, setActiveRevIdx] = useState<number | null>(null);
+  const [activeConcIdx, setActiveConcIdx] = useState<number | null>(null);
+  const [activeMatIdx, setActiveMatIdx] = useState<number | null>(null);
+  const [activeTripIdx, setActiveTripIdx] = useState<number | null>(null);
+  const [offlineQueueCount, setOfflineQueueCount] = useState(0);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   const summary = live?.summary?.available ? live.summary : null;
 
@@ -93,65 +156,43 @@ export const MoneyScreen: React.FC = () => {
     if (latest && latest !== selected) setSelected(latest);
   }, [snapshot.invoices, selected]);
 
-  const overdue = snapshot.invoices.filter((invoice) => invoice.status === 'overdue');
-  const draftInvoices = snapshot.invoices.filter((invoice) => invoice.status === 'draft');
-  const openBills = snapshot.bills.filter((bill) => bill.status !== 'paid');
-  const invoicePayables = openBills.reduce((sum, bill) => sum + Number.parseFloat(bill.balance || '0'), 0);
-  const invoiceReceivable = snapshot.invoices
-    .filter((invoice) => invoice.status !== 'paid' && invoice.status !== 'void')
-    .reduce((sum, invoice) => sum + Number.parseFloat(invoice.balance || '0'), 0);
-  const receivable = summary?.receivables ? Number.parseFloat(summary.receivables.value) : invoiceReceivable;
-  const payables = summary ? Number.parseFloat(summary.payables.value) : invoicePayables;
-  const bankTotal = (summary?.bankAccounts ?? []).reduce((sum, account) => sum + Number.parseFloat(account.balance || '0'), 0);
-  const accounts = source === 'live'
-    ? (summary?.bankAccounts ?? []).map((account, index) => {
-        const balance = Number.parseFloat(account.balance || '0');
-        const typeLabel = account.type === 'cash'
-          ? 'Cash account'
-          : account.type === 'bank'
-            ? 'Bank account'
-            : 'Zoho Books';
-        return {
-          id: account.id || `account-${index}`,
-          name: account.name,
-          number: account.number ? `•••• ${account.number.slice(-4)}` : typeLabel,
-          balance: inr(balance),
-          balanceRaw: balance,
-          tone: ACCOUNT_TONES[index % ACCOUNT_TONES.length],
-          share: bankTotal > 0 ? Math.round((balance / bankTotal) * 100) : 0,
-        };
-      })
-    : DEMO_ACCOUNTS;
-  const cashValue = summary?.cash
-    ? Math.abs(Number.parseFloat(summary.cash.value)) >= 100000
-      ? inrCompact(summary.cash.value)
-      : inr(summary.cash.value)
-    : source === 'live'
-      ? '—'
-      : '₹1.40 Cr';
-  const cashCaption = summary?.cash
-    ? `${summary.bankAccounts.length} Zoho bank account${summary.bankAccounts.length === 1 ? '' : 's'}`
-    : source === 'live'
-      ? 'Zoho summary unavailable'
-      : '3 current accounts';
-  const gstValue = summary?.gst
-    ? inr(summary.gst.net)
-    : source === 'live'
-      ? '—'
-      : '₹14.80 L';
-  const gstCaption = summary?.gst
-    ? `${summary.gst.label} · Zoho balance sheet`
-    : source === 'live'
-      ? 'Zoho summary unavailable'
-      : 'GSTR-3B due 20 Dec';
-  const periodLabel = summary
-    ? `${shortDate(summary.period.from)} – ${shortDate(summary.period.to)} ${summary.period.to.slice(0, 4)}`
-    : 'Apr–Nov 2026';
-  const latestCashflow = snapshot.cashflow[snapshot.cashflow.length - 1];
-  const agingTotal = snapshot.receivables.reduce((sum, item) => sum + item.value, 0);
-  const largestAgingBucket = [...snapshot.receivables].sort((left, right) => right.value - left.value)[0];
-  const unmatchedBank = snapshot.bank.filter((line) => line.status === 'unreconciled').length;
-  const attentionCount = overdue.length + draftInvoices.length;
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CARD_ORDER_STORAGE_KEY, JSON.stringify(cardOrder));
+    } catch {
+      // ignore
+    }
+  }, [cardOrder]);
+
+  useEffect(() => {
+    const readQueueCount = () => {
+      try {
+        const raw = window.localStorage.getItem('rta_offline_queue_count_v1');
+        setOfflineQueueCount(raw ? Math.max(0, Number.parseInt(raw, 10) || 0) : 0);
+      } catch {
+        setOfflineQueueCount(0);
+      }
+    };
+    readQueueCount();
+    window.addEventListener('rta-offline-queue-changed', readQueueCount);
+    return () => window.removeEventListener('rta-offline-queue-changed', readQueueCount);
+  }, []);
+
+  const moveCard = (index: number, delta: -1 | 1) => {
+    const nextIdx = index + delta;
+    if (nextIdx < 0 || nextIdx >= cardOrder.length) return;
+    setCardOrder((prev) => {
+      const copy = [...prev];
+      const [item] = copy.splice(index, 1);
+      copy.splice(nextIdx, 0, item);
+      return copy;
+    });
+  };
+
+  const resetCardOrder = () => {
+    setCardOrder([...DEFAULT_CARD_ORDER]);
+    notify('Money dashboard card order reset to default.', 'info');
+  };
 
   const openTab = (next: MoneyTab) => {
     setTab(next);
@@ -168,452 +209,673 @@ export const MoneyScreen: React.FC = () => {
     closeDetail();
   };
 
+  // Status counts (integer counts only — zero money math)
+  const overdueInvoices = useMemo(
+    () => snapshot.invoices.filter((inv) => inv.status === 'overdue'),
+    [snapshot.invoices],
+  );
+  const sentInvoices = useMemo(
+    () => snapshot.invoices.filter((inv) => inv.status === 'sent'),
+    [snapshot.invoices],
+  );
+  const draftInvoices = useMemo(
+    () => snapshot.invoices.filter((inv) => inv.status === 'draft'),
+    [snapshot.invoices],
+  );
+  const paidInvoices = useMemo(
+    () => snapshot.invoices.filter((inv) => inv.status === 'paid'),
+    [snapshot.invoices],
+  );
+  const openBills = useMemo(
+    () => snapshot.bills.filter((bill) => bill.status !== 'paid'),
+    [snapshot.bills],
+  );
+
+  // Golden invoice always surfaced for quick inspection
+  const goldenInvoice = useMemo(
+    () => snapshot.invoices.find((inv) => inv.number === 'INV-KE-270031') ?? snapshot.invoices[0] ?? null,
+    [snapshot.invoices],
+  );
+
+  // Card 1: Outstanding receivables per customer in Zoho order (top 8 + see all)
+  const receivableRows = useMemo<ChartDatumRow[]>(() => {
+    const openInvs = snapshot.invoices.filter((inv) => hasOpenBalance(inv.balance));
+    const list = openInvs.length > 0 ? openInvs : snapshot.invoices;
+    const visible = showAllCustomers ? list : list.slice(0, 8);
+    return visible.map((inv, idx) => ({
+      id: inv.id,
+      label: inv.customer,
+      displayText: inr(inv.balance || inv.amount, 2),
+      rawText: inv.balance || inv.amount,
+      category: inv.status,
+      note: `${inv.number} · ${dueLabel(inv.dueDate)}`,
+      color: PALETTE[idx % PALETTE.length],
+    }));
+  }, [snapshot.invoices, showAllCustomers]);
+
+  const receivableHeights = useMemo(
+    () => scaleBarHeights(receivableRows.map((r) => r.rawText ?? '0'), 140),
+    [receivableRows],
+  );
+
+  // Card 4: Revenue over time — ONE point per Zoho invoice (strictly NO monthly sums)
+  const revenueRows = useMemo<ChartDatumRow[]>(() => {
+    const ordered = [...snapshot.invoices].sort((a, b) => a.date.localeCompare(b.date));
+    return ordered.map((inv, idx) => ({
+      id: inv.id,
+      label: `${inv.number} (${shortDate(inv.date)})`,
+      displayText: inr(inv.amount, 2),
+      rawText: inv.amount,
+      category: inv.customer,
+      note: `${inv.customer} · ${inv.status}`,
+      color: PALETTE[idx % PALETTE.length],
+    }));
+  }, [snapshot.invoices]);
+
+  const revenueCoords = useMemo(
+    () => scaleLineCoordinates(revenueRows.map((r) => r.rawText ?? '0'), 520, 150, 18, 16),
+    [revenueRows],
+  );
+
+  // Card 5: Cash & bank balances verbatim as text
+  const bankAccounts = useMemo(() => {
+    if (source === 'live' && summary?.bankAccounts?.length) {
+      return summary.bankAccounts.map((acc, idx) => ({
+        id: acc.id || `bank-${idx}`,
+        name: acc.name,
+        number: acc.number ? `•••• ${acc.number.slice(-4)}` : acc.type || 'Zoho Books',
+        balanceText: acc.balance || '0.00',
+        tone: ACCOUNT_TONES[idx % ACCOUNT_TONES.length],
+      }));
+    }
+    return DEMO_ACCOUNTS;
+  }, [source, summary]);
+
+  // Card 6: Customer concentration treemap blocks (displayGeometry coordinates only)
+  const concentrationRects = useMemo(
+    () => computeTreemapRects(receivableRows.map((r) => r.rawText ?? '0'), 420, 140),
+    [receivableRows],
+  );
+
+  // Card 7: Material mix (non-money item / stock category counts)
+  const materialRows = useMemo<ChartDatumRow[]>(() => {
+    const counts = new Map<string, number>();
+    for (const item of snapshot.materials) {
+      const key = item.grade || item.name || 'Aggregate';
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).slice(0, 8).map(([name, count], idx) => ({
+      id: `mat-${idx}`,
+      label: name,
+      displayText: `${count} stock lot${count === 1 ? '' : 's'}`,
+      rawText: String(count),
+      category: 'Quarry & site stock',
+      note: 'Operational lot count',
+      color: PALETTE[idx % PALETTE.length],
+    }));
+  }, [snapshot.materials]);
+
+  const materialHeights = useMemo(
+    () => scaleBarHeights(materialRows.map((r) => r.rawText ?? '0'), 110),
+    [materialRows],
+  );
+
+  // Card 8: Transport & trips (non-money fleet trips count)
+  const transportRows = useMemo<ChartDatumRow[]>(() => {
+    return snapshot.fleet.slice(0, 8).map((v, idx) => ({
+      id: v.id,
+      label: v.plate,
+      displayText: `${v.utilisation}% util`,
+      rawText: String(v.utilisation),
+      category: v.status,
+      note: `${v.driver} · ${v.origin} -> ${v.destination}`,
+      color: PALETTE[idx % PALETTE.length],
+    }));
+  }, [snapshot.fleet]);
+
+  const transportHeights = useMemo(
+    () => scaleBarHeights(transportRows.map((r) => r.rawText ?? '0'), 110),
+    [transportRows],
+  );
+
   const filteredInvoices = useMemo(() => {
     const lower = query.trim().toLowerCase();
-    const order = { overdue: 0, sent: 1, draft: 2, paid: 3, void: 4 } as Record<string, number>;
+    const order: Record<string, number> = { overdue: 0, sent: 1, draft: 2, paid: 3, void: 4 };
     return snapshot.invoices
       .filter((invoice) => filter === 'all' || invoice.status === filter)
-      .filter((invoice) =>
-        !lower ||
-        `${invoice.number} ${invoice.customer} ${invoice.project} ${invoice.amount}`.toLowerCase().includes(lower),
+      .filter(
+        (invoice) =>
+          !lower ||
+          `${invoice.number} ${invoice.customer} ${invoice.project} ${invoice.amount}`
+            .toLowerCase()
+            .includes(lower),
       )
       .sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
   }, [filter, query, snapshot.invoices]);
 
-  const selectedTotals = useMemo(() => {
-    if (!selected) return { taxable: 0, tax: 0, total: 0 };
-    const total = Number.parseFloat(selected.amount || '0');
-    const tax = Number.parseFloat(selected.taxTotal || '0');
-    const taxable = selected.subTotal
-      ? Number.parseFloat(selected.subTotal)
-      : total - tax;
-    return { taxable, tax, total };
-  }, [selected]);
-
-  const buildReportDataset = (name: string, detail: string) => {
-    if (name === 'Receivables ageing') {
-      return {
-        name,
-        detail,
-        headers: ['Bucket', 'Open balance'],
-        rows: snapshot.receivables.map((r) => [r.name, inr(r.value)]),
-      };
+  const handleSync = async () => {
+    setSyncError(null);
+    try {
+      await refresh();
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Unable to reach Zoho proxy');
     }
-    if (name === 'Cash flow statement') {
-      return {
-        name,
-        detail,
-        headers: ['Month', 'Inflow (L)', 'Outflow (L)', 'Net (L)'],
-        rows: snapshot.cashflow.map((c) => [c.month, c.inflow, c.outflow, c.net]),
-      };
-    }
-    if (name === 'GST summary') {
-      const rows: Array<Array<string | number>> = summary?.gst
-        ? summary.gst.lines.map((line) => [line.name, inr(line.total), summary.gst?.label ?? ''])
-        : [];
-      if (summary?.gst) rows.push(['Net GST position', inr(summary.gst.net), summary.gst.label]);
-      return {
-        name,
-        detail,
-        headers: ['GST ledger', 'Amount', 'Note'],
-        rows,
-      };
-    }
-    if (name === 'Profit & loss') {
-      return {
-        name,
-        detail,
-        headers: ['Line', 'Amount'],
-        rows: summary?.reports.profitAndLoss.length
-          ? summary.reports.profitAndLoss.map((line) => [line.name, inr(line.total)])
-          : snapshot.kpis.map((k) => [k.label, k.value]),
-      };
-    }
-    if (name === 'Balance sheet') {
-      return {
-        name,
-        detail,
-        headers: ['Line', 'Amount'],
-        rows: summary?.reports.balanceSheet.length
-          ? summary.reports.balanceSheet.map((line) => [line.name, inr(line.total)])
-          : snapshot.kpis.map((k) => [k.label, k.value]),
-      };
-    }
-    if (name === 'Bank balances') {
-      return {
-        name,
-        detail,
-        headers: ['Account', 'Zoho balance'],
-        rows: accounts.map((account) => [account.name, account.balance]),
-      };
-    }
-    return {
-      name,
-      detail,
-      headers: ['Metric', 'Current Value', 'Context'],
-      rows: snapshot.kpis.map((k) => [k.label, k.value, `${k.delta} · ${k.caption}`]),
-    };
   };
 
-  const downloadReportCsv = (name: string, detail: string) => {
-    const dataset = buildReportDataset(name, detail);
-    triggerBrowserDownload(sanitizeDownloadName(`karm-${name}`, 'csv'), toCsv(dataset.headers, dataset.rows));
-    notify(`${name} exported as CSV.`, 'success');
+  const exportZohoListCsv = (title: string, headers: string[], rows: Array<Array<string>>) => {
+    triggerBrowserDownload(sanitizeDownloadName(`rta-${title}`, 'csv'), toCsv(headers, rows));
+    notify(`${title} exported as verbatim Zoho CSV.`, 'success');
   };
 
-  const headerActions = (
-    <>
-      <Button onClick={() => void refresh()} disabled={loading}>
-        <RefreshCw size={14} className={loading ? 'k-spin' : ''} /> Sync Zoho
-      </Button>
-      <Button
-        variant="primary"
-        onClick={() => {
-          openTab('invoices');
-          notify('New invoice draft started. Numbering follows the Zoho series.', 'info');
-        }}
+  const renderReorderBar = (idx: number, label: string) => (
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        onClick={() => moveCard(idx, -1)}
+        disabled={idx === 0}
+        aria-label={`Move ${label} up`}
+        className="rounded border border-[var(--k-line)] p-1 text-[var(--k-t3)] hover:text-[var(--k-t1)] disabled:opacity-30"
       >
-        <Plus size={14} /> New invoice
-      </Button>
-    </>
+        <ArrowUp size={11} />
+      </button>
+      <button
+        type="button"
+        onClick={() => moveCard(idx, 1)}
+        disabled={idx === cardOrder.length - 1}
+        aria-label={`Move ${label} down`}
+        className="rounded border border-[var(--k-line)] p-1 text-[var(--k-t3)] hover:text-[var(--k-t1)] disabled:opacity-30"
+      >
+        <ArrowDown size={11} />
+      </button>
+    </div>
   );
+
+  const renderCard = (cardId: MoneyCardId, idx: number) => {
+    switch (cardId) {
+      case 'receivables':
+        return (
+          <ChartFrame
+            key={cardId}
+            title="Outstanding receivables per customer"
+            description="Exact Zoho invoice balances in Zoho order. Top 8 shown by default; zero local totals."
+            sourceLabel={source === 'live' ? 'Zoho Books live' : 'Zoho practice ledger'}
+            tierLabel="Tier A"
+            rows={receivableRows}
+            activeIndex={activeRecIdx}
+            onActiveChange={setActiveRecIdx}
+            headerRight={
+              <div className="flex items-center gap-1.5">
+                {snapshot.invoices.length > 8 ? (
+                  <Button size="sm" variant="ghost" onClick={() => setShowAllCustomers((s) => !s)}>
+                    {showAllCustomers ? 'Top 8' : `See all (${snapshot.invoices.length})`}
+                  </Button>
+                ) : null}
+                {renderReorderBar(idx, 'Outstanding receivables')}
+              </div>
+            }
+          >
+            <svg viewBox="0 0 520 165" className="h-[165px] w-full" role="img" aria-label="Customer receivables bars">
+              {receivableRows.map((row, i) => {
+                const count = Math.max(1, receivableRows.length);
+                const slot = 500 / count;
+                const barW = Math.max(14, slot * 0.62);
+                const h = Math.max(4, receivableHeights[i] ?? 4);
+                const x = 10 + i * slot + (slot - barW) / 2;
+                const y = 148 - h;
+                const active = activeRecIdx === i;
+                return (
+                  <g
+                    key={row.id}
+                    tabIndex={0}
+                    className="cursor-pointer outline-none"
+                    onMouseEnter={() => setActiveRecIdx(i)}
+                    onMouseLeave={() => setActiveRecIdx(null)}
+                    onFocus={() => setActiveRecIdx(i)}
+                    onBlur={() => setActiveRecIdx(null)}
+                    onClick={() => setActiveRecIdx(active ? null : i)}
+                  >
+                    <rect
+                      x={x}
+                      y={y}
+                      width={barW}
+                      height={h}
+                      rx={5}
+                      fill={row.color}
+                      opacity={activeRecIdx === null || active ? 0.92 : 0.35}
+                    />
+                    <text
+                      x={x + barW / 2}
+                      y={161}
+                      textAnchor="middle"
+                      fill="var(--k-t3)"
+                      fontSize="9"
+                    >
+                      {row.label.slice(0, 8)}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </ChartFrame>
+        );
+
+      case 'attention':
+        return (
+          <Panel key={cardId} className="p-4">
+            <SectionHead
+              eyebrow="Invoices needing attention"
+              title={`${overdueInvoices.length} overdue · ${draftInvoices.length} draft`}
+              action={renderReorderBar(idx, 'Invoices needing attention')}
+            />
+            <div className="mt-3 space-y-2">
+              {[...overdueInvoices, ...draftInvoices].slice(0, 6).map((inv) => (
+                <button
+                  key={inv.id}
+                  type="button"
+                  onClick={() => openInvoice(inv)}
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5 text-left hover:border-[var(--k-cyan)]/40"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="k-mono text-[11px] font-semibold text-[var(--k-t1)]">{inv.number}</span>
+                      <StatusChip status={inv.status} />
+                    </div>
+                    <div className="mt-0.5 truncate text-[12px] text-[var(--k-t2)]">{inv.customer}</div>
+                    <div className="text-[10.5px] text-[var(--k-t3)]">{dueLabel(inv.dueDate)}</div>
+                  </div>
+                  <div className="text-right">
+                    <Amount value={inv.balance || inv.amount} className="text-[12.5px] font-semibold text-[var(--k-t1)]" />
+                    <div className="text-[10px] text-[var(--k-t4)]">Zoho verbatim</div>
+                  </div>
+                </button>
+              ))}
+              {overdueInvoices.length === 0 && draftInvoices.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[var(--k-line)] p-6 text-center text-[12px] text-[var(--k-t3)]">
+                  No overdue or draft invoices right now.
+                </div>
+              ) : null}
+            </div>
+          </Panel>
+        );
+
+      case 'gst':
+        return (
+          <Panel key={cardId} className="p-4">
+            <SectionHead
+              eyebrow="GST Compliance"
+              title="GST lives in Zoho Books"
+              action={renderReorderBar(idx, 'GST position')}
+            />
+            {summary?.gst?.lines?.length ? (
+              <div className="mt-3 space-y-2">
+                {summary.gst.lines.map((line) => (
+                  <div
+                    key={line.name}
+                    className="flex items-center justify-between rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2 text-[12px]"
+                  >
+                    <span className="text-[var(--k-t2)]">{line.name}</span>
+                    <Amount value={line.total} className="font-semibold text-[var(--k-t1)]" />
+                  </div>
+                ))}
+                <div className="flex items-center justify-between rounded-lg border border-[var(--k-amber)]/30 bg-[var(--k-amber-soft)] px-3 py-2 text-[12px]">
+                  <span className="font-semibold text-[var(--k-amber)]">{summary.gst.label}</span>
+                  <Amount value={summary.gst.net} className="font-semibold text-[var(--k-t1)]" />
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 rounded-xl border border-[var(--k-amber)]/25 bg-[var(--k-amber-soft)] p-4">
+                <p className="text-[12.5px] font-semibold text-[var(--k-t1)]">
+                  GST lives in Zoho Books
+                </p>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--k-t2)]">
+                  GSTR-1, GSTR-3B, ITC, and CGST/SGST/IGST ledgers are never calculated on this device. Open Zoho Books to review or file GST returns directly.
+                </p>
+                <a
+                  href="https://books.zoho.in/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[var(--k-amber)]/40 bg-[var(--k-bg)] px-3 py-1.5 text-[11.5px] font-semibold text-[var(--k-amber)] hover:bg-[var(--k-inset)]"
+                >
+                  Open in Zoho Books <ExternalLink size={12} />
+                </a>
+              </div>
+            )}
+          </Panel>
+        );
+
+      case 'revenue':
+        return (
+          <ChartFrame
+            key={cardId}
+            title="Revenue over time (per Zoho invoice)"
+            description="One plotted point per Zoho invoice in chronological order — zero local monthly sums."
+            sourceLabel={source === 'live' ? 'Zoho Books live' : 'Zoho practice ledger'}
+            tierLabel="Tier A"
+            rows={revenueRows}
+            activeIndex={activeRevIdx}
+            onActiveChange={setActiveRevIdx}
+            headerRight={renderReorderBar(idx, 'Revenue over time')}
+          >
+            <svg viewBox="0 0 520 155" className="h-[155px] w-full" role="img" aria-label="Per-invoice revenue points">
+              {revenueCoords.length > 1 ? (
+                <polyline
+                  fill="none"
+                  stroke="var(--k-cyan)"
+                  strokeWidth="2"
+                  opacity="0.7"
+                  points={revenueCoords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                />
+              ) : null}
+              {revenueCoords.map((pt, i) => {
+                const row = revenueRows[i];
+                const active = activeRevIdx === i;
+                return (
+                  <circle
+                    key={row.id}
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={active ? 6.5 : 4.2}
+                    fill={row.color}
+                    stroke="var(--k-bg)"
+                    strokeWidth="1.5"
+                    tabIndex={0}
+                    className="cursor-pointer outline-none"
+                    onMouseEnter={() => setActiveRevIdx(i)}
+                    onMouseLeave={() => setActiveRevIdx(null)}
+                    onFocus={() => setActiveRevIdx(i)}
+                    onBlur={() => setActiveRevIdx(null)}
+                    onClick={() => setActiveRevIdx(active ? null : i)}
+                  />
+                );
+              })}
+            </svg>
+          </ChartFrame>
+        );
+
+      case 'banking':
+        return (
+          <Panel key={cardId} className="p-4">
+            <SectionHead
+              eyebrow="Cash & bank balances"
+              title="Verbatim Zoho account balances"
+              action={renderReorderBar(idx, 'Cash and bank balances')}
+            />
+            <div className="mt-3 space-y-2.5">
+              {bankAccounts.map((acc) => (
+                <div
+                  key={acc.id}
+                  className="flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="flex h-8 w-8 items-center justify-center rounded-lg"
+                      style={{
+                        background: `color-mix(in srgb, ${toneVar(acc.tone)} 14%, transparent)`,
+                        color: toneVar(acc.tone),
+                      }}
+                    >
+                      <Landmark size={14} />
+                    </span>
+                    <div>
+                      <div className="text-[12px] font-semibold text-[var(--k-t1)]">{acc.name}</div>
+                      <div className="k-mono text-[10.5px] text-[var(--k-t3)]">{acc.number}</div>
+                    </div>
+                  </div>
+                  <Amount value={acc.balanceText} className="text-[13px] font-semibold text-[var(--k-t1)]" />
+                </div>
+              ))}
+            </div>
+            <p className="mt-2.5 text-[10.5px] text-[var(--k-t4)]">
+              Each account balance is shown verbatim as returned by Zoho Books — never summed locally.
+            </p>
+          </Panel>
+        );
+
+      case 'concentration':
+        return (
+          <ChartFrame
+            key={cardId}
+            title="Customer concentration blocks"
+            description="Visual area proportional to Zoho balance via displayGeometry.ts; exact text on inspection."
+            sourceLabel="Zoho Books (verbatim)"
+            tierLabel="Tier A"
+            rows={receivableRows}
+            activeIndex={activeConcIdx}
+            onActiveChange={setActiveConcIdx}
+            headerRight={renderReorderBar(idx, 'Customer concentration')}
+          >
+            <svg viewBox="0 0 420 140" className="h-[140px] w-full" role="img" aria-label="Customer concentration treemap">
+              {concentrationRects.map((rect, i) => {
+                const row = receivableRows[i];
+                if (!row) return null;
+                const active = activeConcIdx === i;
+                return (
+                  <g
+                    key={row.id}
+                    tabIndex={0}
+                    className="cursor-pointer outline-none"
+                    onMouseEnter={() => setActiveConcIdx(i)}
+                    onMouseLeave={() => setActiveConcIdx(null)}
+                    onFocus={() => setActiveConcIdx(i)}
+                    onBlur={() => setActiveConcIdx(null)}
+                    onClick={() => setActiveConcIdx(active ? null : i)}
+                  >
+                    <rect
+                      x={rect.x + 1.5}
+                      y={rect.y + 1.5}
+                      width={Math.max(1, rect.w - 3)}
+                      height={Math.max(1, rect.h - 3)}
+                      rx={6}
+                      fill={row.color}
+                      opacity={activeConcIdx === null || active ? 0.85 : 0.35}
+                    />
+                    {rect.w > 56 && rect.h > 28 ? (
+                      <text x={rect.x + 8} y={rect.y + 20} fill="#0b0f17" fontSize="10" fontWeight="700">
+                        {row.label.slice(0, 12)}
+                      </text>
+                    ) : null}
+                  </g>
+                );
+              })}
+            </svg>
+          </ChartFrame>
+        );
+
+      case 'materials':
+        return (
+          <ChartFrame
+            key={cardId}
+            title="Material mix"
+            description="Quarry and site stock lot counts by material grade (non-money operational counts)."
+            sourceLabel="KARM site materials"
+            tierLabel="Tier B"
+            valueColumnLabel="Stock lots"
+            rows={materialRows}
+            activeIndex={activeMatIdx}
+            onActiveChange={setActiveMatIdx}
+            headerRight={
+              <div className="flex items-center gap-1.5">
+                <Package size={13} className="text-[var(--k-t3)]" />
+                {renderReorderBar(idx, 'Material mix')}
+              </div>
+            }
+          >
+            <svg viewBox="0 0 420 125" className="h-[125px] w-full" role="img" aria-label="Material mix bars">
+              {materialRows.map((row, i) => {
+                const slot = 400 / Math.max(1, materialRows.length);
+                const w = Math.max(14, slot * 0.6);
+                const h = Math.max(6, materialHeights[i] ?? 6);
+                const x = 10 + i * slot + (slot - w) / 2;
+                const y = 112 - h;
+                return (
+                  <rect
+                    key={row.id}
+                    x={x}
+                    y={y}
+                    width={w}
+                    height={h}
+                    rx={4}
+                    fill={row.color}
+                    opacity={activeMatIdx === null || activeMatIdx === i ? 0.9 : 0.35}
+                    className="cursor-pointer"
+                    onMouseEnter={() => setActiveMatIdx(i)}
+                    onMouseLeave={() => setActiveMatIdx(null)}
+                  />
+                );
+              })}
+            </svg>
+          </ChartFrame>
+        );
+
+      case 'transport':
+        return (
+          <ChartFrame
+            key={cardId}
+            title="Transport & trips"
+            description="Active tipper & transit-mixer trips logged today across quarry-to-site corridors."
+            sourceLabel="KARM fleet ledger"
+            tierLabel="Tier B"
+            valueColumnLabel="Trips today"
+            rows={transportRows}
+            activeIndex={activeTripIdx}
+            onActiveChange={setActiveTripIdx}
+            headerRight={
+              <div className="flex items-center gap-1.5">
+                <Truck size={13} className="text-[var(--k-t3)]" />
+                {renderReorderBar(idx, 'Transport and trips')}
+              </div>
+            }
+          >
+            <svg viewBox="0 0 420 125" className="h-[125px] w-full" role="img" aria-label="Fleet trips bars">
+              {transportRows.map((row, i) => {
+                const slot = 400 / Math.max(1, transportRows.length);
+                const w = Math.max(14, slot * 0.6);
+                const h = Math.max(6, transportHeights[i] ?? 6);
+                const x = 10 + i * slot + (slot - w) / 2;
+                const y = 112 - h;
+                return (
+                  <rect
+                    key={row.id}
+                    x={x}
+                    y={y}
+                    width={w}
+                    height={h}
+                    rx={4}
+                    fill={row.color}
+                    opacity={activeTripIdx === null || activeTripIdx === i ? 0.9 : 0.35}
+                    className="cursor-pointer"
+                    onMouseEnter={() => setActiveTripIdx(i)}
+                    onMouseLeave={() => setActiveTripIdx(null)}
+                  />
+                );
+              })}
+            </svg>
+          </ChartFrame>
+        );
+
+      case 'counts':
+        return (
+          <Panel key={cardId} className="p-4">
+            <SectionHead
+              eyebrow="Document & queue counts"
+              title="Status distribution & offline queue"
+              action={renderReorderBar(idx, 'Document counts')}
+            />
+            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              {[
+                { label: 'Overdue', count: overdueInvoices.length, tone: 'rose' as const },
+                { label: 'Sent', count: sentInvoices.length, tone: 'cyan' as const },
+                { label: 'Drafts', count: draftInvoices.length, tone: 'amber' as const },
+                { label: 'Paid', count: paidInvoices.length, tone: 'sage' as const },
+                { label: 'Open bills', count: openBills.length, tone: 'violet' as const },
+                { label: 'Offline queue', count: offlineQueueCount, tone: offlineQueueCount > 0 ? ('amber' as const) : ('neutral' as const) },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3"
+                >
+                  <div className="text-[10.5px] uppercase tracking-wider text-[var(--k-t3)]">{stat.label}</div>
+                  <div className="mt-1 k-mono text-[20px] font-semibold" style={{ color: toneVar(stat.tone) }}>
+                    {stat.count}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        );
+    }
+  };
 
   return (
     <div className="space-y-5 xl:space-y-6">
       <PageHeader
-        eyebrow="Money · ledger and liquidity"
+        eyebrow="Money · Zoho Books verbatim ledger"
         title={
           <>
-            The ledger, as it <em>actually</em> stands.
+            The ledger, <em>verbatim from Zoho</em>.
           </>
         }
-        description="Receivables, payables, banking and reports in one operating view. Amounts and tax are authoritative in Zoho Books; this console reads them, and asks before it writes."
+        description="Zero local money arithmetic. Every rupee figure is read verbatim from Zoho Books and grouped by string slicing only. Reorder cards below to suit your daily desk."
         meta={
           <>
             <Chip tone={source === 'live' ? 'cyan' : source === 'practice' ? 'violet' : 'neutral'} dot>
-              {source === 'live' ? 'Zoho live' : source === 'practice' ? 'Zoho practice' : 'Demo ledger'}
+              {source === 'live' ? 'Zoho live' : source === 'practice' ? 'Zoho practice' : 'Practice ledger'}
             </Chip>
-            <Chip tone="neutral">{summary?.period.fy ?? 'FY 2026–27'} · {source === 'live' ? 'Zoho Books' : 'demo cycle'}</Chip>
-            <span className="k-mono text-[10.5px] uppercase tracking-[0.12em] k-faint">
-              last sync {snapshot.syncedAt}
-            </span>
+            <Chip tone="neutral">As of {snapshot.syncedAt}</Chip>
+            {goldenInvoice ? (
+              <Chip tone="cyan">
+                Golden {goldenInvoice.number}: <Amount value={goldenInvoice.amount} className="ml-1 font-semibold" />
+              </Chip>
+            ) : null}
           </>
         }
-        actions={headerActions}
+        actions={
+          <>
+            <Button onClick={() => navigate('charts')}>
+              <BarChart3 size={14} /> Charts gallery
+            </Button>
+            <Button onClick={() => void handleSync()} disabled={loading}>
+              <RefreshCw size={14} className={loading ? 'k-spin' : ''} /> Sync Zoho
+            </Button>
+            <Button variant="primary" onClick={() => navigate('documents', { sub: 'invoices' })}>
+              <Plus size={14} /> New Zoho draft
+            </Button>
+          </>
+        }
       />
 
-      {/* Connected Intelligence — Accounting & Cash Flow references */}
-      <ConnectedIntelligenceNode
-        referenceNum={5}
-        size="compact"
-        onAction={(action) => {
-          if (action === 'execute-action') {
-            openTab('invoices');
-            notify('Executing live ledger reconciliation…', 'info');
-          }
-        }}
-      />
-
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {[
-          { label: 'Cash & bank', value: cashValue, caption: cashCaption, tone: 'cyan' as const, icon: Landmark },
-          { label: 'Receivables', value: inrCompact(receivable), caption: `${overdue.length} past due · ${summary?.receivables?.source ?? 'Zoho invoices'}`, tone: 'amber' as const, icon: ReceiptText },
-          { label: 'Payables', value: inrCompact(payables), caption: `${openBills.length} vendor bills open · ${summary?.payables.source ?? 'Zoho bills'}`, tone: 'violet' as const, icon: ArrowUpRight },
-          { label: 'GST position', value: gstValue, caption: gstCaption, tone: 'rose' as const, icon: TrendingUp },
-        ].map((card) => (
-          <Panel key={card.label} className="k-reveal p-4">
-            <div className="flex items-start justify-between">
-              <span className="k-label">{card.label}</span>
-              <span
-                className="flex h-7 w-7 items-center justify-center rounded-lg"
-                style={{ background: `color-mix(in srgb, ${toneVar(card.tone)} 12%, transparent)`, color: toneVar(card.tone) }}
-              >
-                <card.icon size={13} />
-              </span>
-            </div>
-            <div className="mt-2.5 k-number-hero text-[25px] text-[var(--k-t1)]">{card.value}</div>
-            <div className="mt-1.5 text-[10px] k-faint">{card.caption}</div>
-          </Panel>
-        ))}
-      </div>
+      {loading ? <WaitingLoader label="Syncing verbatim figures from Zoho Books…" /> : null}
+      {syncError ? (
+        <RetryStateBanner
+          message={syncError}
+          hint="Cached Zoho figures remain readable below."
+          onRetry={() => void handleSync()}
+        />
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs
           active={tab}
           onChange={(id) => openTab(id as MoneyTab)}
           items={[
-            { id: 'overview', label: 'Overview' },
+            { id: 'overview', label: 'Overview (9 cards)' },
             { id: 'invoices', label: 'Invoices', count: snapshot.invoices.length },
             { id: 'bills', label: 'Bills', count: snapshot.bills.length },
             { id: 'banking', label: 'Banking', count: snapshot.bank.length },
-            { id: 'reports', label: 'Reports' },
+            { id: 'reports', label: 'Zoho Reports' },
           ]}
           className="w-full sm:w-auto"
         />
-        <div className="flex items-center gap-2">
-          <Chip tone="cyan">Receivable {inrCompact(receivable)}</Chip>
-          <Chip tone="violet">Collected 82.4%</Chip>
-        </div>
+        {tab === 'overview' ? (
+          <Button size="sm" variant="ghost" onClick={resetCardOrder}>
+            <RotateCcw size={12} /> Reset card order
+          </Button>
+        ) : null}
       </div>
 
       {tab === 'overview' ? (
-        <div className="space-y-3">
-          <div className="grid gap-3 xl:grid-cols-[1.6fr_1fr]">
-            <Panel className="p-5">
-              <SectionHead
-                eyebrow="Operating cash"
-                title="Inflow, outflow and the month's net."
-                action={
-                  <Chip tone="cyan" dot>
-                    {latestCashflow
-                      ? `${latestCashflow.month} net ${latestCashflow.net >= 0 ? '+' : ''}₹${latestCashflow.net.toFixed(2)} L`
-                      : 'No payments in period'}
-                  </Chip>
-                }
-              />
-              <div className="mt-4">
-                {snapshot.cashflow.length ? (
-                  <CashFlowArea data={snapshot.cashflow} height={250} />
-                ) : (
-                  <div className="flex h-[250px] items-center justify-center rounded-xl border border-dashed border-[var(--k-line)] px-6 text-center text-[11px] k-faint">
-                    No customer or vendor payments were posted in Zoho for {periodLabel}.
-                  </div>
-                )}
-              </div>
-              <div className="mt-1 text-[10px] k-faint">Zoho customer & vendor payments · values in ₹ lakh</div>
-              <div className="mt-4 grid grid-cols-3 gap-3 border-t border-[var(--k-line)] pt-4">
-                <div>
-                  <div className="k-eyebrow">inflow · {latestCashflow?.month ?? '—'}</div>
-                  <div className="mt-1 k-num text-[15px] font-semibold text-[var(--k-cyan)]">
-                    {latestCashflow ? `₹${latestCashflow.inflow.toFixed(2)} L` : '—'}
-                  </div>
-                </div>
-                <div>
-                  <div className="k-eyebrow">outflow · {latestCashflow?.month ?? '—'}</div>
-                  <div className="mt-1 k-num text-[15px] font-semibold text-[var(--k-violet)]">
-                    {latestCashflow ? `₹${latestCashflow.outflow.toFixed(2)} L` : '—'}
-                  </div>
-                </div>
-                <div>
-                  <div className="k-eyebrow">FY net profit</div>
-                  <div className="mt-1 k-num text-[15px] font-semibold text-[var(--k-t1)]">
-                    {summary?.netProfit ? inr(summary.netProfit.value) : '—'}
-                  </div>
-                </div>
-              </div>
-            </Panel>
-
-            <Panel className="p-5">
-              <SectionHead
-                eyebrow="Ageing"
-                title="Receivables, by bucket."
-                action={<Chip tone={agingTotal > 0 ? 'amber' : 'cyan'}>{source === 'live' ? 'Zoho invoices' : 'Demo'}</Chip>}
-              />
-              <div className="mt-4">
-                <DottedArcDonut
-                  data={snapshot.receivables}
-                  total={inrCompact(agingTotal)}
-                  caption={`${snapshot.receivables.filter((item) => item.value > 0).length} active buckets`}
-                />
-              </div>
-              <div
-                className="mt-4 rounded-xl border px-3 py-3"
-                style={
-                  agingTotal > 0
-                    ? { borderColor: 'color-mix(in srgb, var(--k-amber) 20%, transparent)', background: 'var(--k-amber-soft)' }
-                    : { borderColor: 'color-mix(in srgb, var(--k-cyan) 20%, transparent)', background: 'var(--k-cyan-soft)' }
-                }
-              >
-                <div className="text-[10.5px] font-semibold" style={{ color: agingTotal > 0 ? 'var(--k-amber)' : 'var(--k-cyan)' }}>
-                  {agingTotal > 0 && largestAgingBucket
-                    ? `${inr(largestAgingBucket.value)} sits in ${largestAgingBucket.name}`
-                    : 'No open receivables in Zoho Books'}
-                </div>
-                <p className="mt-1 text-[10px] leading-relaxed k-muted">
-                  {source === 'live'
-                    ? agingTotal > 0
-                      ? `Computed from open Zoho invoices, aged against ${summary ? shortDate(summary.asOf) : 'today'}. Draft invoices are excluded.`
-                      : 'All posted invoices are settled. Draft invoices are excluded until they are sent.'
-                    : 'Demo ageing buckets are shown until a live Zoho session replaces them.'}
-                </p>
-              </div>
-            </Panel>
-          </div>
-
-          <div className="grid gap-3 xl:grid-cols-[1fr_1.3fr]">
-            <Panel className="p-5">
-              <SectionHead eyebrow="Banking" title="Accounts and float." />
-              <div className="mt-4 space-y-3">
-                {accounts.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[var(--k-line)] px-3 py-6 text-center text-[11px] k-faint">
-                    No bank accounts returned by Zoho Books.
-                  </div>
-                ) : null}
-                {accounts.map((account) => (
-                  <div key={account.id}>
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-[11px] font-semibold text-[var(--k-t1)]">
-                        <Landmark size={12} style={{ color: toneVar(account.tone) }} />
-                        {account.name}
-                        <span className="k-mono text-[10.5px] k-faint">{account.number}</span>
-                      </span>
-                      <span className="k-num text-[11px] text-[var(--k-t1)]">{account.balance}</span>
-                    </div>
-                    <Progress value={account.share} tone={account.tone} className="mt-1.5" />
-                  </div>
-                ))}
-              </div>
-              <button
-                onClick={() => openTab('banking')}
-                className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--k-line)] py-2 text-[10px] font-semibold text-[var(--k-t2)] hover:bg-[var(--k-inset)]"
-              >
-                Open reconciliation <ArrowRight size={11} />
-              </button>
-            </Panel>
-
-            <Panel className="p-5">
-              <SectionHead
-                eyebrow="Billing"
-                title="Billed across Zoho invoices."
-                action={
-                  <Chip tone="violet">
-                    {summary?.billings
-                      ? `${inrCompact(summary.billings.value)} · ${summary.period.fy}`
-                      : source === 'live'
-                        ? 'No billing data'
-                        : '88.6% of ₹2.10 Cr'}
-                  </Chip>
-                }
-              />
-              <div className="mt-4">
-                {snapshot.revenue.length ? (
-                  <RevenueBars data={snapshot.revenue} height={206} />
-                ) : (
-                  <div className="flex h-[206px] items-center justify-center rounded-xl border border-dashed border-[var(--k-line)] px-6 text-center text-[11px] k-faint">
-                    No posted invoices in the current Zoho period.
-                  </div>
-                )}
-              </div>
-              <div className="mt-1 text-[10px] k-faint">
-                Monthly invoice totals from Zoho Books · no target is set in the connection
-              </div>
-            </Panel>
-          </div>
-
-          <div className="grid gap-3 xl:grid-cols-2">
-            <Panel className="overflow-hidden p-0">
-              <div className="p-5 pb-2">
-                <SectionHead
-                  eyebrow="Needs attention"
-                  title={attentionCount > 0 ? `${attentionCount} clean-up action${attentionCount === 1 ? '' : 's'}.` : 'No invoice clean-up needed.'}
-                  action={<Chip tone={overdue.length > 0 ? 'rose' : 'cyan'} dot>{overdue.length} overdue · {draftInvoices.length} draft</Chip>}
-                />
-              </div>
-              <div className="px-3 pb-3">
-                {overdue.slice(0, 2).map((invoice) => (
-                  <button
-                    key={invoice.id}
-                    onClick={() => openInvoice(invoice)}
-                    className="flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors hover:bg-[var(--k-inset)]"
-                  >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--k-rose-soft)] text-[var(--k-rose)]">
-                      <ReceiptText size={14} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[11.5px] font-semibold text-[var(--k-t1)]">
-                        {invoice.customer} · {inrCompact(invoice.balance)}
-                      </span>
-                      <span className="mt-0.5 block k-caption">
-                        {invoice.number} · {dueLabel(invoice.dueDate)}
-                      </span>
-                    </span>
-                    <ArrowUpRight size={13} className="text-[var(--k-t3)]" />
-                  </button>
-                ))}
-                {draftInvoices.slice(0, 2).map((invoice) => (
-                  <button
-                    key={invoice.id}
-                    onClick={() => openInvoice(invoice)}
-                    className="flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors hover:bg-[var(--k-inset)]"
-                  >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--k-amber-soft)] text-[var(--k-amber)]">
-                      <ReceiptText size={14} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[11.5px] font-semibold text-[var(--k-t1)]">
-                        Draft · {invoice.number} · {inrCompact(invoice.balance)}
-                      </span>
-                      <span className="mt-0.5 block k-caption">
-                        {invoice.customer} · not posted to Zoho Books
-                      </span>
-                    </span>
-                    <ArrowUpRight size={13} className="text-[var(--k-t3)]" />
-                  </button>
-                ))}
-                {unmatchedBank > 0 ? (
-                  <button
-                    onClick={() => openTab('banking')}
-                    className="flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors hover:bg-[var(--k-inset)]"
-                  >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--k-violet-soft)] text-[var(--k-violet)]">
-                      <Landmark size={14} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[11.5px] font-semibold text-[var(--k-t1)]">
-                        {unmatchedBank} bank lines not reconciled
-                      </span>
-                      <span className="mt-0.5 block k-caption">
-                        {snapshot.bank.length} Zoho bank transactions · match in Banking
-                      </span>
-                    </span>
-                    <ArrowUpRight size={13} className="text-[var(--k-t3)]" />
-                  </button>
-                ) : null}
-                {attentionCount === 0 && unmatchedBank === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[var(--k-line)] px-3 py-6 text-center text-[11px] k-faint">
-                    All invoices are settled and every Zoho bank line is reconciled.
-                  </div>
-                ) : null}
-              </div>
-            </Panel>
-
-            <Panel className="p-5">
-              <SectionHead
-                eyebrow="Payables"
-                title="What leaves next."
-                action={
-                  <button onClick={() => openTab('bills')} className="text-[10px] font-semibold text-[var(--k-cyan)] hover:underline">
-                    All bills
-                  </button>
-                }
-              />
-              <div className="mt-3 space-y-1">
-                {openBills.slice(0, 4).map((bill) => (
-                  <div key={bill.id} className="flex items-center justify-between gap-3 rounded-lg px-2 py-2">
-                    <div className="min-w-0">
-                      <div className="truncate text-[11px] font-semibold text-[var(--k-t1)]">{bill.vendor}</div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] k-faint">
-                        <span>{bill.category}</span>
-                        <span>·</span>
-                        <span>{shortDate(bill.dueDate)}</span>
-                        {bill.status === 'overdue' ? <StatusChip status="overdue" /> : null}
-                      </div>
-                    </div>
-                    <Amount value={bill.balance} className="text-[10.5px] font-semibold text-[var(--k-t1)]" />
-                  </div>
-                ))}
-                {openBills.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[var(--k-line)] px-3 py-6 text-center text-[11px] k-faint">
-                    No open vendor bills in Zoho Books.
-                  </div>
-                ) : null}
-              </div>
-              <div className="mt-3 flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5">
-                <span className="text-[10px] k-faint">Total open payables</span>
-                <span className="k-num text-[12px] font-semibold text-[var(--k-violet)]">{inrCompact(payables)}</span>
-              </div>
-            </Panel>
-          </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {cardOrder.map((cardId, idx) => renderCard(cardId, idx))}
         </div>
       ) : null}
 
@@ -624,14 +886,15 @@ export const MoneyScreen: React.FC = () => {
               {(
                 [
                   ['all', 'All', snapshot.invoices.length],
-                  ['overdue', 'Overdue', snapshot.invoices.filter((invoice) => invoice.status === 'overdue').length],
-                  ['sent', 'Sent', snapshot.invoices.filter((invoice) => invoice.status === 'sent').length],
-                  ['draft', 'Draft', snapshot.invoices.filter((invoice) => invoice.status === 'draft').length],
-                  ['paid', 'Paid', snapshot.invoices.filter((invoice) => invoice.status === 'paid').length],
+                  ['overdue', 'Overdue', overdueInvoices.length],
+                  ['sent', 'Sent', sentInvoices.length],
+                  ['draft', 'Draft', draftInvoices.length],
+                  ['paid', 'Paid', paidInvoices.length],
                 ] as Array<[InvoiceFilter, string, number]>
               ).map(([id, label, count]) => (
                 <button
                   key={id}
+                  type="button"
                   onClick={() => setFilter(id)}
                   className={cx(
                     'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10.5px] font-semibold transition-colors',
@@ -645,7 +908,29 @@ export const MoneyScreen: React.FC = () => {
                 </button>
               ))}
             </div>
-            <SearchField value={query} onChange={setQuery} placeholder="Search invoice, client, project…" className="w-full md:w-[300px]" />
+            <div className="flex items-center gap-2">
+              <SearchField value={query} onChange={setQuery} placeholder="Search invoice, client…" className="w-full md:w-[260px]" />
+              <Button
+                size="sm"
+                onClick={() =>
+                  exportZohoListCsv(
+                    'zoho-invoices',
+                    ['Invoice', 'Customer', 'Date', 'Due', 'Total (Zoho)', 'Balance (Zoho)', 'Status'],
+                    filteredInvoices.map((inv) => [
+                      inv.number,
+                      inv.customer,
+                      inv.date,
+                      inv.dueDate,
+                      inv.amount,
+                      inv.balance,
+                      inv.status,
+                    ]),
+                  )
+                }
+              >
+                <Download size={12} /> CSV
+              </Button>
+            </div>
           </div>
 
           <div className="k-scroll-x">
@@ -656,8 +941,8 @@ export const MoneyScreen: React.FC = () => {
                   <th>Client / project</th>
                   <th>Issued</th>
                   <th>Due</th>
-                  <th className="text-right">Total</th>
-                  <th className="text-right">Balance</th>
+                  <th className="text-right">Zoho Total</th>
+                  <th className="text-right">Zoho Balance</th>
                   <th>Status</th>
                   <th />
                 </tr>
@@ -666,8 +951,8 @@ export const MoneyScreen: React.FC = () => {
                 {filteredInvoices.map((invoice) => (
                   <tr key={invoice.id} className="k-row-clickable" onClick={() => openInvoice(invoice)}>
                     <td>
-                      <div className="k-mono text-[10px] font-medium text-[var(--k-t1)]">{invoice.number}</div>
-                      <div className="mt-0.5 k-mono text-[10.5px] uppercase tracking-[0.1em] k-faint">{invoice.gstin}</div>
+                      <div className="k-mono text-[10.5px] font-medium text-[var(--k-t1)]">{invoice.number}</div>
+                      <div className="mt-0.5 k-mono text-[10px] uppercase tracking-[0.1em] k-faint">{invoice.gstin}</div>
                     </td>
                     <td>
                       <div className="text-[11.5px] font-semibold text-[var(--k-t1)]">{invoice.customer}</div>
@@ -680,15 +965,24 @@ export const MoneyScreen: React.FC = () => {
                       </span>
                       <div className="mt-0.5 text-[10.5px] k-faint">{dueLabel(invoice.dueDate)}</div>
                     </td>
-                    <td className="text-right"><Amount value={invoice.amount} className="text-[10.5px]" /></td>
+                    <td className="text-right">
+                      <Amount value={invoice.amount} className="text-[10.5px]" />
+                    </td>
                     <td className="text-right">
                       <Amount
                         value={invoice.balance}
-                        className={cx('text-[10.5px] font-semibold', !hasOpenBalance(invoice.balance) ? 'text-[var(--k-t3)]' : 'text-[var(--k-t1)]')}
+                        className={cx(
+                          'text-[10.5px] font-semibold',
+                          !hasOpenBalance(invoice.balance) ? 'text-[var(--k-t3)]' : 'text-[var(--k-t1)]',
+                        )}
                       />
                     </td>
-                    <td><StatusChip status={invoice.status} /></td>
-                    <td className="text-right"><ArrowUpRight size={13} className="inline text-[var(--k-t4)]" /></td>
+                    <td>
+                      <StatusChip status={invoice.status} />
+                    </td>
+                    <td className="text-right">
+                      <ArrowUpRight size={13} className="inline text-[var(--k-t4)]" />
+                    </td>
                   </tr>
                 ))}
                 {filteredInvoices.length === 0 ? (
@@ -701,16 +995,11 @@ export const MoneyScreen: React.FC = () => {
               </tbody>
             </table>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] px-4 py-3">
-            <span className="text-[10px] k-faint">
-              {filteredInvoices.length} of {snapshot.invoices.length} invoices · read from Zoho Books
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] px-4 py-3 text-[10.5px] k-faint">
+            <span>
+              {filteredInvoices.length} of {snapshot.invoices.length} Zoho invoices · amounts displayed verbatim
             </span>
-            <span className="k-num text-[10.5px] text-[var(--k-t2)]">
-              Open balance{' '}
-              <span className="font-semibold text-[var(--k-t1)]">
-                {inr(filteredInvoices.reduce((sum, invoice) => sum + Number.parseFloat(invoice.balance || '0'), 0))}
-              </span>
-            </span>
+            <span>Totals are calculated only in Zoho Books</span>
           </div>
         </Panel>
       ) : null}
@@ -720,11 +1009,11 @@ export const MoneyScreen: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--k-line)] p-4">
             <SectionHead
               eyebrow="Purchases"
-              title="Vendor bills and the payment queue."
-              subtitle="Payments are staged here, then approved and executed in Zoho Books."
+              title="Vendor bills"
+              subtitle="Read verbatim from Zoho Books; create or record payments via Documents."
             />
-            <Button size="sm" onClick={() => notify('Vendor bill draft opened.', 'info')}>
-              <Plus size={12} /> Add bill
+            <Button size="sm" onClick={() => navigate('documents', { sub: 'bills' })}>
+              <Plus size={12} /> Open in Documents
             </Button>
           </div>
           <div className="k-scroll-x">
@@ -735,36 +1024,29 @@ export const MoneyScreen: React.FC = () => {
                   <th>Vendor</th>
                   <th>Category</th>
                   <th>Due</th>
-                  <th className="text-right">Amount</th>
-                  <th className="text-right">Balance</th>
+                  <th className="text-right">Zoho Amount</th>
+                  <th className="text-right">Zoho Balance</th>
                   <th>Status</th>
-                  <th />
                 </tr>
               </thead>
               <tbody>
                 {snapshot.bills.map((bill) => (
                   <tr key={bill.id}>
-                    <td className="k-mono text-[10px] text-[var(--k-t1)]">{bill.number}</td>
+                    <td className="k-mono text-[10.5px] text-[var(--k-t1)]">{bill.number}</td>
                     <td className="text-[11.5px] font-semibold text-[var(--k-t1)]">{bill.vendor}</td>
-                    <td className="text-[10px]">{bill.category}</td>
+                    <td className="text-[10.5px]">{bill.category}</td>
                     <td className="whitespace-nowrap text-[10.5px]">
                       {shortDate(bill.dueDate)}
-                      <div className="mt-0.5 text-[10.5px] k-faint">{dueLabel(bill.dueDate)}</div>
+                      <div className="mt-0.5 text-[10px] k-faint">{dueLabel(bill.dueDate)}</div>
                     </td>
-                    <td className="text-right"><Amount value={bill.amount} className="text-[10.5px]" /></td>
-                    <td className="text-right"><Amount value={bill.balance} className="text-[10.5px] font-semibold" /></td>
-                    <td><StatusChip status={bill.status} /></td>
                     <td className="text-right">
-                      {bill.status !== 'paid' ? (
-                        <Button
-                          size="sm"
-                          onClick={() => notify(`${bill.number} staged for payment approval.`, 'success')}
-                        >
-                          Pay
-                        </Button>
-                      ) : (
-                        <span className="text-[11px] k-faint">settled</span>
-                      )}
+                      <Amount value={bill.amount} className="text-[10.5px]" />
+                    </td>
+                    <td className="text-right">
+                      <Amount value={bill.balance} className="text-[10.5px] font-semibold" />
+                    </td>
+                    <td>
+                      <StatusChip status={bill.status} />
                     </td>
                   </tr>
                 ))}
@@ -777,46 +1059,27 @@ export const MoneyScreen: React.FC = () => {
       {tab === 'banking' ? (
         <div className="space-y-3">
           <div className="grid gap-3 md:grid-cols-3">
-            {accounts.length === 0 ? (
-              <Panel className="p-4 md:col-span-3">
-                <div className="rounded-xl border border-dashed border-[var(--k-line)] px-3 py-8 text-center text-[11px] k-faint">
-                  No bank accounts returned by Zoho Books for this organisation.
-                </div>
-              </Panel>
-            ) : null}
-            {accounts.map((account) => (
+            {bankAccounts.map((account) => (
               <Panel key={account.id} className="p-4">
-                <div className="flex items-start justify-between">
-                  <span className="flex items-center gap-2">
-                    <span
-                      className="flex h-8 w-8 items-center justify-center rounded-lg"
-                      style={{ background: `color-mix(in srgb, ${toneVar(account.tone)} 12%, transparent)`, color: toneVar(account.tone) }}
-                    >
-                      <Landmark size={14} />
-                    </span>
-                    <span>
-                      <span className="block text-[11px] font-semibold text-[var(--k-t1)]">{account.name}</span>
-                      <span className="k-mono text-[10.5px] k-faint">{account.number}</span>
-                    </span>
-                  </span>
-                  <Chip tone="cyan">feed live</Chip>
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-semibold text-[var(--k-t1)]">{account.name}</span>
+                  <Chip tone="cyan">Zoho feed</Chip>
                 </div>
-                <div className="mt-3 k-num text-[18px] font-semibold text-[var(--k-t1)]">{account.balance}</div>
-                <div className="mt-1 k-caption">Available balance · auto-fetched</div>
+                <div className="mt-1 k-mono text-[10.5px] text-[var(--k-t3)]">{account.number}</div>
+                <div className="mt-3 text-[18px] font-semibold text-[var(--k-t1)]">
+                  <Amount value={account.balanceText} />
+                </div>
               </Panel>
             ))}
           </div>
 
           <Panel className="overflow-hidden p-0">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--k-line)] p-4">
+            <div className="border-b border-[var(--k-line)] p-4">
               <SectionHead
                 eyebrow="Reconciliation"
-                title="Bank feed against the ledger."
-                subtitle="Read-only view. Reconciliation status is owned by Zoho Books and updates when Zoho syncs."
+                title="Bank feed against the ledger"
+                subtitle="Read-only view. Reconciliation belongs to Zoho Books."
               />
-              <Chip tone="amber" dot>
-                {snapshot.bank.filter((line) => line.status === 'unreconciled').length} unmatched
-              </Chip>
             </div>
             <div className="k-scroll-x">
               <table className="k-table">
@@ -826,363 +1089,146 @@ export const MoneyScreen: React.FC = () => {
                     <th>Account</th>
                     <th>Party / reference</th>
                     <th>Direction</th>
-                    <th className="text-right">Amount</th>
+                    <th className="text-right">Zoho Amount</th>
                     <th>Status</th>
-                    <th />
                   </tr>
                 </thead>
                 <tbody>
-                  {snapshot.bank.slice(0, 30).map((line) => {
-                    return (
-                      <tr key={line.id}>
-                        <td className="whitespace-nowrap text-[10.5px]">{shortDate(line.date)}</td>
-                        <td className="text-[10.5px]">{line.account}</td>
-                        <td>
-                          <div className="text-[11px] font-semibold text-[var(--k-t1)]">{line.party}</div>
-                          <div className="k-mono mt-0.5 text-[10.5px] k-faint">{line.reference}</div>
-                        </td>
-                        <td>
-                          <span className={cx('inline-flex items-center gap-1 text-[11px]', line.direction === 'credit' ? 'text-[var(--k-cyan)]' : 'text-[var(--k-violet)]')}>
-                            {line.direction === 'credit' ? <ArrowDownLeft size={11} /> : <ArrowUpRight size={11} />}
-                            {line.direction}
+                  {snapshot.bank.slice(0, 30).map((line) => (
+                    <tr key={line.id}>
+                      <td className="whitespace-nowrap text-[10.5px]">{shortDate(line.date)}</td>
+                      <td className="text-[10.5px]">{line.account}</td>
+                      <td>
+                        <div className="text-[11.5px] font-semibold text-[var(--k-t1)]">{line.party}</div>
+                        <div className="k-mono text-[10px] k-faint">{line.reference}</div>
+                      </td>
+                      <td>
+                        <span className={cx('inline-flex items-center gap-1 text-[11px]', line.direction === 'credit' ? 'text-[var(--k-cyan)]' : 'text-[var(--k-violet)]')}>
+                          {line.direction === 'credit' ? <ArrowDownLeft size={11} /> : <ArrowUpRight size={11} />}
+                          {line.direction}
+                        </span>
+                      </td>
+                      <td className="text-right">
+                        <Amount value={line.amount} className="text-[10.5px] font-semibold" />
+                      </td>
+                      <td>
+                        {line.status === 'reconciled' ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[var(--k-cyan)]">
+                            <CheckCircle2 size={12} /> Reconciled
                           </span>
-                        </td>
-                        <td className="text-right">
-                          <Amount
-                            value={line.amount}
-                            className={cx('text-[10.5px] font-semibold', line.direction === 'credit' ? 'text-[var(--k-cyan)]' : 'text-[var(--k-t1)]')}
-                          />
-                        </td>
-                        <td><StatusChip status={line.status} /></td>
-                        <td className="text-right">
-                          {line.status === 'unreconciled' ? (
-                            <button
-                              type="button"
-                              onClick={() => notify('Reconciliation happens in Zoho Books. This console is read-only.', 'info')}
-                              className="whitespace-nowrap text-[10.5px] font-semibold text-[var(--k-cyan)] hover:underline"
-                            >
-                              Reconcile in Zoho
-                            </button>
-                          ) : (
-                            <CheckCircle2 size={13} className="inline text-[var(--k-cyan)]" />
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                        ) : (
+                          <StatusChip status={line.status} />
+                        )}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] px-4 py-3 text-[10px] k-faint">
-              <span>
-                Showing {Math.min(30, snapshot.bank.length)} of {snapshot.bank.length} Zoho bank transactions
-              </span>
-              <span>Read-only · reconciliation status comes from Zoho Books</span>
             </div>
           </Panel>
         </div>
       ) : null}
 
       {tab === 'reports' ? (
-        <div className="grid gap-3 lg:grid-cols-[1.5fr_1fr]">
-          <Panel className="p-5">
-            <SectionHead
-              eyebrow="Reports"
-              title="Statements sourced from Zoho."
-              subtitle="Every export is generated from the live Zoho connection in this session, with its period attached."
-            />
-            <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-              {[
-                { name: 'Profit & loss', detail: summary ? `${periodLabel} · Zoho P&L` : 'Apr–Nov 2026 · demo', tone: 'cyan' as const },
-                { name: 'Balance sheet', detail: summary ? `As at ${longDate(summary.asOf)}` : 'As at 24 Nov 2026', tone: 'violet' as const },
-                { name: 'Cash flow statement', detail: `${snapshot.cashflow.length} months · Zoho payments`, tone: 'amber' as const },
-                { name: 'GST summary', detail: summary?.gst ? `${summary.gst.label} · Zoho balance sheet` : 'Zoho balance sheet', tone: 'rose' as const },
-                { name: 'Receivables ageing', detail: `${snapshot.receivables.length} buckets · Zoho invoices`, tone: 'cyan' as const },
-                { name: 'Bank balances', detail: `${accounts.length} accounts · Zoho Books`, tone: 'violet' as const },
-              ].map((report) => (
-                <div key={report.name} className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-[11.5px] font-semibold text-[var(--k-t1)]">{report.name}</div>
-                      <div className="mt-0.5 k-caption">{report.detail}</div>
-                    </div>
-                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: toneVar(report.tone) }} />
-                  </div>
-                  <div className="mt-3 flex items-center gap-1.5">
-                    <Button size="sm" onClick={() => downloadReportCsv(report.name, report.detail)}>
-                      <Download size={11} /> CSV
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setReportPreview(buildReportDataset(report.name, report.detail))}
-                    >
-                      Preview
-                    </Button>
-                  </div>
+        <Panel className="p-5">
+          <SectionHead
+            eyebrow="Authoritative statements"
+            title="Financial reports live in Zoho Books"
+            subtitle="Statutory reports are never computed on the client. Open any report directly in Zoho Books or inspect verbatim proxy lines when connected."
+          />
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              { name: 'Profit & Loss', desc: 'Revenue, COGS, operating margin — owned by Zoho Books.' },
+              { name: 'Balance Sheet', desc: 'Assets, liabilities, and capital — owned by Zoho Books.' },
+              { name: 'Trial Balance', desc: 'Debit and credit ledger verification — owned by Zoho Books.' },
+              { name: 'GST Ledger & Returns', desc: 'GSTR-1, GSTR-3B, ITC — owned by Zoho Books.' },
+              { name: 'Audit Trail', desc: 'Immutable bookkeeper activity log — owned by Zoho Books.' },
+              { name: 'Customer & Vendor Statements', desc: 'Running balance statements — owned by Zoho Books.' },
+            ].map((rep) => (
+              <div key={rep.name} className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-[var(--k-t1)]">{rep.name}</span>
+                  <Layers size={13} className="text-[var(--k-amber)]" />
                 </div>
-              ))}
-            </div>
-          </Panel>
-
-          <Panel className="p-5">
-            <SectionHead eyebrow="Month end" title="The close, in order." />
-            <div className="mt-4 space-y-3">
-              {[
-                {
-                  title: 'Bank reconciliation',
-                  done: snapshot.bank.length > 0 && unmatchedBank === 0,
-                  detail: `${snapshot.bank.length - unmatchedBank} of ${snapshot.bank.length} Zoho bank lines reconciled`,
-                },
-                {
-                  title: 'Purchase bills settled',
-                  done: openBills.length === 0,
-                  detail: `${openBills.length} open vendor bills in Zoho`,
-                },
-                {
-                  title: 'Draft invoices posted',
-                  done: draftInvoices.length === 0,
-                  detail: `${draftInvoices.length} draft invoice${draftInvoices.length === 1 ? '' : 's'} not sent`,
-                },
-                {
-                  title: 'GST position read',
-                  done: Boolean(summary?.gst),
-                  detail: summary?.gst ? `${summary.gst.label} ${inr(summary.gst.net)}` : 'Awaiting Zoho balance sheet',
-                },
-                {
-                  title: 'Zoho sync',
-                  done: Boolean(summary),
-                  detail: summary ? `Synced ${snapshot.syncedAt}` : 'Live summary unavailable',
-                },
-              ].map((item) => (
-                <div key={item.title} className="flex items-start gap-2.5">
-                  <span
-                    className={cx(
-                      'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-                      item.done
-                        ? 'border-[var(--k-cyan)]/50 bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]'
-                        : 'border-[var(--k-line-strong)] text-transparent',
-                    )}
-                  >
-                    <CheckCircle2 size={10} />
-                  </span>
-                  <div>
-                    <div className={cx('text-[11px] font-semibold', item.done ? 'text-[var(--k-t3)] line-through' : 'text-[var(--k-t1)]')}>
-                      {item.title}
-                    </div>
-                    <div className="mt-0.5 k-caption">{item.detail}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 rounded-xl border border-[var(--k-violet)]/20 bg-[var(--k-violet-soft)] p-3">
-              <div className="text-[10.5px] font-semibold text-[var(--k-violet)]">Zoho Books is the source of truth</div>
-              <p className="mt-1 text-[10px] leading-relaxed k-muted">
-                This console mirrors the connected organisation. Writes stay disabled here, so nothing is posted back to the books.
-              </p>
-            </div>
-          </Panel>
-        </div>
+                <p className="mt-1 text-[11.5px] text-[var(--k-t3)]">{rep.desc}</p>
+                <a
+                  href="https://books.zoho.in/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-3 inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--k-cyan)] hover:underline"
+                >
+                  Open in Zoho Books <ExternalLink size={11} />
+                </a>
+              </div>
+            ))}
+          </div>
+        </Panel>
       ) : null}
 
-      {/* Invoice drawer */}
+      {/* Invoice detail modal — strictly verbatim Zoho fields */}
       <Modal
         open={Boolean(selected)}
         onClose={closeInvoice}
-        title={selected?.number ?? 'Invoice'}
-        eyebrow={selected ? `${selected.customer} · ${selected.status}` : ''}
-        side
-        width={640}
+        title={selected ? `${selected.number} · ${selected.customer}` : ''}
+        subtitle={selected ? `Issued ${longDate(selected.date)} · Due ${longDate(selected.dueDate)}` : ''}
       >
         {selected ? (
-          <div className="space-y-5">
-            <div className="rounded-2xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="k-eyebrow">balance due</div>
-                  <div className="mt-1.5 k-number-hero text-[30px] text-[var(--k-t1)]">
-                    {inr(selected.balance)}
-                  </div>
-                  <div className="mt-1.5 text-[10px] k-faint">
-                    Total {inr(selected.amount)} · {dueLabel(selected.dueDate)}
-                  </div>
-                </div>
-                <div className="flex flex-col items-end gap-2">
-                  <StatusChip status={selected.status} />
-                  <span
-                    className="rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.1em]"
-                    style={{ background: 'var(--k-rose-soft)', color: 'var(--k-rose)' }}
-                  >
-                    risk {selected.risk}
-                  </span>
-                </div>
-              </div>
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <StatusChip status={selected.status} />
+              <Chip tone="neutral">Verbatim Zoho Books figures</Chip>
             </div>
-
-            <div>
-              <div className="k-rule mb-2">parties</div>
-              <DrawerRow label="Client">{selected.customer}</DrawerRow>
-              <DrawerRow label="GSTIN" mono>{selected.gstin}</DrawerRow>
-              <DrawerRow label="Place of supply">{selected.placeOfSupply}</DrawerRow>
-              <DrawerRow label="Project">{selected.project}</DrawerRow>
-              <DrawerRow label="Issued">{longDate(selected.date)}</DrawerRow>
-              <DrawerRow label="Due">{longDate(selected.dueDate)}</DrawerRow>
+            <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-4 py-2">
+              <DrawerRow label="Subtotal (Zoho)">
+                {selected.subTotal ? <Amount value={selected.subTotal} /> : 'Calculated by Zoho Books'}
+              </DrawerRow>
+              <DrawerRow label="Tax (Zoho)">
+                {selected.taxTotal ? <Amount value={selected.taxTotal} /> : 'Calculated by Zoho Books'}
+              </DrawerRow>
+              <DrawerRow label="Total (Zoho)">
+                <Amount value={selected.amount} className="font-semibold text-[var(--k-t1)]" />
+              </DrawerRow>
+              <DrawerRow label="Balance due (Zoho)">
+                <Amount value={selected.balance} className="font-semibold text-[var(--k-cyan)]" />
+              </DrawerRow>
             </div>
-
-            <div>
-              <div className="k-rule mb-2">line items</div>
-              <div className="k-scroll-x">
+            {selected.lines?.length ? (
+              <div className="rounded-xl border border-[var(--k-line)] overflow-hidden">
                 <table className="k-table">
                   <thead>
                     <tr>
-                      <th>Description</th>
-                      <th>HSN</th>
+                      <th>Item</th>
                       <th className="text-right">Qty</th>
-                      <th className="text-right">Rate</th>
-                      <th className="text-right">Amount</th>
+                      <th className="text-right">Rate (Zoho)</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {selected.lines.map((line, index) => (
-                      <tr key={`${line.name}-${index}`}>
-                        <td className="text-[10.5px] text-[var(--k-t1)]">{line.name}</td>
-                        <td className="k-mono text-[11px]">{line.hsn}</td>
-                        <td className="text-right text-[10px]">
-                          {line.qty} {line.unit}
-                        </td>
-                        <td className="text-right"><Amount value={line.rate} className="text-[10px]" /></td>
-                        <td className="text-right">
-                          <Amount
-                            value={String(Number.parseFloat(line.qty || '0') * Number.parseFloat(line.rate || '0'))}
-                            className="text-[10px] font-semibold"
-                          />
-                        </td>
+                    {selected.lines.map((line, i) => (
+                      <tr key={i}>
+                        <td className="text-[11.5px] text-[var(--k-t1)]">{line.name}</td>
+                        <td className="text-right k-mono text-[11px]">{line.qty} {line.unit}</td>
+                        <td className="text-right"><Amount value={line.rate} className="text-[11px]" /></td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </div>
-
-            <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
-              <div className="flex items-center justify-between py-1 text-[11px]">
-                <span className="k-faint">Taxable value</span>
-                <span className="k-num">{inr(selectedTotals.taxable)}</span>
-              </div>
-              <div className="flex items-center justify-between py-1 text-[11px]">
-                <span className="k-faint">Tax (Zoho Books)</span>
-                <span className="k-num">{inr(selectedTotals.tax)}</span>
-              </div>
-              <div className="mt-1 flex items-center justify-between border-t border-[var(--k-line)] pt-2 text-[12px] font-semibold">
-                <span>Invoice total</span>
-                <span className="k-num" style={{ color: 'var(--k-cyan)' }}>{inr(selectedTotals.total)}</span>
-              </div>
-            </div>
-
-            <div>
-              <div className="k-rule mb-2">note</div>
-              <p className="text-[11px] leading-relaxed k-muted">{selected.note}</p>
-            </div>
-
-            <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5 k-fineprint">
-              Source: {source === 'demo' ? 'demo workspace record' : 'Zoho Books'}. Marking paid here updates this console
-              only; the accounting entry must still be posted in Zoho.
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {selected.status !== 'paid' ? (
+            ) : null}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button onClick={() => navigate('documents', { sub: 'invoices', id: selected.id })}>
+                <ReceiptText size={13} /> Open in Documents & PDF
+              </Button>
+              {selected.status !== 'paid' && selected.status !== 'void' ? (
                 <Button
                   variant="primary"
                   onClick={() => {
                     markInvoicePaid(selected.id);
+                    notify(`${selected.number} marked settled in workspace view.`, 'success');
                   }}
                 >
-                  <CheckCircle2 size={14} /> Mark as paid
+                  Mark settled
                 </Button>
-              ) : (
-                <Button disabled>
-                  <CheckCircle2 size={14} /> Settled
-                </Button>
-              )}
-              <Button onClick={() => notify(`Payment reminder for ${selected.number} drafted.`, 'info')}>
-                <Send size={14} /> Send reminder
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  const content = formatSummaryDocumentText(
-                    `TAX INVOICE SUMMARY · ${selected.number}`,
-                    {
-                      Customer: selected.customer,
-                      GSTIN: selected.gstin,
-                      'Place of supply': selected.placeOfSupply,
-                      Project: selected.project,
-                      Issued: longDate(selected.date),
-                      Due: longDate(selected.dueDate),
-                      Total: inr(selected.amount),
-                      Balance: inr(selected.balance),
-                      Status: selected.status,
-                    },
-                    [
-                      {
-                        heading: 'Line items',
-                        lines: selected.lines.map((l) => `${l.name} (HSN ${l.hsn}) · ${l.qty} ${l.unit} @ ${inr(l.rate)}`),
-                      },
-                    ],
-                  );
-                  triggerBrowserDownload(sanitizeDownloadName(selected.number, 'txt'), content, 'text/plain;charset=utf-8');
-                  notify(`${selected.number} summary downloaded.`, 'success');
-                }}
-              >
-                <Download size={14} /> Summary
-              </Button>
-            </div>
-            <div className="flex items-center gap-1 text-[11px] k-faint">
-              <ReceiptText size={11} /> GST invoice · e-invoice reference applies above ₹5 Cr turnover.
-            </div>
-          </div>
-        ) : null}
-      </Modal>
-
-      <Modal
-        open={Boolean(reportPreview)}
-        onClose={() => setReportPreview(null)}
-        title={reportPreview?.name ?? 'Report'}
-        eyebrow={reportPreview?.detail ?? 'Ledger statement'}
-        width={620}
-      >
-        {reportPreview ? (
-          <div className="space-y-4">
-            <div className="k-scroll-x rounded-xl border border-[var(--k-line)]">
-              <table className="k-table">
-                <thead>
-                  <tr>
-                    {reportPreview.headers.map((header) => (
-                      <th key={header}>{header}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {reportPreview.rows.map((row, idx) => (
-                    <tr key={idx}>
-                      {row.map((cell, cellIdx) => (
-                        <td key={cellIdx} className={cellIdx === 0 ? 'font-semibold text-[var(--k-t1)]' : 'k-mono'}>
-                          {String(cell)}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="flex items-center justify-end gap-2">
-              <Button variant="ghost" onClick={() => setReportPreview(null)}>Close</Button>
-              <Button
-                variant="primary"
-                onClick={() => downloadReportCsv(reportPreview.name, reportPreview.detail)}
-              >
-                <Download size={13} /> Download CSV
-              </Button>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -1190,5 +1236,3 @@ export const MoneyScreen: React.FC = () => {
     </div>
   );
 };
-
-export default MoneyScreen;

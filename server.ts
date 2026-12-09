@@ -2,8 +2,9 @@ import 'dotenv/config';
 import { randomBytes, randomUUID } from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { accessSync, constants as fsConstants, existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
@@ -29,11 +30,13 @@ import { createAiSuiteRouter } from './src/routes/ai-suite.ts';
 import { attachLiveTranslateWebSocket } from './src/lib/live-translate-ws.ts';
 
 const HOST = process.env.HOST || '0.0.0.0';
-const PREFERRED_PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+const PREFERRED_PORT = Number(
+  process.env.APP_PORT || (IS_PRODUCTION ? process.env.PORT : undefined) || 3000,
+);
 const GATEWAY_HOST = '127.0.0.1';
 const PREFERRED_GATEWAY_PORT = Number(process.env.GATEWAY_PORT || 8787);
 const PREFERRED_FLUX_PORT = Number(process.env.FLUX_PORT || 8788);
-const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 function logStructured(level: 'info' | 'warn' | 'error', event: string, fields: Record<string, unknown> = {}) {
   const payload = {
@@ -59,10 +62,16 @@ async function isPortFree(port: number, host: string): Promise<boolean> {
   });
 }
 
-async function resolveAvailablePort(preferredPort: number, host: string, maxOffset = 20): Promise<number> {
+async function resolveAvailablePort(
+  preferredPort: number,
+  host: string,
+  maxOffset = 20,
+  excludePorts: Set<number> = new Set(),
+): Promise<number> {
   for (let offset = 0; offset <= maxOffset; offset += 1) {
     const candidate = preferredPort + offset;
     if (candidate > 65_535) break;
+    if (excludePorts.has(candidate)) continue;
     if (await isPortFree(candidate, host)) {
       if (offset > 0) {
         logStructured('warn', 'port_reassigned', { host, preferredPort, assignedPort: candidate });
@@ -100,9 +109,31 @@ function parseAllowedOrigins(): Set<string> {
   return origins;
 }
 
-const isPlaceholder = (value?: string) => !value || value.startsWith('replace-');
+const isPlaceholder = (value?: string) => !value || value.trim().length === 0 || value.startsWith('replace-');
+
+function ensureWritableDir(preferredDir: string, fallbackDir: string): string {
+  for (const candidate of [preferredDir, fallbackDir]) {
+    try {
+      mkdirSync(candidate, { recursive: true });
+      accessSync(candidate, fsConstants.R_OK | fsConstants.W_OK);
+      const probe = join(candidate, `.write-probe-${process.pid}`);
+      writeFileSync(probe, '');
+      unlinkSync(probe);
+      return candidate;
+    } catch {
+      // Try next candidate
+    }
+  }
+  return fallbackDir;
+}
 
 function prepareServerRuntimeEnv(gatewayPort: number, fluxPort: number): NodeJS.ProcessEnv {
+  const defaultProxyDir = process.env.DATA_DIR || resolve('apps/proxy/.data');
+  process.env.DATA_DIR = ensureWritableDir(defaultProxyDir, resolve(tmpdir(), 'karm-os-data', 'proxy'));
+  if (process.env.FLUX_DATA_DIR !== 'memory') {
+    const defaultFluxDir = process.env.FLUX_DATA_DIR || (IS_PRODUCTION ? '/data/flux' : resolve('.data/flux'));
+    process.env.FLUX_DATA_DIR = ensureWritableDir(defaultFluxDir, resolve(tmpdir(), 'karm-os-data', 'flux'));
+  }
   // Normalize APP_ORIGIN from APP_PUBLIC_URL when provided
   if (!process.env.APP_ORIGIN && process.env.APP_PUBLIC_URL) {
     try {
@@ -112,7 +143,27 @@ function prepareServerRuntimeEnv(gatewayPort: number, fluxPort: number): NodeJS.
     }
   }
 
-  const effectiveProduction = IS_PRODUCTION && Boolean(process.env.APP_ORIGIN);
+  // Normalize ZOHO_MODE and fall back to practice mode when live mode is requested
+  // without complete Zoho OAuth credentials so the app server still boots cleanly.
+  const rawZohoMode = (process.env.ZOHO_MODE || 'mock').trim().toLowerCase();
+  const normalizedZohoMode = rawZohoMode === 'practice' ? 'mock' : rawZohoMode;
+  if (normalizedZohoMode === 'live') {
+    const requiredZoho = ['ZOHO_CLIENT_ID', 'ZOHO_CLIENT_SECRET', 'ZOHO_REFRESH_TOKEN', 'ZOHO_ORG_ID'] as const;
+    const missingZoho = requiredZoho.filter((name) => isPlaceholder(process.env[name]));
+    if (missingZoho.length > 0) {
+      process.env.ZOHO_MODE = 'mock';
+      logStructured('warn', 'zoho_live_fallback_to_practice', {
+        reason: 'Live Zoho mode requested without complete credentials; starting in practice mode',
+        missing: missingZoho,
+      });
+    } else {
+      process.env.ZOHO_MODE = 'live';
+    }
+  } else {
+    process.env.ZOHO_MODE = 'mock';
+  }
+
+  const effectiveProduction = IS_PRODUCTION && Boolean(process.env.APP_ORIGIN) && Boolean(process.env.DATABASE_URL);
   if (!effectiveProduction) {
     process.env.NODE_ENV = IS_PRODUCTION ? 'development' : (process.env.NODE_ENV || 'development');
     if (isPlaceholder(process.env.SETUP_CODE)) {
@@ -477,13 +528,21 @@ function forwardToGateway(gatewayPort: number) {
 
 async function main() {
   const gatewayPort = await resolveAvailablePort(PREFERRED_GATEWAY_PORT, GATEWAY_HOST);
-  const fluxPort = await resolveAvailablePort(PREFERRED_FLUX_PORT, GATEWAY_HOST);
-  const appPort = process.env.PORT_AUTO_INCREMENT === 'true'
+  const fluxPort = await resolveAvailablePort(
+    PREFERRED_FLUX_PORT,
+    GATEWAY_HOST,
+    20,
+    new Set([gatewayPort]),
+  );
+  let appPort = process.env.PORT_AUTO_INCREMENT === 'true'
     ? await resolveAvailablePort(PREFERRED_PORT, HOST)
     : PREFERRED_PORT;
+  if (appPort !== 3000 && !(await isPortFree(appPort, HOST)) && (await isPortFree(3000, HOST))) {
+    logStructured('warn', 'port_fallback_3000', { host: HOST, occupiedPort: appPort, assignedPort: 3000 });
+    appPort = 3000;
+  }
 
   const gatewayEnv = prepareServerRuntimeEnv(gatewayPort, fluxPort);
-  const gateway = await startGateway({ env: gatewayEnv });
   const allowedOrigins = parseAllowedOrigins();
 
   const app = express();
@@ -548,6 +607,115 @@ async function main() {
     });
   });
 
+  const server = http.createServer(app);
+  const liveTranslateWss = attachLiveTranslateWebSocket(server);
+  let gateway: { close: () => Promise<void> } | null = null;
+  let closeFrontend = async () => {};
+  let frontendMiddleware: express.RequestHandler | null = null;
+  let bootError: Error | null = null;
+
+  const webRoot = resolve('apps/web');
+  const distDir = resolve('apps/web/dist');
+
+  const bootSubsystems = async () => {
+    const gatewayBoot = startGateway({ env: gatewayEnv }).then((gw) => {
+      gateway = gw;
+    });
+
+    const frontendBoot = (async () => {
+      if (IS_PRODUCTION && existsSync(distDir)) {
+        const staticHandler = express.static(distDir, {
+          index: false,
+          maxAge: '7d',
+          setHeaders: (res, filePath) => {
+            if (filePath.endsWith('sw.js') || filePath.endsWith('manifest.json') || filePath.endsWith('.html')) {
+              res.setHeader('Cache-Control', 'no-cache');
+            }
+          },
+        });
+        frontendMiddleware = (req, res, next) => {
+          staticHandler(req, res, (err) => {
+            if (err) return next(err);
+            res.sendFile(resolve(distDir, 'index.html'));
+          });
+        };
+      } else {
+        const webVitePath = resolve(webRoot, 'node_modules/vite/dist/node/index.js');
+        const rootVitePath = resolve('node_modules/vite/dist/node/index.js');
+        const vitePath = existsSync(webVitePath) ? webVitePath : rootVitePath;
+        const viteMod = (await import(pathToFileURL(vitePath).href)) as {
+          createServer?: (opts: Record<string, unknown>) => Promise<{
+            middlewares: express.RequestHandler;
+            close: () => Promise<void>;
+          }>;
+          default?: {
+            createServer?: (opts: Record<string, unknown>) => Promise<{
+              middlewares: express.RequestHandler;
+              close: () => Promise<void>;
+            }>;
+          };
+        };
+        const createViteServer = viteMod.createServer ?? viteMod.default?.createServer;
+        if (!createViteServer) {
+          throw new Error('Vite createServer API could not be resolved');
+        }
+        const webReactPluginPath = resolve(webRoot, 'node_modules/@vitejs/plugin-react/dist/index.mjs');
+        const rootReactPluginPath = resolve('node_modules/@vitejs/plugin-react/dist/index.mjs');
+        const reactPluginPath = existsSync(webReactPluginPath) ? webReactPluginPath : rootReactPluginPath;
+        const reactPluginMod = (await import(pathToFileURL(reactPluginPath).href)) as {
+          default?: () => unknown;
+        };
+        const reactPlugin = reactPluginMod.default;
+        const viteCacheDir = ensureWritableDir(
+          resolve(webRoot, 'node_modules/.vite'),
+          resolve(tmpdir(), 'karm-os-vite-cache'),
+        );
+        const vite = await createViteServer({
+          configFile: false,
+          root: webRoot,
+          cacheDir: viteCacheDir,
+          resolve: {
+            alias: {
+              '@karm/shared': resolve('packages/shared/src/index.ts'),
+            },
+          },
+          optimizeDeps: {
+            include: ['react', 'react-dom', 'react/jsx-runtime', 'lucide-react', 'recharts', 'zod'],
+          },
+          plugins: reactPlugin ? [reactPlugin()] : [],
+          server: {
+            middlewareMode: true,
+            hmr: false,
+            fs: {
+              allow: [resolve('.')],
+            },
+          },
+          appType: 'spa',
+        });
+        frontendMiddleware = vite.middlewares;
+        closeFrontend = () => vite.close();
+      }
+    })();
+
+    await Promise.all([gatewayBoot, frontendBoot]);
+  };
+
+  const subsystemsReady = bootSubsystems().catch((err) => {
+    bootError = err instanceof Error ? err : new Error(String(err));
+    logStructured('error', 'subsystems_boot_failed', { error: bootError.message });
+  });
+
+  // Gate API & frontend traffic cleanly until parallel gateway + Vite boot finishes
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    subsystemsReady.then(() => {
+      if (bootError) {
+        res.status(503).json({ ok: false, error: { code: 'BOOT_FAILED', message: bootError.message } });
+        return;
+      }
+      next();
+    }, next);
+  });
+
   const gatewayHandler = forwardToGateway(gatewayPort);
   app.use('/api/db', createApiDbRouter());
   app.use('/api/business-os', createBusinessOsRouter());
@@ -555,58 +723,13 @@ async function main() {
   app.use('/api', gatewayHandler);
   app.use('/flux', gatewayHandler);
   app.get('/readyz', gatewayHandler);
-
-  const server = http.createServer(app);
-  const liveTranslateWss = attachLiveTranslateWebSocket(server);
-  let closeFrontend = async () => {};
-  const webRoot = resolve('apps/web');
-  const distDir = resolve('apps/web/dist');
-
-  if (IS_PRODUCTION && existsSync(distDir)) {
-    app.use(express.static(distDir, {
-      index: false,
-      maxAge: '7d',
-      setHeaders: (res, filePath) => {
-        if (filePath.endsWith('sw.js') || filePath.endsWith('manifest.json') || filePath.endsWith('.html')) {
-          res.setHeader('Cache-Control', 'no-cache');
-        }
-      },
-    }));
-    app.use((_req, res) => {
-      res.sendFile(resolve(distDir, 'index.html'));
-    });
-  } else {
-    const webVitePath = resolve(webRoot, 'node_modules/vite/dist/node/index.js');
-    const rootVitePath = resolve('node_modules/vite/dist/node/index.js');
-    const vitePath = existsSync(webVitePath) ? webVitePath : rootVitePath;
-    const viteMod = (await import(pathToFileURL(vitePath).href)) as {
-      createServer?: (opts: Record<string, unknown>) => Promise<{
-        middlewares: express.RequestHandler;
-        close: () => Promise<void>;
-      }>;
-      default?: {
-        createServer?: (opts: Record<string, unknown>) => Promise<{
-          middlewares: express.RequestHandler;
-          close: () => Promise<void>;
-        }>;
-      };
-    };
-    const createViteServer = viteMod.createServer ?? viteMod.default?.createServer;
-    if (!createViteServer) {
-      throw new Error('Vite createServer API could not be resolved');
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (frontendMiddleware) {
+      frontendMiddleware(req, res, next);
+      return;
     }
-    const vite = await createViteServer({
-      configFile: resolve(webRoot, 'vite.config.ts'),
-      root: webRoot,
-      server: {
-        middlewareMode: true,
-        hmr: false,
-      },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-    closeFrontend = () => vite.close();
-  }
+    res.status(503).send('Frontend warming up');
+  });
 
   await new Promise<void>((resolveListen, rejectListen) => {
     const onError = (err: Error) => rejectListen(err);
@@ -624,6 +747,11 @@ async function main() {
     mode: IS_PRODUCTION ? 'production' : 'development',
   });
 
+  await subsystemsReady;
+  if (bootError) {
+    throw bootError;
+  }
+
   let shuttingDown = false;
   const shutdown = async (signal: string) => {
     if (shuttingDown) return;
@@ -636,7 +764,7 @@ async function main() {
     server.closeIdleConnections?.();
     await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
     await closeFrontend().catch(() => {});
-    await gateway.close().catch(() => {});
+    await gateway?.close().catch(() => {});
     await closePool().catch(() => {});
     clearTimeout(forceExitTimer);
     process.exit(0);

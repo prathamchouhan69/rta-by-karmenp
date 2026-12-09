@@ -25,45 +25,85 @@ const VALID: RouteKey[] = [
   'gates',
   'people',
   'clients',
+  'customers',
+  'vendors',
   'documents',
+  'charts',
+  'atlas',
   'workspace',
   'flux',
+  'agent',
+  'gallery',
+  'motion-lab',
+  'selftest',
+  'lock',
   'settings',
   'vitals',
   'login',
 ];
 
-function parseHash(hash: string): RouteState {
-  const raw = hash.replace(/^#\/?/, '');
-  const segments = raw.split('/').filter(Boolean);
-  const key = (segments[0] as RouteKey) || 'today';
-  const resolved: RouteKey = VALID.includes(key) ? key : 'today';
+function parseSegments(raw: string): RouteState {
+  const cleaned = raw.replace(/^[#/]+/, '').split('?')[0];
+  const segments = cleaned.split('/').filter(Boolean);
+  const first = (segments[0] as RouteKey) || 'today';
+  const resolved: RouteKey = VALID.includes(first) ? first : 'today';
   return {
     key: resolved,
     sub: segments[1] ?? null,
     id: segments[2] ?? null,
-    raw,
+    raw: cleaned || 'today',
   };
 }
 
-function setHash(route: RouteState): void {
+function readLocationRoute(): RouteState {
+  if (typeof window === 'undefined') {
+    return { key: 'today', sub: null, id: null, raw: 'today' };
+  }
+  const hash = window.location.hash;
+  if (hash && hash.length > 2) {
+    return parseSegments(hash);
+  }
+  const pathname = window.location.pathname;
+  if (pathname && pathname !== '/' && !pathname.startsWith('/api')) {
+    return parseSegments(pathname);
+  }
+  return { key: 'today', sub: null, id: null, raw: 'today' };
+}
+
+function pushLocationRoute(route: RouteState): void {
+  if (typeof window === 'undefined') return;
   const parts = [route.key, route.sub, route.id].filter(Boolean);
-  const next = `#/${parts.join('/')}`;
-  if (window.location.hash !== next) window.location.hash = next;
+  const nextPath = `/${parts.join('/')}`;
+  const search = window.location.search || '';
+  if (window.location.pathname !== nextPath || window.location.hash) {
+    try {
+      window.history.pushState(null, '', `${nextPath}${search}`);
+    } catch {
+      window.location.hash = `#${nextPath}`;
+    }
+  }
 }
 
 const RouterContext = createContext<RouteContextValue | null>(null);
 
 export const RouterProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [route, setRoute] = useState<RouteState>(() => parseHash(window.location.hash));
+  const [route, setRoute] = useState<RouteState>(() => readLocationRoute());
 
   useEffect(() => {
-    const onHashChange = () => setRoute(parseHash(window.location.hash));
-    window.addEventListener('hashchange', onHashChange);
-    if (!window.location.hash) {
-      window.location.hash = '#/today';
+    const sync = () => setRoute(readLocationRoute());
+    window.addEventListener('popstate', sync);
+    window.addEventListener('hashchange', sync);
+    if (window.location.pathname === '/' && !window.location.hash) {
+      try {
+        window.history.replaceState(null, '', `/today${window.location.search || ''}`);
+      } catch {
+        // ignore
+      }
     }
-    return () => window.removeEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('popstate', sync);
+      window.removeEventListener('hashchange', sync);
+    };
   }, []);
 
   const navigate = useCallback((key: RouteKey, options?: { sub?: string; id?: string }) => {
@@ -75,14 +115,14 @@ export const RouterProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
     next.raw = [key, next.sub, next.id].filter(Boolean).join('/');
     setRoute(next);
-    setHash(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    pushLocationRoute(next);
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   const setSub = useCallback((sub: string | null) => {
     setRoute((previous) => {
       const next = { ...previous, sub, id: null, raw: [previous.key, sub].filter(Boolean).join('/') };
-      setHash(next);
+      pushLocationRoute(next);
       return next;
     });
   }, []);
@@ -90,7 +130,7 @@ export const RouterProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const closeDetail = useCallback(() => {
     setRoute((previous) => {
       const next = { ...previous, sub: null, id: null, raw: previous.key };
-      setHash(next);
+      pushLocationRoute(next);
       return next;
     });
   }, []);

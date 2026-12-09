@@ -2,7 +2,7 @@ import React, { useEffect, useId, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDownRight, ArrowUpRight, Minus, X } from 'lucide-react';
 import type { Kpi, Tone } from './types';
-import { cx, inrCompact, initials } from './format';
+import { cx, inr, inrCompact, initials } from './format';
 
 export const TONE_VAR: Record<Tone, string> = {
   cyan: 'var(--k-cyan)',
@@ -45,7 +45,7 @@ export const PageHeader: React.FC<{
   meta?: React.ReactNode;
   className?: string;
 }> = ({ eyebrow, title, description, actions, meta, className }) => (
-  <div className={cx('k-reveal flex flex-col gap-5 md:flex-row md:items-end md:justify-between', className)}>
+  <div className={cx('flex flex-col gap-5 md:flex-row md:items-end md:justify-between', className)}>
     <div className="min-w-0">
       {eyebrow ? (
         <div className="mb-3 flex items-center gap-2.5">
@@ -410,11 +410,12 @@ export const Modal: React.FC<{
   open: boolean;
   onClose: () => void;
   title: string;
+  subtitle?: string;
   eyebrow?: string;
   children: React.ReactNode;
   width?: number;
   side?: boolean;
-}> = ({ open, onClose, title, eyebrow, children, width = 520, side }) => {
+}> = ({ open, onClose, title, subtitle, eyebrow, children, width = 520, side }) => {
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -451,6 +452,7 @@ export const Modal: React.FC<{
           <div>
             {eyebrow ? <div className="k-eyebrow mb-1">{eyebrow}</div> : null}
             <h3 className="k-title text-[18.5px]">{title}</h3>
+            {subtitle ? <p className="mt-1 text-[12px] k-muted">{subtitle}</p> : null}
           </div>
           <IconButton onClick={onClose} aria-label="Close">
             <X size={16} />
@@ -506,8 +508,8 @@ export const Amount: React.FC<{ value: string; compact?: boolean; className?: st
   compact,
   className,
 }) => (
-  <span className={cx('k-num whitespace-nowrap', className)}>
-    {compact ? inrCompact(value) : `₹${Number.parseFloat(value || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+  <span data-money={value} className={cx('k-num whitespace-nowrap select-text', className)}>
+    {compact ? inrCompact(value) : inr(value, 2)}
   </span>
 );
 

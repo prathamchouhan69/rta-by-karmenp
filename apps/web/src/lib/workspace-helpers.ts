@@ -136,12 +136,12 @@ export function formatCalendarWhen(start?: { dateTime?: string; date?: string })
   if (start.dateTime) {
     const parsed = new Date(start.dateTime);
     if (!Number.isNaN(parsed.getTime())) {
-      return parsed.toLocaleString('en-IN', {
+      return new Intl.DateTimeFormat('en-IN', {
         day: '2-digit',
         month: 'short',
         hour: '2-digit',
         minute: '2-digit',
-      });
+      }).format(parsed);
     }
     return start.dateTime;
   }
@@ -191,8 +191,9 @@ export function buildConfirmationSummary(input: {
 
 export function hasOpenBalance(value: string | number | null | undefined): boolean {
   if (value === null || value === undefined) return false;
-  const parsed = Number.parseFloat(String(value).replace(/,/g, '').trim());
-  return Number.isFinite(parsed) && parsed > 0;
+  const cleaned = String(value).replace(/[,₹\s]/g, '').trim();
+  if (!cleaned || cleaned.startsWith('-')) return false;
+  return /[1-9]/.test(cleaned);
 }
 
 export function isSafeHttpUrl(value: string | null | undefined): boolean {

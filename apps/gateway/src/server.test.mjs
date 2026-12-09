@@ -125,7 +125,7 @@ describe('KARM production gateway', () => {
   it('reports unified gateway, proxy and Flux status', async () => {
     const status = await call('/api/v1/flux/status', { headers: auth() });
     assert.equal(status.status, 200);
-    assert.equal(status.body.data.proxy.mode, 'mock');
+    assert.equal(status.body.data.proxy.mode, 'practice');
     assert.equal(status.body.data.flux.audit.ok, true);
     assert.equal(status.body.data.security.ownerId, 'owner');
     assert.ok(status.body.data.gateway.requests >= 1);

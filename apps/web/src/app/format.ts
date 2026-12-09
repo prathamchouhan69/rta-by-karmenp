@@ -1,46 +1,39 @@
-/* Formatting helpers. Display-only; monetary arithmetic stays with Zoho Books. */
+/* Display-only formatting helpers. Strictly zero local money arithmetic.
+ * All Indian digit grouping is performed by string slicing in @karm/shared/groupDigits. */
+import {
+  formatIndianCompact,
+  formatIndianGrouping,
+  formatZohoMoney,
+} from '@karm/shared';
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ');
 }
 
-export function inr(value: string | number, decimals = 2): string {
-  const numeric = typeof value === 'number' ? value : Number.parseFloat(value || '0');
-  if (!Number.isFinite(numeric)) return '₹0.00';
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(numeric);
+export function inr(value: string | number, decimals?: number): string {
+  return formatZohoMoney(String(value ?? ''), '₹', decimals);
 }
 
 export function inrCompact(value: string | number): string {
-  const numeric = typeof value === 'number' ? value : Number.parseFloat(value || '0');
-  if (!Number.isFinite(numeric)) return '₹0';
-  const abs = Math.abs(numeric);
-  if (abs >= 10000000) return `₹${(numeric / 10000000).toFixed(2)} Cr`;
-  if (abs >= 100000) return `₹${(numeric / 100000).toFixed(1)} L`;
-  if (abs >= 1000) return `₹${(numeric / 1000).toFixed(0)}k`;
-  return `₹${numeric.toFixed(0)}`;
+  return formatIndianCompact(String(value ?? ''), '₹');
 }
 
 export function numberString(value: string | number): string {
-  const numeric = typeof value === 'number' ? value : Number.parseFloat(value || '0');
-  if (!Number.isFinite(numeric)) return '0';
-  return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(numeric);
+  const text = String(value ?? '').trim();
+  if (!text) return '0';
+  return formatIndianGrouping(text) || text;
 }
 
 export function shortDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+  return new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short' }).format(date);
 }
 
 export function longDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
 }
 
 export function dueLabel(value: string, now = new Date()): string {
@@ -70,12 +63,12 @@ export function dayGreeting(now = new Date()): string {
 }
 
 export function timeStamp(date = new Date()): string {
-  return date.toLocaleTimeString('en-IN', {
+  return new Intl.DateTimeFormat('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
     timeZone: 'Asia/Kolkata',
-  });
+  }).format(date);
 }
 
 export function initials(name: string): string {

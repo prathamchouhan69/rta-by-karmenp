@@ -39,6 +39,7 @@ const entities = {
   deliverychallans: { path: 'deliverychallans', singular: 'deliverychallan', collection: 'deliverychallans' },
   creditnotes: { path: 'creditnotes', singular: 'creditnote', collection: 'creditnotes' },
   customerpayments: { path: 'customerpayments', singular: 'customerpayment', collection: 'customerpayments' },
+  retainerinvoices: { path: 'retainerinvoices', singular: 'retainerinvoice', collection: 'retainerinvoices' },
   purchaseorders: { path: 'purchaseorders', singular: 'purchaseorder', collection: 'purchaseorders' },
   bills: { path: 'bills', singular: 'bill', collection: 'bills' },
   vendorcredits: { path: 'vendorcredits', singular: 'vendorcredit', collection: 'vendorcredits' },
@@ -100,27 +101,23 @@ function findReportNode(nodes, name) {
   return found;
 }
 
-function moneyString(value) {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric.toFixed(2) : '0.00';
-}
-
-function addMoney(...values) {
-  return values.reduce((sum, value) => sum + (Number(value) || 0), 0).toFixed(2);
+function verbatimMoneyText(value) {
+  if (value === null || value === undefined) return '0.00';
+  return String(value);
 }
 
 function reportLines(nodes, names) {
   const rows = [];
   for (const name of names) {
     const node = findReportNode(nodes, name);
-    if (node) rows.push({ name, total: moneyString(node.total) });
+    if (node) rows.push({ name, total: verbatimMoneyText(node.total) });
   }
   return rows;
 }
 
 function reportTotal(nodes, name) {
   const node = findReportNode(nodes, name);
-  return node ? moneyString(node.total) : null;
+  return node ? verbatimMoneyText(node.total) : null;
 }
 const listQueryKeys = new Set([
   'page', 'per_page', 'sort_column', 'sort_order', 'search_text', 'status',
@@ -129,9 +126,30 @@ const listQueryKeys = new Set([
 ]);
 const computedFields = new Set(['total', 'sub_total', 'tax_total', 'balance', 'round_off', 'tax_amount']);
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const failure = (c, status, code, message) => c.json({ ok: false, error: { code, message } }, status);
+const DEFAULT_ERROR_HINTS = {
+  AUTHENTICATION_REQUIRED: 'Sign in with your workspace passphrase to access this API.',
+  COMPUTED_FIELD: 'Send raw line inputs only; totals and taxes are calculated by Zoho Books.',
+  IDEMPOTENCY_KEY_REQUIRED: 'Include a unique Idempotency-Key header on every write request.',
+  CONFIRMATION_REQUIRED: 'Confirm this destructive action explicitly before retrying.',
+  NOT_FOUND: 'Verify the record ID and refresh your list from Zoho Books.',
+  ZOHO_RATE_LIMITED: 'Wait a few seconds for Zoho Books rate limits to reset.',
+};
+const failure = (c, status, code, message, hint) => c.json(
+  {
+    ok: false,
+    mode: config?.mode === 'live' ? 'live' : 'practice',
+    asOf: new Date().toISOString(),
+    error: {
+      code,
+      message,
+      hint: hint || DEFAULT_ERROR_HINTS[code] || 'Check the request details and try again.',
+    },
+  },
+  status,
+);
 export const serviceBase = (env = process.env) => {
-  const mode = (env.ZOHO_MODE ?? 'mock').toLowerCase();
+  const rawMode = (env.ZOHO_MODE || 'mock').trim().toLowerCase();
+  const mode = rawMode === 'practice' ? 'mock' : rawMode;
   if (!['mock', 'live'].includes(mode)) throw new Error('ZOHO_MODE must be "mock" or "live"');
   if (env.NODE_ENV === 'production' && !env.DATABASE_URL) {
     throw new Error('Production deployments require DATABASE_URL for durable storage');
@@ -204,13 +222,15 @@ app.use('/api/v1/*', async (c, next) => {
 });
 
 app.onError((error, c) => {
-  if (error instanceof ZohoApiError) return failure(c, error.status, error.code, error.message);
-  if (error instanceof SyntaxError) return failure(c, 400, 'INVALID_JSON', 'Request body must be valid JSON');
+  if (error instanceof ZohoApiError) return failure(c, error.status, error.code, error.message, error.hint);
+  if (error instanceof SyntaxError) return failure(c, 400, 'INVALID_JSON', 'Request body must be valid JSON', 'Ensure the request body is valid UTF-8 JSON.');
   console.error('API request failed');
-  return failure(c, 500, 'INTERNAL_ERROR', 'The server could not complete the request');
+  return failure(c, 500, 'INTERNAL_ERROR', 'The server could not complete the request', 'Try again shortly or check proxy logs.');
 });
 
-app.notFound((c) => failure(c, 404, 'NOT_FOUND', 'API route not found'));
+app.notFound((c) => failure(c, 404, 'NOT_FOUND', 'API route not found', 'Check API_CONTRACT.md for supported endpoints.'));
+
+const publicMode = () => (config.mode === 'live' ? 'live' : 'practice');
 
 app.get('/api/v1/health', async (c) => {
   try {
@@ -219,10 +239,13 @@ app.get('/api/v1/health', async (c) => {
     console.error('Persistent storage health check failed');
     return failure(c, 503, 'STORAGE_UNAVAILABLE', 'Persistent storage is unavailable');
   }
+  const asOf = new Date().toISOString();
   return c.json({
     ok: true,
+    mode: publicMode(),
+    asOf,
     data: {
-      mode: config.mode,
+      mode: publicMode(),
       service: 'karm-proxy',
       authenticated: config.auth.required,
       zohoConfigured: config.mode === 'live'
@@ -1257,9 +1280,8 @@ app.get('/api/v1/zoho-summary', async (c) => {
   const receivableLine = reportTotal(balanceRows, 'Accounts Receivable');
   const payableLine = reportTotal(balanceRows, 'Accounts Payable');
   const gstLines = reportLines(balanceRows, ['GST Payable', 'Output CGST', 'Output SGST', 'Tax Payable']);
-  const gstNet = gstLines.length
-    ? addMoney(...gstLines.map((line) => line.total))
-    : null;
+  const gstPrimaryLine = findReportNode(balanceRows, 'GST Payable') ?? gstLines[0] ?? null;
+  const gstNet = gstPrimaryLine ? verbatimMoneyText(gstPrimaryLine.total) : null;
   const billings = reportTotal(profitRows, 'Operating Income');
   const netProfit = reportTotal(profitRows, 'Net Profit/Loss');
   const beginningCash = reportTotal(cashflowRows, 'Beginning Cash Balance');
@@ -1267,16 +1289,16 @@ app.get('/api/v1/zoho-summary', async (c) => {
   const endingCash = reportTotal(cashflowRows, 'Ending Cash Balance');
 
   const data = {
-    mode: config.mode,
+    mode: publicMode(),
     available: true,
     asOf,
     period,
-    cash: cashLine !== null || bankLine !== null
+    cash: endingCash !== null || cashLine !== null || bankLine !== null
       ? {
-          value: addMoney(cashLine, bankLine),
+          value: endingCash ?? bankLine ?? cashLine ?? '0.00',
           cash: cashLine ?? '0.00',
           bank: bankLine ?? '0.00',
-          source: 'Zoho balance sheet'
+          source: 'Zoho balance sheet / cash flow'
         }
       : null,
     receivables: receivableLine !== null
@@ -1297,7 +1319,7 @@ app.get('/api/v1/zoho-summary', async (c) => {
     gst: gstNet !== null
       ? {
           net: gstNet,
-          label: Number(gstNet) < 0 ? 'Net credit' : 'Net payable',
+          label: String(gstNet).startsWith('-') ? 'Net credit' : 'Net payable',
           lines: gstLines,
           source: 'Zoho balance sheet'
         }
@@ -1308,7 +1330,7 @@ app.get('/api/v1/zoho-summary', async (c) => {
       number: String(account.account_number ?? ''),
       type: String(account.account_type ?? ''),
       currency: String(account.currency_code ?? 'INR'),
-      balance: moneyString(account.balance ?? account.bcy_balance ?? 0)
+      balance: verbatimMoneyText(account.balance ?? account.bcy_balance ?? '0.00')
     })),
     reports: {
       profitAndLoss: reportLines(profitRows, [
@@ -1360,7 +1382,7 @@ app.all('/api/v1/:entity', async (c) => {
       ? await config.zoho.request('GET', resource.path, { query: query.value })
       : await store.list(entity, query.value);
     const rows = payload[resource.collection] ?? payload.data ?? [];
-    return c.json({ ok: true, data: rows, ...(payload.page_context ? { meta: payload.page_context } : {}) });
+    return c.json({ ok: true, mode: publicMode(), asOf: new Date().toISOString(), data: rows, ...(payload.page_context ? { meta: payload.page_context } : {}) });
   }
   if (c.req.method === 'POST') {
     const body = await readBody(c);
@@ -1378,10 +1400,84 @@ app.all('/api/v1/:entity', async (c) => {
         : { [resource.singular]: await store.create(entity, body.value) };
       const created = payload[resource.singular] ?? payload.data ?? payload;
       await store.recordAudit({ action: 'create', resource: entity, resource_id: idOf(created), idempotency_key: key, result: 'success' });
-      return { status: 201, body: { ok: true, data: created } };
+      return { status: 201, body: { ok: true, mode: publicMode(), asOf: new Date().toISOString(), data: created } };
     });
   }
   return failure(c, 405, 'METHOD_NOT_ALLOWED', 'This method is not supported for that resource');
+});
+
+function buildPracticePdfBytes(entity, record) {
+  const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  const docNo = record?.invoice_number || record?.estimate_number || record?.salesorder_number || record?.deliverychallan_number || record?.creditnote_number || record?.bill_number || record?.purchaseorder_number || record?.retainerinvoice_number || record?.reference_number || idOf(record) || 'PRACTICE-DOC';
+  const party = record?.customer_name || record?.vendor_name || 'Practice Party';
+  const totalText = record?.total_formatted || record?.total || record?.amount_formatted || record?.amount || 'Calculated by Zoho Books';
+  const balanceText = record?.balance_formatted || record?.balance || '';
+  const statusText = record?.status || 'draft';
+  const dateText = record?.date || '';
+  const lines = [
+    `PRACTICE MODE - ZOHO BOOKS PDF PREVIEW`,
+    `Document: ${entity.toUpperCase()}  |  Number: ${docNo}`,
+    `Party: ${party}`,
+    `Date: ${dateText}  |  Status: ${statusText}`,
+    `Zoho Total (verbatim): ${totalText}`,
+    ...(balanceText ? [`Zoho Balance (verbatim): ${balanceText}`] : []),
+    `Note: In live mode, bytes are streamed directly from Zoho Books /books/v3/${entity}/:id?accept=pdf.`
+  ];
+  const ops = ['BT', '/F1 12 Tf', '48 760 Td', '18 TL'];
+  for (const line of lines) {
+    ops.push(`(${esc(line)}) Tj T*`);
+  }
+  ops.push('ET');
+  const stream = ops.join('\n');
+  const objects = [
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj',
+    `4 0 obj << /Length ${Buffer.byteLength(stream, 'utf8')} >> stream\n${stream}\nendstream endobj`,
+    '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj'
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (const obj of objects) {
+    offsets.push(Buffer.byteLength(pdf, 'utf8'));
+    pdf += `${obj}\n`;
+  }
+  const xrefPos = Buffer.byteLength(pdf, 'utf8');
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= objects.length; i += 1) {
+    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+  return Buffer.from(pdf, 'utf8');
+}
+
+app.get('/api/v1/:entity/:id/pdf', async (c) => {
+  const entity = c.req.param('entity');
+  const id = c.req.param('id');
+  const resource = entities[entity];
+  if (!resource) return failure(c, 404, 'RESOURCE_NOT_SUPPORTED', 'That resource is not supported');
+  if (config.zoho) {
+    const bytes = await config.zoho.requestBinary(`${resource.path}/${encodeURIComponent(id)}`);
+    return new Response(bytes, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `inline; filename="${entity}-${id}.pdf"`,
+        'X-Zoho-Mode': 'live',
+      },
+    });
+  }
+  const record = await store.get(entity, id);
+  if (!record) return failure(c, 404, 'NOT_FOUND', 'Record not found');
+  const pdfBytes = buildPracticePdfBytes(entity, record);
+  return new Response(pdfBytes, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="${entity}-${id}.pdf"`,
+      'X-Zoho-Mode': 'practice',
+    },
+  });
 });
 
 app.all('/api/v1/:entity/:id', async (c) => {
@@ -1395,7 +1491,7 @@ app.all('/api/v1/:entity/:id', async (c) => {
       : await store.get(entity, id);
     const item = config.zoho ? (payload[resource.singular] ?? payload.data ?? payload) : payload;
     if (!item) return failure(c, 404, 'NOT_FOUND', 'Record not found');
-    return c.json({ ok: true, data: item });
+    return c.json({ ok: true, mode: publicMode(), asOf: new Date().toISOString(), data: item });
   }
   if (c.req.method === 'PUT') {
     const body = await readBody(c);
@@ -1412,10 +1508,29 @@ app.all('/api/v1/:entity/:id', async (c) => {
         ? await config.zoho.request('PUT', `${resource.path}/${encodeURIComponent(id)}`, { body: body.value })
         : await store.update(entity, id, body.value);
       const updated = config.zoho ? (payload[resource.singular] ?? payload.data ?? payload) : payload;
-      if (!updated) return { status: 404, body: { ok: false, error: { code: 'NOT_FOUND', message: 'Record not found' } } };
+      if (!updated) return { status: 404, body: { ok: false, mode: publicMode(), asOf: new Date().toISOString(), error: { code: 'NOT_FOUND', message: 'Record not found', hint: 'Refresh the list and retry.' } } };
       await store.recordAudit({ action: 'update', resource: entity, resource_id: id, idempotency_key: key, result: 'success' });
-      return { status: 200, body: { ok: true, data: updated } };
+      return { status: 200, body: { ok: true, mode: publicMode(), asOf: new Date().toISOString(), data: updated } };
     });
+  }
+  if (c.req.method === 'DELETE') {
+    const key = c.req.header('Idempotency-Key');
+    const idempotency = validateIdempotencyKey(key);
+    if (!idempotency.ok) return failure(c, idempotency.status, idempotency.code, idempotency.message);
+    if (!config.zoho) {
+      const existing = await store.get(entity, id);
+      if (!existing) return failure(c, 404, 'NOT_FOUND', 'Record not found');
+      if (existing.status && existing.status !== 'draft') {
+        return failure(c, 409, 'DELETE_DRAFT_ONLY', 'Only draft records can be deleted; use void for issued documents.');
+      }
+      if (c.req.header('X-Confirm-Action') !== `delete-${entity}:${id}`) {
+        return failure(c, 428, 'CONFIRMATION_REQUIRED', `Set X-Confirm-Action: delete-${entity}:${id} to confirm deleting this draft`);
+      }
+      await store.update(entity, id, { status: 'deleted', deleted_at: new Date().toISOString() });
+      await store.recordAudit({ action: 'delete_draft', resource: entity, resource_id: id, idempotency_key: key, result: 'success' });
+      return c.json({ ok: true, mode: publicMode(), asOf: new Date().toISOString(), data: { deleted: true, id } });
+    }
+    return failure(c, 403, 'LIVE_DELETE_RESTRICTED', 'Deleting live Zoho records must be done inside Zoho Books.');
   }
   return failure(c, 405, 'METHOD_NOT_ALLOWED', 'This method is not supported for that resource');
 });
@@ -1465,9 +1580,93 @@ app.post('/api/v1/invoices/:id/status/:status', async (c) => {
       payload = { invoice: updated };
     }
     await store.recordAudit({ action: `status:${status}`, resource: 'invoices', resource_id: id, idempotency_key: key, result: 'success' });
-    return { status: 200, body: { ok: true, data: payload.invoice ?? payload.data ?? payload } };
+    return { status: 200, body: { ok: true, mode: publicMode(), asOf: new Date().toISOString(), data: payload.invoice ?? payload.data ?? payload } };
   });
 });
+
+app.post('/api/v1/:entity/:id/clone', async (c) => {
+  const entity = c.req.param('entity');
+  const id = c.req.param('id');
+  const resource = entities[entity];
+  if (!resource) return failure(c, 404, 'RESOURCE_NOT_SUPPORTED', 'That resource is not supported');
+  const key = c.req.header('Idempotency-Key');
+  const idempotency = validateIdempotencyKey(key);
+  if (!idempotency.ok) return failure(c, idempotency.status, idempotency.code, idempotency.message);
+  return performIdempotentWrite(c, `clone:${entity}:${id}`, key, { sourceId: id }, async () => {
+    const existing = config.zoho
+      ? (await config.zoho.request('GET', `${resource.path}/${encodeURIComponent(id)}`))[resource.singular]
+      : await store.get(entity, id);
+    if (!existing) return { status: 404, body: { ok: false, mode: publicMode(), asOf: new Date().toISOString(), error: { code: 'NOT_FOUND', message: 'Record not found', hint: 'Refresh the list and retry.' } } };
+    const cloneDraft = {
+      customer_id: existing.customer_id,
+      customer_name: existing.customer_name,
+      vendor_id: existing.vendor_id,
+      vendor_name: existing.vendor_name,
+      reference_number: existing.reference_number ? `${existing.reference_number}-COPY` : 'COPY',
+      notes: existing.notes || '',
+      terms: existing.terms || '',
+      line_items: Array.isArray(existing.line_items)
+        ? existing.line_items.map((li) => ({
+            item_id: li.item_id,
+            name: li.name,
+            description: li.description,
+            quantity: li.quantity,
+            rate: li.rate,
+            unit: li.unit,
+            tax_id: li.tax_id,
+          }))
+        : [],
+      status: 'draft',
+    };
+    const payload = config.zoho
+      ? await config.zoho.request('POST', resource.path, { body: cloneDraft })
+      : { [resource.singular]: await store.create(entity, cloneDraft) };
+    const created = payload[resource.singular] ?? payload.data ?? payload;
+    await store.recordAudit({ action: 'clone', resource: entity, resource_id: idOf(created), idempotency_key: key, result: 'success' });
+    return { status: 201, body: { ok: true, mode: publicMode(), asOf: new Date().toISOString(), data: created } };
+  });
+});
+
+for (const sourceEntity of ['estimates', 'salesorders']) {
+  app.post(`/api/v1/${sourceEntity}/:id/convert-to-invoice`, async (c) => {
+    const id = c.req.param('id');
+    const key = c.req.header('Idempotency-Key');
+    const idempotency = validateIdempotencyKey(key);
+    if (!idempotency.ok) return failure(c, idempotency.status, idempotency.code, idempotency.message);
+    return performIdempotentWrite(c, `convert:${sourceEntity}:${id}`, key, { sourceEntity, id }, async () => {
+      const resource = entities[sourceEntity];
+      const existing = config.zoho
+        ? (await config.zoho.request('GET', `${resource.path}/${encodeURIComponent(id)}`))[resource.singular]
+        : await store.get(sourceEntity, id);
+      if (!existing) return { status: 404, body: { ok: false, mode: publicMode(), asOf: new Date().toISOString(), error: { code: 'NOT_FOUND', message: 'Source document not found', hint: 'Refresh the list and retry.' } } };
+      const invoiceDraft = {
+        customer_id: existing.customer_id,
+        customer_name: existing.customer_name,
+        reference_number: existing.estimate_number || existing.salesorder_number || id,
+        notes: existing.notes || '',
+        terms: existing.terms || '',
+        line_items: Array.isArray(existing.line_items)
+          ? existing.line_items.map((li) => ({
+              item_id: li.item_id,
+              name: li.name,
+              description: li.description,
+              quantity: li.quantity,
+              rate: li.rate,
+              unit: li.unit,
+              tax_id: li.tax_id,
+            }))
+          : [],
+        status: 'draft',
+      };
+      const payload = config.zoho
+        ? await config.zoho.request('POST', 'invoices', { body: invoiceDraft })
+        : { invoice: await store.create('invoices', invoiceDraft) };
+      const created = payload.invoice ?? payload.data ?? payload;
+      await store.recordAudit({ action: 'convert_to_invoice', resource: sourceEntity, resource_id: id, idempotency_key: key, result: 'success' });
+      return { status: 201, body: { ok: true, mode: publicMode(), asOf: new Date().toISOString(), data: created } };
+    });
+  });
+}
 
 async function readBody(c, optional = false, maxBytes = 1_000_000) {
   const contentType = c.req.header('Content-Type') ?? '';

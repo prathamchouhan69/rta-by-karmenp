@@ -7,6 +7,9 @@ import { Shell } from './app/Shell';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { startWebVitalsMonitor } from './lib/web-vitals';
 import { CommandDeckScreen } from './app/screens/CommandDeck';
+import { AmbientCanvas } from './world/AmbientCanvas';
+import { InstallCoach } from './app/components/InstallCoach';
+import { SwUpdateToast } from './app/components/SwUpdateToast';
 
 const CHUNK_RELOAD_KEY = 'karm_chunk_reload_ts';
 
@@ -45,48 +48,28 @@ function lazyWithRetry<T extends React.ComponentType<Record<string, never>>>(
   });
 }
 
-const LoginScreen = lazyWithRetry(() =>
-  import('./app/screens/Login').then((mod) => ({ default: mod.LoginScreen })),
-);
-const DashboardScreen = lazyWithRetry(() =>
-  import('./app/screens/Dashboard').then((mod) => ({ default: mod.DashboardScreen })),
-);
-const MoneyScreen = lazyWithRetry(() =>
-  import('./app/screens/Money').then((mod) => ({ default: mod.MoneyScreen })),
-);
-const ProjectsScreen = lazyWithRetry(() =>
-  import('./app/screens/Projects').then((mod) => ({ default: mod.ProjectsScreen })),
-);
-const FleetScreen = lazyWithRetry(() =>
-  import('./app/screens/Fleet').then((mod) => ({ default: mod.FleetScreen })),
-);
-const MaterialsScreen = lazyWithRetry(() =>
-  import('./app/screens/Materials').then((mod) => ({ default: mod.MaterialsScreen })),
-);
-const GatesScreen = lazyWithRetry(() =>
-  import('./app/screens/Gates').then((mod) => ({ default: mod.GatesScreen })),
-);
-const PeopleScreen = lazyWithRetry(() =>
-  import('./app/screens/People').then((mod) => ({ default: mod.PeopleScreen })),
-);
-const ClientsScreen = lazyWithRetry(() =>
-  import('./app/screens/Clients').then((mod) => ({ default: mod.ClientsScreen })),
-);
-const DocumentsScreen = lazyWithRetry(() =>
-  import('./app/screens/Documents').then((mod) => ({ default: mod.DocumentsScreen })),
-);
-const WorkspaceScreen = lazyWithRetry(() =>
-  import('./app/screens/Workspace').then((mod) => ({ default: mod.WorkspaceScreen })),
-);
-const FluxScreen = lazyWithRetry(() =>
-  import('./app/screens/Flux').then((mod) => ({ default: mod.FluxScreen })),
-);
-const SettingsScreen = lazyWithRetry(() =>
-  import('./app/screens/Settings').then((mod) => ({ default: mod.SettingsScreen })),
-);
-const WebVitalsScreen = lazyWithRetry(() =>
-  import('./app/screens/WebVitals').then((mod) => ({ default: mod.WebVitalsScreen })),
-);
+const LoginScreen = lazyWithRetry(() => import('./app/screens/Login').then((mod) => ({ default: mod.LoginScreen })));
+const DashboardScreen = lazyWithRetry(() => import('./app/screens/Dashboard').then((mod) => ({ default: mod.DashboardScreen })));
+const MoneyScreen = lazyWithRetry(() => import('./app/screens/Money').then((mod) => ({ default: mod.MoneyScreen })));
+const ProjectsScreen = lazyWithRetry(() => import('./app/screens/Projects').then((mod) => ({ default: mod.ProjectsScreen })));
+const FleetScreen = lazyWithRetry(() => import('./app/screens/Fleet').then((mod) => ({ default: mod.FleetScreen })));
+const MaterialsScreen = lazyWithRetry(() => import('./app/screens/Materials').then((mod) => ({ default: mod.MaterialsScreen })));
+const GatesScreen = lazyWithRetry(() => import('./app/screens/Gates').then((mod) => ({ default: mod.GatesScreen })));
+const PeopleScreen = lazyWithRetry(() => import('./app/screens/People').then((mod) => ({ default: mod.PeopleScreen })));
+const ClientsScreen = lazyWithRetry(() => import('./app/screens/Clients').then((mod) => ({ default: mod.ClientsScreen })));
+const CustomersScreen = lazyWithRetry(() => import('./app/screens/Customers').then((mod) => ({ default: mod.CustomersScreen })));
+const VendorsScreen = lazyWithRetry(() => import('./app/screens/Vendors').then((mod) => ({ default: mod.VendorsScreen })));
+const DocumentsScreen = lazyWithRetry(() => import('./app/screens/Documents').then((mod) => ({ default: mod.DocumentsScreen })));
+const ChartsScreen = lazyWithRetry(() => import('./app/screens/Charts').then((mod) => ({ default: mod.ChartsScreen })));
+const AtlasScreen = lazyWithRetry(() => import('./app/screens/Atlas').then((mod) => ({ default: mod.AtlasScreen })));
+const WorkspaceScreen = lazyWithRetry(() => import('./app/screens/Workspace').then((mod) => ({ default: mod.WorkspaceScreen })));
+const FluxScreen = lazyWithRetry(() => import('./app/screens/Flux').then((mod) => ({ default: mod.FluxScreen })));
+const GalleryScreen = lazyWithRetry(() => import('./app/screens/Gallery').then((mod) => ({ default: mod.GalleryScreen })));
+const MotionLabScreen = lazyWithRetry(() => import('./app/screens/MotionLab').then((mod) => ({ default: mod.MotionLabScreen })));
+const SelfTestScreen = lazyWithRetry(() => import('./app/screens/SelfTest').then((mod) => ({ default: mod.SelfTestScreen })));
+const LockScreen = lazyWithRetry(() => import('./app/screens/Lock').then((mod) => ({ default: mod.LockScreen })));
+const SettingsScreen = lazyWithRetry(() => import('./app/screens/Settings').then((mod) => ({ default: mod.SettingsScreen })));
+const WebVitalsScreen = lazyWithRetry(() => import('./app/screens/WebVitals').then((mod) => ({ default: mod.WebVitalsScreen })));
 
 const BootSplash: React.FC = () => {
   const { themeMode } = useApp();
@@ -99,47 +82,11 @@ const BootSplash: React.FC = () => {
       aria-live="polite"
       aria-label="Opening the ṚTA by KARM workspace"
     >
-      <div
-        className="pointer-events-none absolute inset-0 opacity-80"
-        style={{
-          background: studio
-            ? 'radial-gradient(ellipse 70% 60% at 50% 0%, rgba(109,74,255,0.18), transparent 62%)'
-            : 'radial-gradient(ellipse 70% 60% at 50% 0%, rgba(34,211,238,0.14), transparent 62%)',
-        }}
-      />
       <div className="relative flex flex-col items-center text-center">
-        <div
-          className="relative flex h-20 w-20 items-center justify-center rounded-[26px] border"
-          style={{
-            borderColor: studio ? 'rgba(51,30,82,0.14)' : 'rgba(255,255,255,0.1)',
-            background: studio ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.04)',
-          }}
-        >
-          <img src="/karm-symbol-white.png" alt="" className="h-12 w-12 object-contain" />
-          <span
-            className="absolute -right-1 -top-1 h-2 w-2 rounded-full"
-            style={{ background: studio ? '#6d4aff' : '#22d3ee', boxShadow: '0 0 12px rgba(34,211,238,0.5)' }}
-          />
-        </div>
-        <div className="k-brand mt-6 text-[22px]">
+        <div className="k-brand mt-4 text-[22px]">
           ṚTA <span className="k-brand-by opacity-65">by</span> KARM
         </div>
-        <div
-          className="font-numeric mt-1.5 text-[10.5px] font-semibold uppercase tracking-[0.2em]"
-          style={{ color: studio ? '#6d4aff' : '#22d3ee' }}
-        >
-          living business operating system
-        </div>
-        <div className="mt-8 h-[2px] w-40 overflow-hidden rounded-full" style={{ background: studio ? 'rgba(51,30,82,0.1)' : 'rgba(255,255,255,0.08)' }}>
-          <span
-            className="block h-full w-1/3 rounded-full"
-            style={{
-              background: studio ? '#6d4aff' : '#22d3ee',
-              animation: 'k-loading 1.4s ease-in-out infinite',
-            }}
-          />
-        </div>
-        <p className="font-interface mt-4 text-[12.5px] font-medium opacity-65">Opening the operating deck…</p>
+        <p className="font-interface mt-3 text-[12.5px] font-medium opacity-65">Opening the operating deck…</p>
       </div>
     </div>
   );
@@ -176,27 +123,63 @@ const ScreenSwitch: React.FC = () => {
       return <PeopleScreen />;
     case 'clients':
       return <ClientsScreen />;
+    case 'customers':
+      return <CustomersScreen />;
+    case 'vendors':
+      return <VendorsScreen />;
     case 'documents':
       return <DocumentsScreen />;
+    case 'charts':
+      return <ChartsScreen />;
+    case 'atlas':
+      return <AtlasScreen />;
     case 'workspace':
       return <WorkspaceScreen />;
     case 'flux':
+    case 'agent':
       return <FluxScreen />;
+    case 'gallery':
+      return <GalleryScreen />;
+    case 'motion-lab':
+      return <MotionLabScreen />;
+    case 'selftest':
+      return <SelfTestScreen />;
+    case 'lock':
+      return <LockScreen />;
     case 'settings':
-      return <SettingsScreen />;
+      return (
+        <div className="space-y-5">
+          <InstallCoach forceVisible />
+          <SettingsScreen />
+        </div>
+      );
     case 'vitals':
       return <WebVitalsScreen />;
     case 'today':
     case 'login':
     default:
-      return <CommandDeckScreen />;
+      return (
+        <div className="space-y-5">
+          <InstallCoach />
+          <CommandDeckScreen />
+        </div>
+      );
   }
 };
 
 const AuthenticatedWorkspace: React.FC = () => {
   const { reducedMotion } = useApp();
+
+  useEffect(() => {
+    // Request persistent browser storage after sign-in so iOS/Chromium keeps offline Zoho queue safe
+    if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
+  }, []);
+
   return (
     <WorkspaceProvider>
+      <AmbientCanvas />
       <Shell>
         <div key="workspace" className={reducedMotion ? 'reduce-motion' : ''}>
           <Suspense fallback={<ModuleFallback />}>
@@ -204,6 +187,7 @@ const AuthenticatedWorkspace: React.FC = () => {
           </Suspense>
         </div>
       </Shell>
+      <SwUpdateToast />
     </WorkspaceProvider>
   );
 };
@@ -244,23 +228,13 @@ export const App: React.FC = () => {
           <span>
             Google Maps demo key quota reached. Switch to your own Google Cloud project key to keep using Maps without interruption.
           </span>
-          <div className="flex items-center gap-3 shrink-0">
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold underline"
-            >
-              Resolve quota limit
-            </a>
-            <button
-              type="button"
-              onClick={() => setGmpQuotaExceeded(false)}
-              className="rounded px-2 py-0.5 text-[11px] font-medium border border-amber-400/60 hover:bg-amber-100"
-            >
-              Dismiss
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setGmpQuotaExceeded(false)}
+            className="rounded px-2 py-0.5 text-[11px] font-medium border border-amber-400/60 hover:bg-amber-100"
+          >
+            Dismiss
+          </button>
         </div>
       ) : null}
       <AppProvider>

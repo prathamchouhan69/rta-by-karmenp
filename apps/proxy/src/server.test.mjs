@@ -66,9 +66,15 @@ describe('practice API', () => {
   it('reports the active mode without exposing configuration', async () => {
     const response = await app.request('/api/v1/health');
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), {
-      ok: true,
-      data: { mode: 'mock', service: 'karm-proxy', authenticated: false, zohoConfigured: false }
+    const health = await response.json();
+    assert.equal(health.ok, true);
+    assert.equal(health.mode, 'practice');
+    assert.equal(typeof health.asOf, 'string');
+    assert.deepEqual(health.data, {
+      mode: 'practice',
+      service: 'karm-proxy',
+      authenticated: false,
+      zohoConfigured: false,
     });
 
     const session = await app.request('/api/v1/auth/session');
@@ -79,18 +85,42 @@ describe('practice API', () => {
     });
   });
 
-  it('preserves API 404s', async () => {
+  it('preserves API 404s with error hint', async () => {
     const missingApiRoute = await app.request('/api/v1/not-a-route');
     assert.equal(missingApiRoute.status, 404);
-    assert.equal((await missingApiRoute.json()).error.code, 'RESOURCE_NOT_SUPPORTED');
+    const body = await missingApiRoute.json();
+    assert.equal(body.ok, false);
+    assert.equal(body.mode, 'practice');
+    assert.equal(body.error.code, 'RESOURCE_NOT_SUPPORTED');
+    assert.equal(typeof body.error.hint, 'string');
+    assert.ok(body.error.hint.length > 0);
   });
 
   it('keeps the existing golden invoice response contract', async () => {
     const response = await app.request('/api/v1/invoices');
     const body = await response.json();
     assert.equal(response.status, 200);
+    assert.equal(body.mode, 'practice');
+    assert.equal(typeof body.asOf, 'string');
     assert.equal(body.data[0].invoice_number, 'INV-KE-270031');
     assert.equal(body.data[0].total_formatted, '₹64,944.84');
+  });
+
+  it('supports retainerinvoices entity CRUD and Zoho PDF streaming', async () => {
+    const created = await jsonRequest('/api/v1/retainerinvoices', 'POST', {
+      customer_id: 'c1',
+      customer_name: 'Dilip Buildcon Ltd',
+      line_items: [{ name: 'Mobilisation Advance', quantity: '1', rate: '50000.00' }],
+    }, { 'Idempotency-Key': 'retainer-create-1' });
+    assert.equal(created.status, 201);
+    const retainer = (await created.json()).data;
+    assert.ok(retainer.retainerinvoice_id);
+
+    const pdfRes = await app.request('/api/v1/invoices/inv-golden/pdf');
+    assert.equal(pdfRes.status, 200);
+    assert.equal(pdfRes.headers.get('content-type'), 'application/pdf');
+    const pdfHead = Buffer.from(await pdfRes.arrayBuffer()).subarray(0, 8).toString('utf8');
+    assert.match(pdfHead, /^%PDF-1\.4/);
   });
 
   it('validates pagination and rejects Zoho-calculated money fields', async () => {
@@ -102,7 +132,9 @@ describe('practice API', () => {
       line_items: [{ item_id: 'i1', quantity: '2', rate: '950.00', tax_amount: '342.00' }]
     }, { 'Idempotency-Key': 'computed-field-test' });
     assert.equal(response.status, 422);
-    assert.equal((await response.json()).error.code, 'COMPUTED_FIELD');
+    const body = await response.json();
+    assert.equal(body.error.code, 'COMPUTED_FIELD');
+    assert.match(body.error.hint, /Zoho Books/i);
   });
 
   it('rejects request bodies larger than the configured limit', async () => {
@@ -115,7 +147,7 @@ describe('practice API', () => {
     assert.equal((await response.json()).error.code, 'BODY_TOO_LARGE');
   });
 
-  it('requires idempotency keys and rejects key reuse with a different request', async () => {
+  it('requires idempotency keys and survives a 200-request concurrent idempotency storm', async () => {
     const request = { customer_id: 'c1', line_items: [{ item_id: 'i1', quantity: '1', rate: '950.00' }] };
     const missing = await jsonRequest('/api/v1/invoices', 'POST', request);
     assert.equal(missing.status, 422);
@@ -132,6 +164,19 @@ describe('practice API', () => {
     const conflict = await jsonRequest('/api/v1/invoices', 'POST', { customer_id: 'c2' }, { 'Idempotency-Key': 'create-invoice-1' });
     assert.equal(conflict.status, 409);
     assert.equal((await conflict.json()).error.code, 'IDEMPOTENCY_CONFLICT');
+
+    // 200-request concurrent storm with one Idempotency-Key must create exactly 1 invoice
+    const beforeCount = (await (await app.request('/api/v1/invoices')).json()).data.length;
+    const stormPayload = { customer_id: 'c1', reference_number: 'STORM-200', line_items: [{ item_id: 'i1', quantity: '1', rate: '100.50' }] };
+    const stormResponses = await Promise.all(
+      Array.from({ length: 200 }, () => jsonRequest('/api/v1/invoices', 'POST', stormPayload, { 'Idempotency-Key': 'storm-key-200' }))
+    );
+    const stormBodies = await Promise.all(stormResponses.map((r) => r.json()));
+    assert.ok(stormResponses.every((r) => r.status === 201));
+    const uniqueIds = new Set(stormBodies.map((b) => b.data.invoice_id));
+    assert.equal(uniqueIds.size, 1);
+    const afterCount = (await (await app.request('/api/v1/invoices')).json()).data.length;
+    assert.equal(afterCount, beforeCount + 1);
   });
 
   it('persists practice records and serves detail routes', async () => {
@@ -160,9 +205,50 @@ describe('practice API', () => {
     assert.equal((await detail.json()).data.status, 'void');
   });
 
-  it('does not expose destructive delete routes', async () => {
-    const response = await app.request('/api/v1/invoices/inv-golden', { method: 'DELETE' });
-    assert.equal(response.status, 405);
+  it('allows deleting drafts only with confirmation and rejects non-draft delete', async () => {
+    // Non-draft (inv-golden is void now) returns 409 DELETE_DRAFT_ONLY
+    const nonDraft = await app.request('/api/v1/invoices/inv-golden', {
+      method: 'DELETE',
+      headers: { 'Idempotency-Key': 'del-non-draft-1' },
+    });
+    assert.equal(nonDraft.status, 409);
+    assert.equal((await nonDraft.json()).error.code, 'DELETE_DRAFT_ONLY');
+
+    // Create a draft, confirm 428 without X-Confirm-Action, then 200 with it
+    const draftRes = await jsonRequest('/api/v1/invoices', 'POST', {
+      customer_id: 'c1',
+      status: 'draft',
+      line_items: [{ item_id: 'i1', quantity: '1', rate: '120.00' }],
+    }, { 'Idempotency-Key': 'create-draft-for-delete' });
+    const draftId = (await draftRes.json()).data.invoice_id;
+
+    const unconfirmed = await app.request(`/api/v1/invoices/${draftId}`, {
+      method: 'DELETE',
+      headers: { 'Idempotency-Key': 'del-draft-unconfirmed' },
+    });
+    assert.equal(unconfirmed.status, 428);
+
+    const confirmed = await app.request(`/api/v1/invoices/${draftId}`, {
+      method: 'DELETE',
+      headers: {
+        'Idempotency-Key': 'del-draft-confirmed',
+        'X-Confirm-Action': `delete-invoices:${draftId}`,
+      },
+    });
+    assert.equal(confirmed.status, 200);
+    assert.equal((await confirmed.json()).data.deleted, true);
+
+    // Clone and convert-to-invoice
+    const cloned = await jsonRequest('/api/v1/invoices/inv-golden/clone', 'POST', {}, { 'Idempotency-Key': 'clone-golden-1' });
+    assert.equal(cloned.status, 201);
+    const est = await jsonRequest('/api/v1/estimates', 'POST', {
+      customer_id: 'c1',
+      line_items: [{ item_id: 'i1', quantity: '2', rate: '500.00' }],
+    }, { 'Idempotency-Key': 'create-est-convert' });
+    const estId = (await est.json()).data.estimate_id;
+    const converted = await jsonRequest(`/api/v1/estimates/${estId}/convert-to-invoice`, 'POST', {}, { 'Idempotency-Key': 'convert-est-1' });
+    assert.equal(converted.status, 201);
+    assert.ok((await converted.json()).data.invoice_id);
   });
 
   it('previews supported writes without executing them', async () => {
