@@ -203,7 +203,7 @@ export const ChartsScreen: React.FC = () => {
 
   const indiaRows = useMemo<ChartDatumRow[]>(() => {
     const mpCount = snapshot.invoices.length;
-    return INDIA_TILE_STATES.map((st, i) => {
+    return INDIA_TILE_STATES.map((st, _i) => {
       const hasData = st.code === 'MP';
       return {
         id: st.code,

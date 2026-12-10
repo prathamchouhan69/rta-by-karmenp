@@ -859,7 +859,7 @@ export function createBusinessOsRouter(): express.Router {
       return;
     }
 
-    const tokenUrl = ZOHO_ACCOUNTS_HOSTS[dc];
+    const tokenUrl = ZOHO_ACCOUNTS_HOSTS[dc]!;
     try {
       const body = new URLSearchParams({
         refresh_token: process.env.ZOHO_REFRESH_TOKEN!.trim(),
