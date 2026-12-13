@@ -76,7 +76,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'atlas', label: 'Atlas', short: 'Atlas', icon: Compass, group: 'Intelligence', hint: 'Spatial & quarry site atlas' },
   { key: 'flux', label: 'Flux / Agent', short: 'Flux', icon: Sparkles, group: 'Intelligence', hint: 'Plan deeply. Execute daily. Adapt automatically.' },
   { key: 'motion-lab', label: 'Motion Lab', short: 'Motion', icon: Activity, group: 'Intelligence', hint: 'Physics springs, depth & governor tiers' },
-  { key: 'gallery', label: 'Gallery', short: 'Gallery', icon: Palette, group: 'Intelligence', hint: 'Design & money-law specimens' },
+  { key: 'gallery', label: 'Gallery', short: 'Gallery', icon: Palette, group: 'Intelligence', hint: 'Design system & component specimens' },
   { key: 'selftest', label: 'Self-Test', short: 'Self-Test', icon: Stethoscope, group: 'Intelligence', hint: 'On-device PWA & hardware diagnostics' },
   { key: 'lock', label: 'Lock desk', short: 'Lock', icon: Lock, group: 'Intelligence', hint: 'Operator privacy screen' },
   { key: 'settings', label: 'Settings', short: 'Settings', icon: Settings, group: 'Intelligence', hint: 'Workspace, theme, install & security' },

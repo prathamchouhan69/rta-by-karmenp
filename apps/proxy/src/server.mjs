@@ -125,10 +125,14 @@ const listQueryKeys = new Set([
   'date_start', 'date_end', 'filter_by', 'item_id', 'tax_id'
 ]);
 const computedFields = new Set(['total', 'sub_total', 'tax_total', 'balance', 'round_off', 'tax_amount']);
+const forbiddenWriteFields = new Set(['is_admin', 'admin', 'role', 'roles', 'organization_id', 'org_id', '__proto__', 'constructor', 'prototype']);
+const MAX_JSON_DEPTH = 12;
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const DEFAULT_ERROR_HINTS = {
   AUTHENTICATION_REQUIRED: 'Sign in with your workspace passphrase to access this API.',
   COMPUTED_FIELD: 'Send raw line inputs only; totals and taxes are calculated by Zoho Books.',
+  FORBIDDEN_FIELD: 'Remove restricted system or privilege fields before retrying.',
+  PAYLOAD_TOO_DEEP: 'Flatten nested JSON objects to 12 levels or fewer.',
   IDEMPOTENCY_KEY_REQUIRED: 'Include a unique Idempotency-Key header on every write request.',
   CONFIRMATION_REQUIRED: 'Confirm this destructive action explicitly before retrying.',
   NOT_FOUND: 'Verify the record ID and refresh your list from Zoho Books.',
@@ -289,8 +293,22 @@ app.post('/api/v1/auth/session', async (c) => {
 });
 
 app.post('/api/v1/auth/signout', async (c) => {
+  const token = readSessionToken(c);
+  const revokeEverywhere = c.req.query('all') === 'true';
+  if (revokeEverywhere) {
+    config.auth.revokeAll?.();
+  } else if (token) {
+    config.auth.revokeToken?.(token);
+  }
   config.auth.clearSessionCookie(c);
-  return c.json({ ok: true, data: { message: 'Signed out successfully' } });
+  await store.recordAudit({
+    action: revokeEverywhere ? 'signout_everywhere' : 'signout',
+    resource: 'auth',
+    route: c.req.path,
+    device_id: c.req.header('X-Device-Id') || 'web',
+    result: 'success',
+  });
+  return c.json({ ok: true, data: { message: revokeEverywhere ? 'Signed out from all sessions' : 'Signed out successfully', revoked: Boolean(token || revokeEverywhere) } });
 });
 
 app.get('/api/v1/organization', async (c) => {
@@ -1694,7 +1712,28 @@ async function readBody(c, optional = false, maxBytes = 1_000_000) {
   let value;
   try { value = JSON.parse(raw); } catch { return { ok: false, status: 400, code: 'INVALID_JSON', message: 'Request body must be valid JSON' }; }
   if (!isRecord(value)) return { ok: false, status: 422, code: 'INVALID_BODY', message: 'Request body must be a JSON object' };
+  if (exceedsJsonDepth(value, MAX_JSON_DEPTH)) {
+    return { ok: false, status: 422, code: 'PAYLOAD_TOO_DEEP', message: `Request JSON nesting exceeds maximum depth of ${MAX_JSON_DEPTH}` };
+  }
   return { ok: true, value };
+}
+
+function exceedsJsonDepth(root, maxDepth) {
+  const stack = [{ node: root, depth: 0 }];
+  while (stack.length) {
+    const { node, depth } = stack.pop();
+    if (depth > maxDepth) return true;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        if (item && typeof item === 'object') stack.push({ node: item, depth: depth + 1 });
+      }
+    } else if (isRecord(node)) {
+      for (const value of Object.values(node)) {
+        if (value && typeof value === 'object') stack.push({ node: value, depth: depth + 1 });
+      }
+    }
+  }
+  return false;
 }
 
 function validateWriteBody(body) {
@@ -1704,6 +1743,9 @@ function validateWriteBody(body) {
     for (const [key, value] of Object.entries(current)) {
       if (computedFields.has(key)) {
         return { code: 'COMPUTED_FIELD', message: `Computed field "${key}" must be supplied by Zoho Books, not the client` };
+      }
+      if (forbiddenWriteFields.has(key)) {
+        return { code: 'FORBIDDEN_FIELD', message: `Field "${key}" is restricted and cannot be set by the client` };
       }
       if (isRecord(value)) stack.push(value);
       else if (Array.isArray(value)) for (const entry of value) if (isRecord(entry)) stack.push(entry);

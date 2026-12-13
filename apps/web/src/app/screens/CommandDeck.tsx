@@ -31,6 +31,7 @@ import {
   toneVar,
 } from '../ui';
 import { CashFlowArea, DispatchMap, DottedArcDonut } from '../charts';
+import { FinancialSummaryRow } from '../components/dashboard/FinancialSummaryRow';
 import { dayGreeting, dueLabel, inrCompact, longDate } from '../format';
 import { hasOpenBalance } from '../../lib/workspace-helpers';
 import type { Tone } from '../types';
@@ -140,6 +141,12 @@ export const CommandDeckScreen: React.FC = () => {
           />
         ))}
       </div>
+
+      <FinancialSummaryRow
+        snapshot={snapshot}
+        source={source}
+        onNavigate={(screen) => navigate(screen)}
+      />
 
       {/* Signal + attention */}
       <div className="grid gap-3 xl:grid-cols-[1.62fr_1fr]">

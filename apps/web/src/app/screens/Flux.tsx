@@ -900,7 +900,7 @@ export const FluxScreen: React.FC = () => {
   const topActiveId = isSourcingTab ? 'sourcing' : activeTab;
 
   const topTabItems = [
-    { id: 'overview', label: 'Command Center' },
+    { id: 'overview', label: 'Command Centre' },
     { id: 'bi', label: 'BI & Forecast' },
     { id: 'plans', label: 'Plans' },
     { id: 'sales', label: 'Sales' },
@@ -925,13 +925,13 @@ export const FluxScreen: React.FC = () => {
   return (
     <div className="space-y-5 xl:space-y-6">
       <PageHeader
-        eyebrow="Flux Business Command Center"
+        eyebrow="Flux Business Command Centre"
         title={
           <>
             Plan deeply. Execute daily. <em>Adapt automatically.</em>
           </>
         }
-        description="Strategic annual-to-daily planning, dynamic sales recovery, verified account intelligence, personalized outreach with human approval, and adaptive reviews."
+        description="Strategic annual-to-daily planning, dynamic sales recovery, verified account intelligence, personalised outreach with human approval, and adaptive reviews."
         actions={
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {isSourcingTab ? (

@@ -119,14 +119,14 @@ export const MotionLabScreen: React.FC = () => {
             Calm physics, <em>strictly bounded</em>.
           </>
         }
-        description="Fixed-step 1/240s semi-implicit Euler springs, a 90-frame EMA quality governor (ULTRA to STILL), bounded touch-lean, and an optional WebGL2 ambient light canvas with a static CSS/SVG fallback."
+        description="Fixed-step 1/240s semi-implicit Euler springs, a 90-frame EMA quality governor (ULTRA to STILL), bounded touch-lean, and a single-draw-call WebGL2 ambient light pass that degrades gracefully to CSS."
         meta={
           <>
             <Chip tone={snap.tier === 'STILL' ? 'amber' : 'cyan'} dot>
               Active tier: {snap.tier}
             </Chip>
             <Chip tone="neutral">
-              {snap.config.webglEnabled ? 'WebGL2 ambient ready' : 'Static CSS/SVG fallback'}
+              {snap.config.webglEnabled ? 'WebGL2 ambient active' : 'CSS ambient fallback'}
             </Chip>
             <Chip tone="violet">
               {isEmulated ? 'Headless telemetry (emulated, not representative)' : 'Live browser telemetry'}

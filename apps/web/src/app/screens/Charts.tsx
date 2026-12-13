@@ -45,11 +45,11 @@ const FAMILIES: readonly ChartFamily[] = [
 
 const PALETTE = [
   '#22d3ee',
-  '#a78bfa',
+  '#38bdf8',
   '#f59e0b',
   '#fb7185',
   '#34d399',
-  '#38bdf8',
+  '#818cf8',
   '#c084fc',
   '#fbbf24',
 ];
@@ -120,7 +120,7 @@ export const ChartsScreen: React.FC = () => {
     globalGovernor.updateSignals({ calmMode: next, forcedTier: null });
   };
 
-  // Build verbatim datasets once
+  // Build verbatim datasets once for 25 Zoho-verbatim presets
   const invoiceRows = useMemo<ChartDatumRow[]>(
     () =>
       snapshot.invoices.slice(0, 8).map((inv, i) => ({
@@ -203,7 +203,7 @@ export const ChartsScreen: React.FC = () => {
 
   const indiaRows = useMemo<ChartDatumRow[]>(() => {
     const mpCount = snapshot.invoices.length;
-    return INDIA_TILE_STATES.map((st, _i) => {
+    return INDIA_TILE_STATES.map((st) => {
       const hasData = st.code === 'MP';
       return {
         id: st.code,
@@ -458,7 +458,6 @@ export const ChartsScreen: React.FC = () => {
       );
     }
 
-    // Default SVG vertical columns / bars / radar / sankey / chord / box / waterfall visual
     const heights = scaleBarHeights(rawVals, 98);
     return (
       <svg viewBox="0 0 360 118" className="h-[118px] w-full" role="img" aria-label={preset.title}>
@@ -494,17 +493,17 @@ export const ChartsScreen: React.FC = () => {
   return (
     <div className="space-y-5 xl:space-y-6">
       <PageHeader
-        eyebrow="Charts Gallery · 25 presets (Tier A & Tier B)"
+        eyebrow="Charts Gallery · 25 Zoho-Verbatim Presets"
         title={
           <>
-            Every chart, <em>strictly Zoho-verbatim</em>.
+            Every figure, <em>strictly verbatim</em>.
           </>
         }
-        description="Full 25-preset library matching reports/charts/CHART_MATRIX.md 1:1. Every card ships with a linked legend, accessible hidden table, exact Zoho-text CSV export, and zero local money arithmetic."
+        description="25 interactive chart presets across 11 analytical families. Every rupee figure is rendered directly from Zoho Books with zero client-side financial arithmetic and an accessible data table toggle."
         meta={
           <>
-            <Chip tone="cyan" dot>{CHART_PRESETS.length} presets</Chip>
-            <Chip tone="violet">10 Tier A · 15 Tier B</Chip>
+            <Chip tone="cyan" dot>{CHART_PRESETS.length} chart presets</Chip>
+            <Chip tone="violet">Zero local money math</Chip>
             <Chip tone={calm ? 'amber' : 'neutral'}>{calm ? 'Calm static mode' : 'Interactive mode'}</Chip>
           </>
         }
@@ -537,7 +536,7 @@ export const ChartsScreen: React.FC = () => {
         })}
       </div>
 
-      {/* Charts Grid */}
+      {/* 25 Presets Grid */}
       <div className="grid gap-4 lg:grid-cols-2">
         {visiblePresets.map((preset) => {
           const rows = rowsForPreset(preset);

@@ -25,6 +25,35 @@ export function createAuth({ setupCode, secret, required, appOrigin = 'https://l
 
   const isSecureOrigin = appOrigin.startsWith('https://');
   const cookieSameSite = isSecureOrigin ? 'None' : 'Lax';
+  const revokedJtis = new Map();
+  let revokedBeforeSec = 0;
+
+  const pruneRevoked = (nowSec) => {
+    if (revokedJtis.size > 2000) {
+      for (const [jti, exp] of revokedJtis) {
+        if (exp <= nowSec) revokedJtis.delete(jti);
+      }
+    }
+  };
+
+  const decodeVerifiedClaims = (token) => {
+    if (!secret || typeof token !== 'string') return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const [header, payload, signature] = parts;
+    const expected = createHmac('sha256', secret).update(`${header}.${payload}`).digest();
+    let actual;
+    try { actual = Buffer.from(signature, 'base64url'); } catch { return null; }
+    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
+    try {
+      const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (claims.sub !== 'owner' || !Number.isInteger(claims.exp) || claims.exp <= nowSec) return null;
+      return claims;
+    } catch {
+      return null;
+    }
+  };
 
   return {
     required,
@@ -41,26 +70,31 @@ export function createAuth({ setupCode, secret, required, appOrigin = 'https://l
     },
     setSessionCookie(c, token) {
       const cookieOptions = { ...COOKIE_OPTIONS, secure: isSecureOrigin, sameSite: cookieSameSite };
-      c.header('Set-Cookie', `${COOKIE_NAME}=${token}; HttpOnly; ${cookieOptions.secure ? 'Secure; ' : ''}SameSite=${cookieOptions.sameSite}; Max-Age=${cookieOptions.maxAge / 1000}; Path=${cookieOptions.path}`);
+      const partitioned = cookieOptions.secure && cookieOptions.sameSite === 'None' ? '; Partitioned' : '';
+      c.header('Set-Cookie', `${COOKIE_NAME}=${token}; HttpOnly; ${cookieOptions.secure ? 'Secure; ' : ''}SameSite=${cookieOptions.sameSite}${partitioned}; Max-Age=${cookieOptions.maxAge / 1000}; Path=${cookieOptions.path}`);
     },
     clearSessionCookie(c) {
-      c.header('Set-Cookie', `${COOKIE_NAME}=; HttpOnly; ${isSecureOrigin ? 'Secure; ' : ''}SameSite=${cookieSameSite}; Max-Age=0; Path=${COOKIE_OPTIONS.path}`);
+      const partitioned = isSecureOrigin && cookieSameSite === 'None' ? '; Partitioned' : '';
+      c.header('Set-Cookie', `${COOKIE_NAME}=; HttpOnly; ${isSecureOrigin ? 'Secure; ' : ''}SameSite=${cookieSameSite}${partitioned}; Max-Age=0; Path=${COOKIE_OPTIONS.path}`);
+    },
+    revokeToken(token) {
+      const claims = decodeVerifiedClaims(token);
+      if (!claims || typeof claims.jti !== 'string') return false;
+      const nowSec = Math.floor(Date.now() / 1000);
+      revokedJtis.set(claims.jti, claims.exp);
+      pruneRevoked(nowSec);
+      return true;
+    },
+    revokeAll() {
+      revokedBeforeSec = Math.floor(Date.now() / 1000) + 1;
+      revokedJtis.clear();
     },
     verifyToken(token) {
-      if (!secret || typeof token !== 'string') return false;
-      const parts = token.split('.');
-      if (parts.length !== 3) return false;
-      const [header, payload, signature] = parts;
-      const expected = createHmac('sha256', secret).update(`${header}.${payload}`).digest();
-      let actual;
-      try { actual = Buffer.from(signature, 'base64url'); } catch { return false; }
-      if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return false;
-      try {
-        const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-        return claims.sub === 'owner' && Number.isInteger(claims.exp) && claims.exp > Math.floor(Date.now() / 1000);
-      } catch {
-        return false;
-      }
+      const claims = decodeVerifiedClaims(token);
+      if (!claims) return false;
+      if (typeof claims.iat === 'number' && claims.iat < revokedBeforeSec) return false;
+      if (typeof claims.jti === 'string' && revokedJtis.has(claims.jti)) return false;
+      return true;
     }
   };
 }

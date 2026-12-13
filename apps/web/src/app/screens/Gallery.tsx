@@ -1,21 +1,42 @@
 import React from 'react';
-import { Palette, Sparkles } from 'lucide-react';
+import { Palette, Sparkles, Type } from 'lucide-react';
 import { useRouter } from '../router';
-import { Amount, Button, Chip, PageHeader, Panel, SectionHead, StatusChip } from '../ui';
-import { QueueSendLoader, RetryStateBanner, WaitingLoader, ZohoSyncLoader } from '../../motion/Loaders';
+import {
+  Amount,
+  Button,
+  Chip,
+  PageHeader,
+  Panel,
+  SectionHead,
+  StatusChip,
+} from '../ui';
+import {
+  QueueSendLoader,
+  RetryStateBanner,
+  WaitingLoader,
+  ZohoSyncLoader,
+} from '../../motion/Loaders';
 
 export const GalleryScreen: React.FC = () => {
   const { navigate } = useRouter();
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 xl:space-y-6">
       <PageHeader
-        eyebrow="Component Gallery · ṚTA by KARM Design System"
+        eyebrow="Gallery · Design System & Component Specimens"
         title={
           <>
-            Living surfaces, <em>strict clarity</em>.
+            Calm craft, <em>every component</em>.
           </>
         }
-        description="Reference specimens for typography, status semantics, verbatim Zoho money formatting, accessible loaders, and quick links into Motion Lab and the 25-preset Charts Gallery."
+        description="Live component specimens for ṚTA by KARM: verbatim string-sliced Indian currency formatting, semantic status chips, accessible loaders, and typography hierarchy."
+        meta={
+          <>
+            <Chip tone="cyan" dot>Signal &amp; Studio themes</Chip>
+            <Chip tone="violet">Zero local money math</Chip>
+            <Chip tone="neutral">WCAG AA contrast</Chip>
+          </>
+        }
         actions={
           <>
             <Button onClick={() => navigate('motion-lab')}>Open Motion Lab</Button>
@@ -26,7 +47,11 @@ export const GalleryScreen: React.FC = () => {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel className="p-5">
-          <SectionHead eyebrow="Verbatim Money Law" title="String-sliced Indian grouping" action={<Sparkles size={14} className="text-[var(--k-cyan)]" />} />
+          <SectionHead
+            eyebrow="Verbatim Money Law"
+            title="String-sliced Indian grouping"
+            action={<Sparkles size={14} className="text-[var(--k-cyan)]" />}
+          />
           <div className="mt-4 space-y-2.5">
             {[
               { label: 'Golden Invoice INV-KE-270031', val: '64944.84' },
@@ -34,7 +59,10 @@ export const GalleryScreen: React.FC = () => {
               { label: 'Crore-scale Indian grouping', val: '12345678.90' },
               { label: 'Negative credit adjustment', val: '-45200.00' },
             ].map((item) => (
-              <div key={item.label} className="flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5">
+              <div
+                key={item.label}
+                className="flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5"
+              >
                 <span className="text-[12px] text-[var(--k-t2)]">{item.label}</span>
                 <Amount value={item.val} className="text-[14px] font-semibold text-[var(--k-t1)]" />
               </div>
@@ -43,7 +71,11 @@ export const GalleryScreen: React.FC = () => {
         </Panel>
 
         <Panel className="p-5">
-          <SectionHead eyebrow="Semantics & Status" title="Chips & state indicators" action={<Palette size={14} className="text-[var(--k-violet)]" />} />
+          <SectionHead
+            eyebrow="Semantics & Status"
+            title="Chips & state indicators"
+            action={<Palette size={14} className="text-[var(--k-violet)]" />}
+          />
           <div className="mt-4 flex flex-wrap gap-2">
             <Chip tone="cyan" dot>Zoho Live</Chip>
             <Chip tone="violet" dot>Practice Mode</Chip>
@@ -58,10 +90,45 @@ export const GalleryScreen: React.FC = () => {
             <WaitingLoader />
             <ZohoSyncLoader />
             <QueueSendLoader count={3} />
-            <RetryStateBanner message="Sample recoverable error state" hint="Exact proxy hint surfaces here." />
+            <RetryStateBanner
+              message="Sample recoverable error state"
+              hint="Exact proxy hint surfaces here."
+            />
           </div>
         </Panel>
       </div>
+
+      <Panel className="p-5">
+        <SectionHead
+          eyebrow="Typography"
+          title="Display, editorial serif & tabular numeric hierarchy"
+          action={<Type size={14} className="text-[var(--k-t3)]" />}
+        />
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
+            <div className="k-eyebrow">Display &amp; Brand</div>
+            <div className="k-page-title mt-2 text-[26px]">
+              See the <em>signal.</em>
+            </div>
+            <p className="mt-2 text-[12px] text-[var(--k-t3)]">
+              Bricolage Grotesque paired with Fraunces italic accents.
+            </p>
+          </div>
+          <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
+            <div className="k-eyebrow">Interface Copy</div>
+            <p className="mt-2 text-[14px] text-[var(--k-t1)]">
+              Calm, readable operational copy tuned for dark control rooms and daylight studio desks.
+            </p>
+          </div>
+          <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
+            <div className="k-eyebrow">Tabular Numerics</div>
+            <div className="k-num mt-2 text-[22px] font-bold text-[var(--k-cyan)]">₹1,23,45,678.90</div>
+            <p className="mt-2 text-[12px] text-[var(--k-t3)]">
+              JetBrains Mono with strict tabular lining figures.
+            </p>
+          </div>
+        </div>
+      </Panel>
     </div>
   );
 };

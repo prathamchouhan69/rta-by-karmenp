@@ -10,6 +10,7 @@ import {
 } from '../ui';
 import { CashFlowArea } from '../charts';
 import { ExecutiveBiSuite } from '../components/bi/ExecutiveBiSuite';
+import { FinancialSummaryRow } from '../components/dashboard/FinancialSummaryRow';
 import type { Tone } from '../types';
 
 const THROUGHPUT_SERIES: Record<'1H' | '24H' | '7D', Array<{ month: string; inflow: number; outflow: number; net: number }>> = {
@@ -116,7 +117,14 @@ export const DashboardScreen: React.FC = () => {
         }
       />
 
-      {/* KPI Cards */}
+      {/* Financial Summary KPI Widget Row */}
+      <FinancialSummaryRow
+        snapshot={snapshot}
+        source={source}
+        onNavigate={(screen) => navigate(screen)}
+      />
+
+      {/* Operating KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {cashKpi && <KpiCard kpi={cashKpi} index={0} />}
         {receivablesKpi && <KpiCard kpi={receivablesKpi} index={1} />}
@@ -183,7 +191,7 @@ export const DashboardScreen: React.FC = () => {
             ))}
           </div>
           <div className="mt-6 flex items-center justify-between px-4 py-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)]">
-            <span className="k-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--k-t3)]">Optimization state</span>
+            <span className="k-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--k-t3)]">Optimisation state</span>
             <Chip tone="cyan" dot>AUTONOMOUS</Chip>
           </div>
         </Panel>

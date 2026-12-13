@@ -149,10 +149,10 @@ export const SettingsScreen: React.FC = () => {
     {
       id: 'signal' as const,
       name: 'Signal',
-      tagline: 'Dark cyan · night operations',
-      detail: 'The control-room skin. High signal, low glare, built for early shifts and late reconciliations.',
+      tagline: 'Obsidian · night operations',
+      detail: 'The control-room skin. Deep obsidian, crisp cyan and violet signal accents, built for early shifts and late reconciliations.',
       icon: Signal,
-      swatches: ['#07070b', '#22d3ee', '#a78bfa', '#f6f3ec'],
+      swatches: ['#050508', '#38e8ff', '#a78bfa', '#f2f2f7'],
     },
     {
       id: 'studio' as const,
@@ -257,8 +257,8 @@ export const SettingsScreen: React.FC = () => {
                         <div
                           className="relative mb-3 h-[74px] overflow-hidden rounded-xl border"
                           style={{
-                            background: option.id === 'signal' ? '#08080d' : '#f3edf9',
-                            borderColor: option.id === 'signal' ? 'rgba(255,255,255,0.08)' : 'rgba(51,30,82,0.1)',
+                            background: option.id === 'signal' ? '#070c16' : '#f3edf9',
+                            borderColor: option.id === 'signal' ? 'rgba(34,211,238,0.16)' : 'rgba(51,30,82,0.1)',
                           }}
                         >
                           <div

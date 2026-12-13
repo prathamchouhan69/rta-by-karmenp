@@ -188,14 +188,14 @@ export const DocumentsScreen: React.FC = () => {
 
   // Open PDF viewer directly if route includes /documents/:type/:id
   useEffect(() => {
-    if (route.id && records.length > 0) {
+    if (route.sub !== 'visual' && route.id && records.length > 0) {
       const hit = records.find((r) => String(r[activeKind.idField] ?? '') === route.id);
       if (hit) {
         const title = String(hit[activeKind.numberField] ?? route.id);
         setPdfTarget({ entity: activeKind.entity, id: route.id, title });
       }
     }
-  }, [route.id, records, activeKind]);
+  }, [route.sub, route.id, records, activeKind]);
 
   const handleFlushQueue = async () => {
     setFlushing(true);

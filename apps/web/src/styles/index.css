@@ -10,41 +10,41 @@
 :root,
 [data-theme='signal'],
 [data-theme='night'] {
-  --k-bg: #07070b;
-  --k-bg-2: #0a0a10;
-  --k-bg-3: #0e0e16;
-  --k-panel: rgba(16, 16, 24, 0.78);
-  --k-panel-solid: #101017;
-  --k-raised: #15151f;
-  --k-raised-2: #1a1a26;
-  --k-inset: rgba(4, 4, 8, 0.55);
-  --k-line: rgba(255, 255, 255, 0.075);
-  --k-line-strong: rgba(255, 255, 255, 0.15);
-  --k-t1: #f6f3ec;
-  --k-t2: #b8b4c4;
-  --k-t3: #8a8598;
-  --k-t4: #5d5a69;
-  --k-cyan: #22d3ee;
-  --k-cyan-deep: #0891b2;
-  --k-cyan-soft: rgba(34, 211, 238, 0.12);
+  --k-bg: #050508;
+  --k-bg-2: #090910;
+  --k-bg-3: #0e0f18;
+  --k-panel: rgba(14, 15, 24, 0.78);
+  --k-panel-solid: #0e0f18;
+  --k-raised: #141522;
+  --k-raised-2: #1b1c2d;
+  --k-inset: rgba(5, 6, 12, 0.56);
+  --k-line: rgba(255, 255, 255, 0.085);
+  --k-line-strong: rgba(255, 255, 255, 0.16);
+  --k-t1: #f2f2f7;
+  --k-t2: #b4b2c4;
+  --k-t3: #7c7a8f;
+  --k-t4: #525064;
+  --k-cyan: #38e8ff;
+  --k-cyan-deep: #00b8d4;
+  --k-cyan-soft: rgba(56, 232, 255, 0.11);
   --k-violet: #a78bfa;
   --k-violet-deep: #7c3aed;
   --k-violet-soft: rgba(167, 139, 250, 0.12);
   --k-cream: #f3ead9;
-  --k-cream-soft: rgba(243, 234, 217, 0.1);
+  --k-cream-soft: rgba(243, 234, 217, 0.09);
   --k-amber: #fbbf68;
-  --k-amber-soft: rgba(251, 191, 104, 0.12);
+  --k-amber-soft: rgba(251, 191, 104, 0.11);
   --k-rose: #fb7185;
-  --k-rose-soft: rgba(251, 113, 133, 0.12);
-  --k-positive: #7dd3fc;
-  --k-positive-soft: rgba(125, 211, 252, 0.12);
-  --k-shadow: 0 18px 60px rgba(0, 0, 0, 0.42);
-  --k-shadow-soft: 0 8px 28px rgba(0, 0, 0, 0.28);
-  --k-glow: 0 0 28px rgba(34, 211, 238, 0.18);
-  --k-grid: rgba(255, 255, 255, 0.028);
-  --k-noise: 0.035;
-  --k-sidebar: rgba(8, 8, 13, 0.9);
-  --k-overlay: rgba(4, 4, 8, 0.72);
+  --k-rose-soft: rgba(251, 113, 133, 0.11);
+  --k-positive: #34d399;
+  --k-positive-soft: rgba(52, 211, 153, 0.11);
+  --k-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --k-shadow-soft: 0 8px 28px rgba(0, 0, 0, 0.38);
+  --k-glow: 0 0 28px rgba(56, 232, 255, 0.18);
+  --k-grid: rgba(255, 255, 255, 0.032);
+  --k-noise: 0.03;
+  --k-sidebar: rgba(8, 8, 14, 0.88);
+  --k-overlay: rgba(5, 5, 9, 0.78);
   color-scheme: dark;
   /* Typography System — ṚTA by KARM */
   --font-brand: 'Syne', 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
@@ -138,8 +138,7 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(ellipse 80% 60% at 50% -10%, var(--k-cyan-soft), transparent 62%),
-    radial-gradient(ellipse 55% 45% at 96% 8%, var(--k-violet-soft), transparent 64%),
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(56, 232, 255, 0.08), transparent 60%),
     var(--k-bg);
   color: var(--k-t1);
   font-family: var(--font-interface);
@@ -1522,6 +1521,7 @@ a {
 .k-orbit-z { animation: k-orbit-z 3.6s linear infinite; }
 .k-prism-3d { animation: k-prism-3d 6s linear infinite; }
 .k-island-breathe { animation: k-island-breathe 3.4s ease-in-out infinite; }
+
 .reduce-motion .k-marquee,
 .reduce-motion .k-pulse,
 .reduce-motion .k-dot-pulse,

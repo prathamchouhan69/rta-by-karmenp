@@ -30,7 +30,6 @@ import {
 import { DispatchMap } from '../charts';
 import { cx, inrCompact } from '../format';
 import type { FleetUnit, Tone } from '../types';
-import { ConnectedIntelligenceNode } from '../components/ConnectedIntelligenceNode';
 import { toCsv, triggerBrowserDownload } from '../../lib/export-helpers';
 
 type FleetTab = 'board' | 'vehicles' | 'maintenance';
@@ -103,17 +102,6 @@ export const FleetScreen: React.FC = () => {
             </Button>
           </>
         }
-      />
-
-      {/* Connected Intelligence — Fleet & Transportation references */}
-      <ConnectedIntelligenceNode
-        referenceNum={3}
-        size="compact"
-        onAction={(action) => {
-          if (action === 'execute-action') {
-            notify('Dispatching optimal fleet route…', 'info');
-          }
-        }}
       />
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">

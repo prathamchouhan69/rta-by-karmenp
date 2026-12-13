@@ -481,4 +481,49 @@ describe('practice API', () => {
     assert.equal(paused.status, 200);
     assert.equal((await paused.json()).data.enabled, false);
   });
+
+  it('rejects forbidden privilege fields and overly deep JSON payloads on writes', async () => {
+    const privilegeAttempt = await jsonRequest('/api/v1/invoices', 'POST', {
+      customer_id: 'c1',
+      is_admin: true,
+      line_items: [{ item_id: 'i1', quantity: '1', rate: '950.00' }],
+    }, { 'Idempotency-Key': 'forbidden-field-test' });
+    assert.equal(privilegeAttempt.status, 422);
+    assert.equal((await privilegeAttempt.json()).error.code, 'FORBIDDEN_FIELD');
+
+    let deep = { leaf: 'x' };
+    for (let i = 0; i < 15; i += 1) deep = { nested: deep };
+    const deepAttempt = await jsonRequest('/api/v1/invoices', 'POST', {
+      customer_id: 'c1',
+      meta: deep,
+    }, { 'Idempotency-Key': 'deep-json-test' });
+    assert.equal(deepAttempt.status, 422);
+    assert.equal((await deepAttempt.json()).error.code, 'PAYLOAD_TOO_DEEP');
+  });
+
+  it('revokes proxy JWT tokens server-side on signout and emits Partitioned HTTPS cookies', async () => {
+    const { createAuth } = await import('./auth.mjs');
+    const auth = createAuth({
+      setupCode: '1234567890abcdef',
+      secret: '0123456789abcdef0123456789abcdef',
+      required: true,
+      appOrigin: 'https://rta.karm.example',
+    });
+    const first = auth.issueToken();
+    const second = auth.issueToken();
+    assert.equal(auth.verifyToken(first.access_token), true);
+    assert.equal(auth.verifyToken(second.access_token), true);
+
+    assert.equal(auth.revokeToken(first.access_token), true);
+    assert.equal(auth.verifyToken(first.access_token), false);
+    assert.equal(auth.verifyToken(second.access_token), true);
+
+    auth.revokeAll();
+    assert.equal(auth.verifyToken(second.access_token), false);
+
+    const headers = {};
+    auth.setSessionCookie({ header: (k, v) => { headers[k] = v; } }, 'tok');
+    assert.match(headers['Set-Cookie'], /HttpOnly; Secure; SameSite=None; Partitioned;/);
+  });
 });
+

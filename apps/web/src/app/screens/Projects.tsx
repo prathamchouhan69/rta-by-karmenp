@@ -30,7 +30,6 @@ import {
 import { SCurve } from '../charts';
 import { cx, inrCompact, longDate, shortDate } from '../format';
 import type { ProjectSite } from '../types';
-import { ConnectedIntelligenceNode } from '../components/ConnectedIntelligenceNode';
 import { toCsv, triggerBrowserDownload } from '../../lib/export-helpers';
 
 type ProjectTab = 'portfolio' | 'milestones' | 'commercials';
@@ -292,17 +291,6 @@ export const ProjectsScreen: React.FC = () => {
             </Button>
           </>
         }
-      />
-
-      {/* Connected Intelligence — Projects & Tasks references */}
-      <ConnectedIntelligenceNode
-        referenceNum={4}
-        size="compact"
-        onAction={(action) => {
-          if (action === 'execute-action') {
-            notify('Optimizing task path and schedule…', 'info');
-          }
-        }}
       />
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
