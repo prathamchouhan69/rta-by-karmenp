@@ -1,6 +1,7 @@
 import { and, desc, eq } from 'drizzle-orm';
-import { db } from './index.ts';
+import { db, isPostgresConfigured } from './index.ts';
 import { users, workspaceActivity, workspaceNotes, workspacePins } from './schema.ts';
+import { getMemoryUserByUid } from './users.ts';
 
 export interface CreatePinInput {
   service: string;
@@ -25,6 +26,58 @@ export interface UpdateNoteInput {
   pinned?: boolean;
 }
 
+interface MemoryPinRecord {
+  id: number;
+  userId: number;
+  service: string;
+  externalId: string;
+  title: string;
+  subtitle: string | null;
+  url: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: Date | null;
+}
+
+interface MemoryNoteRecord {
+  id: number;
+  userId: number;
+  title: string;
+  content: string;
+  tag: string;
+  pinned: boolean;
+  createdAt: Date | null;
+  updatedAt: Date | null;
+}
+
+interface MemoryActivityRecord {
+  id: number;
+  userId: number;
+  service: string;
+  action: string;
+  targetLabel: string;
+  createdAt: Date | null;
+}
+
+const memoryPins: MemoryPinRecord[] = [];
+const memoryNotes: MemoryNoteRecord[] = [];
+const memoryActivity: MemoryActivityRecord[] = [];
+let nextMemoryPinId = 1;
+let nextMemoryNoteId = 1;
+let nextMemoryActivityId = 1;
+
+function appendMemoryActivity(userId: number, service: string, action: string, targetLabel: string): MemoryActivityRecord {
+  const entry: MemoryActivityRecord = {
+    id: nextMemoryActivityId++,
+    userId,
+    service,
+    action,
+    targetLabel,
+    createdAt: new Date(),
+  };
+  memoryActivity.push(entry);
+  return entry;
+}
+
 const TRANSIENT_PG_CODES = new Set(['ECONNRESET', 'ETIMEDOUT', 'EPIPE', '57P01', '57P02', '57P03', '40001', '40P01']);
 
 async function withDbRetry<T>(operation: () => Promise<T>, maxAttempts = 3): Promise<T> {
@@ -45,6 +98,24 @@ async function withDbRetry<T>(operation: () => Promise<T>, maxAttempts = 3): Pro
 }
 
 export async function listWorkspacePins(uid: string) {
+  if (!isPostgresConfigured()) {
+    const user = getMemoryUserByUid(uid);
+    if (!user) return [];
+    return memoryPins
+      .filter((pin) => pin.userId === user.id)
+      .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))
+      .map(({ id, service, externalId, title, subtitle, url, metadata, createdAt }) => ({
+        id,
+        service,
+        externalId,
+        title,
+        subtitle,
+        url,
+        metadata,
+        createdAt,
+      }));
+  }
+
   try {
     return await withDbRetry(() =>
       db
@@ -70,6 +141,29 @@ export async function listWorkspacePins(uid: string) {
 }
 
 export async function createWorkspacePin(userId: number, input: CreatePinInput) {
+  if (!isPostgresConfigured()) {
+    const existing = memoryPins.find(
+      (pin) => pin.userId === userId && pin.service === input.service && pin.externalId === input.externalId,
+    );
+    if (existing) {
+      return existing;
+    }
+    const created: MemoryPinRecord = {
+      id: nextMemoryPinId++,
+      userId,
+      service: input.service,
+      externalId: input.externalId,
+      title: input.title,
+      subtitle: input.subtitle ?? null,
+      url: input.url ?? null,
+      metadata: input.metadata ?? null,
+      createdAt: new Date(),
+    };
+    memoryPins.push(created);
+    appendMemoryActivity(userId, input.service, 'pin', input.title);
+    return created;
+  }
+
   try {
     return await withDbRetry(() =>
       db.transaction(async (tx) => {
@@ -114,6 +208,17 @@ export async function createWorkspacePin(userId: number, input: CreatePinInput) 
 }
 
 export async function deleteWorkspacePin(userId: number, pinId: number) {
+  if (!isPostgresConfigured()) {
+    const index = memoryPins.findIndex((pin) => pin.id === pinId && pin.userId === userId);
+    if (index === -1) return null;
+    const [removed] = memoryPins.splice(index, 1);
+    if (removed) {
+      appendMemoryActivity(userId, removed.service, 'unpin', removed.title);
+      return removed;
+    }
+    return null;
+  }
+
   try {
     return await withDbRetry(() =>
       db.transaction(async (tx) => {
@@ -140,6 +245,26 @@ export async function deleteWorkspacePin(userId: number, pinId: number) {
 }
 
 export async function listWorkspaceNotes(uid: string) {
+  if (!isPostgresConfigured()) {
+    const user = getMemoryUserByUid(uid);
+    if (!user) return [];
+    return memoryNotes
+      .filter((note) => note.userId === user.id)
+      .sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0);
+      })
+      .map(({ id, title, content, tag, pinned, createdAt, updatedAt }) => ({
+        id,
+        title,
+        content,
+        tag,
+        pinned,
+        createdAt,
+        updatedAt,
+      }));
+  }
+
   try {
     return await withDbRetry(() =>
       db
@@ -164,6 +289,23 @@ export async function listWorkspaceNotes(uid: string) {
 }
 
 export async function createWorkspaceNote(userId: number, input: CreateNoteInput) {
+  if (!isPostgresConfigured()) {
+    const now = new Date();
+    const created: MemoryNoteRecord = {
+      id: nextMemoryNoteId++,
+      userId,
+      title: input.title,
+      content: input.content,
+      tag: input.tag ?? 'general',
+      pinned: Boolean(input.pinned),
+      createdAt: now,
+      updatedAt: now,
+    };
+    memoryNotes.push(created);
+    appendMemoryActivity(userId, 'notes', 'create_note', input.title);
+    return created;
+  }
+
   try {
     return await withDbRetry(() =>
       db.transaction(async (tx) => {
@@ -197,6 +339,18 @@ export async function updateWorkspaceNote(
   noteId: number,
   input: UpdateNoteInput,
 ) {
+  if (!isPostgresConfigured()) {
+    const note = memoryNotes.find((item) => item.id === noteId && item.userId === userId);
+    if (!note) return null;
+    if (input.title !== undefined) note.title = input.title;
+    if (input.content !== undefined) note.content = input.content;
+    if (input.tag !== undefined) note.tag = input.tag;
+    if (input.pinned !== undefined) note.pinned = input.pinned;
+    note.updatedAt = new Date();
+    appendMemoryActivity(userId, 'notes', 'update_note', note.title);
+    return note;
+  }
+
   try {
     const patch: {
       title?: string;
@@ -236,6 +390,17 @@ export async function updateWorkspaceNote(
 }
 
 export async function deleteWorkspaceNote(userId: number, noteId: number) {
+  if (!isPostgresConfigured()) {
+    const index = memoryNotes.findIndex((item) => item.id === noteId && item.userId === userId);
+    if (index === -1) return null;
+    const [removed] = memoryNotes.splice(index, 1);
+    if (removed) {
+      appendMemoryActivity(userId, 'notes', 'delete_note', removed.title);
+      return removed;
+    }
+    return null;
+  }
+
   try {
     return await withDbRetry(() =>
       db.transaction(async (tx) => {
@@ -262,6 +427,22 @@ export async function deleteWorkspaceNote(userId: number, noteId: number) {
 }
 
 export async function listWorkspaceActivity(uid: string) {
+  if (!isPostgresConfigured()) {
+    const user = getMemoryUserByUid(uid);
+    if (!user) return [];
+    return memoryActivity
+      .filter((entry) => entry.userId === user.id)
+      .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))
+      .slice(0, 50)
+      .map(({ id, service, action, targetLabel, createdAt }) => ({
+        id,
+        service,
+        action,
+        targetLabel,
+        createdAt,
+      }));
+  }
+
   try {
     return await db
       .select({
@@ -288,6 +469,10 @@ export async function recordWorkspaceActivity(
   action: string,
   targetLabel: string,
 ) {
+  if (!isPostgresConfigured()) {
+    return appendMemoryActivity(userId, service, action, targetLabel);
+  }
+
   try {
     const inserted = await db
       .insert(workspaceActivity)

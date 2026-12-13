@@ -9,7 +9,6 @@ import {
   ComposedChart,
   Line,
   ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
@@ -27,6 +26,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { Button, Chip, Panel, Ring, SectionHead } from '../../ui';
+import { SeverityDonut } from '../SeverityDonut';
 import { formatInrCompact, loadLocalFluxCommandState } from '../../../lib/flux-command-engine';
 import type { FluxCommandState } from '../../../lib/flux-command-types';
 import type { WorkspaceSnapshot } from '../../types';
@@ -59,7 +59,7 @@ const QUICK_QA_PROMPTS = [
   'How are we pacing against our monthly revenue target?',
 ];
 
-const FUNNEL_COLORS = ['#64748b', '#38bdf8', '#22d3ee', '#a78bfa', '#16a34a'];
+const FUNNEL_COLORS = ['#64748b', '#38bdf8', '#22d3ee', '#a78bfa', '#fbbf68'];
 
 const HEATMAP_STYLES: Record<0 | 1 | 2 | 3 | 4, string> = {
   0: 'bg-[var(--k-inset)] border-[var(--k-line)]',
@@ -89,6 +89,7 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
   const [timeframe, setTimeframe] = useState<BiTimeframe>('90D');
   const [scenario, setScenario] = useState<ForecastScenario>('base');
   const [selectedStage, setSelectedStage] = useState<string | null>(null);
+  const [selectedAnomalySeverity, setSelectedAnomalySeverity] = useState<string | null>(null);
 
   const [summary, setSummary] = useState<BiSummaryData>(() =>
     computeLocalBiSummary('90D', activeCmd, workspaceSnapshot),
@@ -456,18 +457,9 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
                   tickLine={false}
                   width={62}
                 />
-                <Tooltip
-                  formatter={(value: unknown, name: unknown) => [formatLakhs(Number(value)), String(name)]}
-                  contentStyle={{
-                    backgroundColor: 'var(--k-panel-solid, #0f172a)',
-                    borderColor: 'var(--k-line-strong, #334155)',
-                    borderRadius: 12,
-                    fontSize: 12,
-                  }}
-                />
-                <Area type="monotone" dataKey="inflowInr" name="Inflow" stroke="#22d3ee" strokeWidth={2} fill="url(#biInflowGrad)" />
-                <Area type="monotone" dataKey="outflowInr" name="Outflow" stroke="#f59e0b" strokeWidth={1.5} fill="transparent" />
-                <Area type="monotone" dataKey="netInr" name="Net Margin" stroke="#a78bfa" strokeWidth={2} fill="url(#biNetGrad)" />
+                <Area type="monotone" dataKey="inflowInr" name="Inflow" stroke="#22d3ee" strokeWidth={2} fill="url(#biInflowGrad)" isAnimationActive={false} />
+                <Area type="monotone" dataKey="outflowInr" name="Outflow" stroke="#f59e0b" strokeWidth={1.5} fill="transparent" isAnimationActive={false} />
+                <Area type="monotone" dataKey="netInr" name="Net Margin" stroke="#a78bfa" strokeWidth={2} fill="url(#biNetGrad)" isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -509,18 +501,9 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
                   tickLine={false}
                   width={62}
                 />
-                <Tooltip
-                  formatter={(value: unknown, name: unknown) => [formatLakhs(Number(value)), String(name)]}
-                  contentStyle={{
-                    backgroundColor: 'var(--k-panel-solid, #0f172a)',
-                    borderColor: 'var(--k-line-strong, #334155)',
-                    borderRadius: 12,
-                    fontSize: 12,
-                  }}
-                />
-                <Line type="monotone" dataKey="conservativeInr" name="Conservative" stroke="#94a3b8" strokeDasharray="4 4" strokeWidth={1.6} dot={false} />
-                <Line type="monotone" dataKey="baseInr" name="Base" stroke="#22d3ee" strokeWidth={scenario === 'base' ? 3 : 1.8} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="upsideInr" name="Upside" stroke="#16a34a" strokeWidth={scenario === 'upside' ? 3 : 1.8} dot={false} />
+                <Line type="monotone" dataKey="conservativeInr" name="Conservative" stroke="#94a3b8" strokeDasharray="4 4" strokeWidth={1.6} dot={false} isAnimationActive={false} />
+                <Line type="monotone" dataKey="baseInr" name="Base" stroke="#22d3ee" strokeWidth={scenario === 'base' ? 3 : 1.8} dot={{ r: 3 }} isAnimationActive={false} />
+                <Line type="monotone" dataKey="upsideInr" name="Upside" stroke="#fbbf68" strokeWidth={scenario === 'upside' ? 3 : 1.8} dot={false} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -561,19 +544,11 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
                   tickLine={false}
                   width={82}
                 />
-                <Tooltip
-                  formatter={(value: unknown, name: unknown) => [formatLakhs(Number(value)), String(name)]}
-                  contentStyle={{
-                    backgroundColor: 'var(--k-panel-solid, #0f172a)',
-                    borderColor: 'var(--k-line-strong, #334155)',
-                    borderRadius: 12,
-                    fontSize: 12,
-                  }}
-                />
                 <Bar
                   dataKey="totalInr"
                   name="Stage Value"
                   radius={[0, 8, 8, 0]}
+                  isAnimationActive={false}
                   onClick={(entry) => {
                     const key = (entry as unknown as { stageKey?: string })?.stageKey;
                     if (key) setSelectedStage((prev) => (prev === key ? null : key));
@@ -676,20 +651,21 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
           <div className="mt-3 h-[210px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={summary.channelComparison} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" />
+                <defs>
+                  <linearGradient id="biOutReplyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.95} />
+                    <stop offset="100%" stopColor="#22d3ee" stopOpacity={0.35} />
+                  </linearGradient>
+                  <linearGradient id="biOutMeetingGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#a78bfa" stopOpacity={0.95} />
+                    <stop offset="100%" stopColor="#a78bfa" stopOpacity={0.35} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" vertical={false} />
                 <XAxis dataKey="channel" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                 <YAxis unit="%" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  formatter={(value: unknown, name: unknown) => [`${Number(value)}%`, String(name)]}
-                  contentStyle={{
-                    backgroundColor: 'var(--k-panel-solid, #0f172a)',
-                    borderColor: 'var(--k-line-strong, #334155)',
-                    borderRadius: 12,
-                    fontSize: 12,
-                  }}
-                />
-                <Bar dataKey="replyRatePct" name="Reply Rate" fill="#22d3ee" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="meetingRatePct" name="Meeting Rate" fill="#a78bfa" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="replyRatePct" name="Reply Rate" fill="url(#biOutReplyGrad)" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="meetingRatePct" name="Meeting Rate" fill="url(#biOutMeetingGrad)" radius={[6, 6, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -708,52 +684,86 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
               </Chip>
             }
           />
-          <div className="mt-3 space-y-2.5">
+          <div className="mt-3 space-y-3">
             {summary.anomalies.length === 0 ? (
               <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4 text-center text-[12px] text-[var(--k-t3)]">
                 No anomalies detected — pipeline momentum, receivables, and pacing are nominal.
               </div>
             ) : (
-              summary.anomalies.map((anom) => (
-                <div
-                  key={anom.id}
-                  className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <AlertTriangle
-                        size={15}
-                        className={
-                          anom.severity === 'critical'
-                            ? 'mt-0.5 shrink-0 text-[var(--k-rose)]'
-                            : 'mt-0.5 shrink-0 text-[var(--k-amber)]'
-                        }
-                      />
-                      <div className="min-w-0">
-                        <div className="text-[12.5px] font-bold text-[var(--k-t1)]">{anom.title}</div>
-                        <p className="mt-0.5 text-[11.5px] text-[var(--k-t2)]">{anom.detail}</p>
+              <>
+                <SeverityDonut
+                  compact
+                  title="Risk severity distribution"
+                  subtitle="Click a segment to filter active anomalies"
+                  selectedId={selectedAnomalySeverity}
+                  onSelectChange={setSelectedAnomalySeverity}
+                  segments={[
+                    {
+                      id: 'critical',
+                      label: 'Critical',
+                      value: summary.anomalies.filter((a) => a.severity === 'critical').length,
+                      tone: 'rose',
+                      pattern: 'hatch',
+                    },
+                    {
+                      id: 'warning',
+                      label: 'Warning',
+                      value: summary.anomalies.filter((a) => a.severity === 'warning').length,
+                      tone: 'amber',
+                      pattern: 'cross',
+                    },
+                    {
+                      id: 'info',
+                      label: 'Info',
+                      value: summary.anomalies.filter((a) => a.severity === 'info').length,
+                      tone: 'cyan',
+                      pattern: 'dots',
+                    },
+                  ]}
+                />
+                {summary.anomalies
+                  .filter((anom) => !selectedAnomalySeverity || anom.severity === selectedAnomalySeverity)
+                  .map((anom) => (
+                    <div
+                      key={anom.id}
+                      className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <AlertTriangle
+                            size={15}
+                            className={
+                              anom.severity === 'critical'
+                                ? 'mt-0.5 shrink-0 text-[var(--k-rose)]'
+                                : 'mt-0.5 shrink-0 text-[var(--k-amber)]'
+                            }
+                          />
+                          <div className="min-w-0">
+                            <div className="text-[12.5px] font-bold text-[var(--k-t1)]">{anom.title}</div>
+                            <p className="mt-0.5 text-[11.5px] text-[var(--k-t2)]">{anom.detail}</p>
+                          </div>
+                        </div>
+                        <Chip tone={anom.severity === 'critical' ? 'rose' : anom.severity === 'warning' ? 'amber' : 'neutral'}>
+                          {anom.severity}
+                        </Chip>
+                      </div>
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] pt-2">
+                        <span className="text-[11px] text-[var(--k-t3)]">
+                          Action: <strong className="text-[var(--k-t2)]">{anom.recommendedAction}</strong>
+                        </span>
+                        {onNavigate ? (
+                          <button
+                            type="button"
+                            onClick={() => onNavigate(anom.routeTarget)}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-[var(--k-cyan)] hover:bg-[var(--k-raised)]"
+                          >
+                            Inspect <ArrowRight size={12} />
+                          </button>
+                        ) : null}
                       </div>
                     </div>
-                    <Chip tone={anom.severity === 'critical' ? 'rose' : anom.severity === 'warning' ? 'amber' : 'neutral'}>
-                      {anom.severity}
-                    </Chip>
-                  </div>
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] pt-2">
-                    <span className="text-[11px] text-[var(--k-t3)]">
-                      Action: <strong className="text-[var(--k-t2)]">{anom.recommendedAction}</strong>
-                    </span>
-                    {onNavigate ? (
-                      <button
-                        type="button"
-                        onClick={() => onNavigate(anom.routeTarget)}
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-[var(--k-cyan)] hover:bg-[var(--k-raised)]"
-                      >
-                        Inspect <ArrowRight size={12} />
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              ))
+                  ))}
+              </>
             )}
           </div>
         </Panel>

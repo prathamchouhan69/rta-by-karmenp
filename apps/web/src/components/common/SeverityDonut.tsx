@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { Pie, Cell } from 'recharts';
 
 interface SeveritySegment {
   id: string;
@@ -21,14 +21,6 @@ interface SeverityDonutProps {
   className?: string;
 }
 
-const SEVERITY_ICONS = {
-  critical: '🔴',
-  high: '🟠',
-  medium: '🟡',
-  low: '🟢',
-  info: '🔵',
-};
-
 export const SeverityDonut: React.FC<SeverityDonutProps> = ({
   segments,
   title,
@@ -49,29 +41,6 @@ export const SeverityDonut: React.FC<SeverityDonutProps> = ({
     mediaQuery.addEventListener('change', handler);
     return () => mediaQuery.removeEventListener('change', handler);
   }, []);
-
-  const total = segments.reduce((sum, s) => sum + s.value, 0);
-
-  const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: { value: number; name: string; color: string; payload: { value: number; severity: string } }[] }) => {
-    if (!active || !payload) return null;
-    const item = payload[0];
-    const percentage = ((item.value / total) * 100).toFixed(1);
-    return (
-      <div className="bg-[#07090e] border border-white/10 rounded-xl p-3 shadow-xl min-w-[200px]">
-        <div className="flex items-center gap-2 mb-1">
-          <span className="text-lg">{SEVERITY_ICONS[item.payload.severity as keyof typeof SEVERITY_ICONS] || '●'}</span>
-          <span className="text-white font-bold text-sm">{item.name}</span>
-        </div>
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-slate-400 font-mono">{formatValue(item.value)}</span>
-          <span className="text-white font-bold">{percentage}%</span>
-        </div>
-        <div className="mt-1.5 px-2 py-0.5 rounded text-[10.5px] font-bold uppercase bg-white/10 text-slate-300">
-          Severity: {item.payload.severity.toUpperCase()}
-        </div>
-      </div>
-    );
-  };
 
   const formatValue = (val: number) => {
     if (val >= 1000000) return `${(val / 1000000).toFixed(1)}M`;
@@ -121,7 +90,6 @@ export const SeverityDonut: React.FC<SeverityDonutProps> = ({
                 strokeWidth={2}
               />
             ))}
-            <Tooltip content={<CustomTooltip />} />
             {segments.map((segment, index) => {
               const startAngle = -90 + (360 * segments.slice(0, index).reduce((sum, s) => sum + s.value, 0)) / totalValue;
               const endAngle = startAngle + (360 * segment.value) / totalValue;

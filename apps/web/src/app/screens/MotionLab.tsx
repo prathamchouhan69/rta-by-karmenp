@@ -19,6 +19,7 @@ import {
 } from '../../motion/governor';
 import { simulateSpring, springLoop } from '../../motion/spring';
 import { computePointerTilt, lowPassSensorTilt, requestGyroPermission, type TiltAngles } from '../../motion/tilt';
+import { KarmLogoParticle } from '../components/KarmLogoParticle';
 import { QueueSendLoader, RetryStateBanner, WaitingLoader, ZohoSyncLoader } from '../../motion/Loaders';
 
 function detectEmulatedRuntime(): boolean {
@@ -273,18 +274,29 @@ export const MotionLabScreen: React.FC = () => {
             >
               <div className="flex items-center justify-between text-[11px] text-[var(--k-cyan)]">
                 <span className="inline-flex items-center gap-1.5 font-semibold">
-                  <Sparkles size={13} /> Touch-lean surface
+                  <Sparkles size={13} /> Touch-lean &amp; KARM particle emblem
                 </span>
                 <span className="k-mono">
                   {tilt.rotateX.toFixed(1)}° / {tilt.rotateY.toFixed(1)}°
                 </span>
               </div>
-              <div className="mt-3 text-[15px] font-semibold text-[var(--k-t1)]">
-                Move pointer or tilt device
+              <div className="mt-3 flex items-center gap-4">
+                <div className="flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-xl border border-[var(--k-line)] bg-[var(--k-bg)]/80">
+                  <KarmLogoParticle
+                    size={76}
+                    onInteraction={snap.config.tiltEnabled && !snap.signals.calmMode}
+                    tilt={tilt}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[14px] font-semibold text-[var(--k-t1)]">
+                    Touch emblem or tilt device
+                  </div>
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--k-t3)]">
+                    Still at rest; wakes gently on pointer, touch, or opt-in gyro (≤ {MAX_SENSOR_TILT_DEG}°). Disabled cleanly in STILL / Calm mode.
+                  </p>
+                </div>
               </div>
-              <p className="mt-1 text-[12px] text-[var(--k-t3)]">
-                Pointer bounded ≤ {MAX_POINTER_TILT_DEG}°. Sensor gyro opt-in & bounded ≤ {MAX_SENSOR_TILT_DEG}°. Disabled cleanly in STILL / Calm mode.
-              </p>
             </div>
           </div>
         </Panel>

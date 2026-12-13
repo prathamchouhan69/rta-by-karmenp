@@ -11,7 +11,8 @@ import {
 import { CashFlowArea } from '../charts';
 import { ExecutiveBiSuite } from '../components/bi/ExecutiveBiSuite';
 import { FinancialSummaryRow } from '../components/dashboard/FinancialSummaryRow';
-import type { Tone } from '../types';
+import { RearrangeableCardGrid } from '../components/RearrangeableCardGrid';
+import type { Kpi, Tone } from '../types';
 
 const THROUGHPUT_SERIES: Record<'1H' | '24H' | '7D', Array<{ month: string; inflow: number; outflow: number; net: number }>> = {
   '1H': [
@@ -124,13 +125,15 @@ export const DashboardScreen: React.FC = () => {
         onNavigate={(screen) => navigate(screen)}
       />
 
-      {/* Operating KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {cashKpi && <KpiCard kpi={cashKpi} index={0} />}
-        {receivablesKpi && <KpiCard kpi={receivablesKpi} index={1} />}
-        {revenueKpi && <KpiCard kpi={revenueKpi} index={2} />}
-        {gstKpi && <KpiCard kpi={gstKpi} index={3} />}
-      </div>
+      {/* Operating KPI Cards — draggable & keyboard rearrangeable */}
+      <RearrangeableCardGrid
+        storageKey="rta_dashboard_kpi_order_v1"
+        heading="Operating metrics"
+        timeContext={`${snapshot.syncedAt} · Bhopal · INR`}
+        gridClassName="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        items={[cashKpi, receivablesKpi, revenueKpi, gstKpi].filter((k): k is Kpi => Boolean(k))}
+        renderCard={(kpi, index) => <KpiCard kpi={kpi} index={index} />}
+      />
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">

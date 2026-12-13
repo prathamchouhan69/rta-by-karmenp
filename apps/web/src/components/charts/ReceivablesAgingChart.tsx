@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Cell
 } from 'recharts';
 
 const mockAgingData = [
@@ -35,17 +35,7 @@ export const ReceivablesAgingChart: React.FC<{ height?: number }> = ({ height = 
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
             <XAxis dataKey="bucket" stroke="#64748b" fontSize={11} tickLine={false} />
             <YAxis stroke="#64748b" fontSize={11} tickLine={false} tickFormatter={(val) => `$${val / 1000}k`} />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: '#07090e',
-                border: '1px solid rgba(255,255,255,0.1)',
-                borderRadius: '12px',
-                fontFamily: 'var(--font-numeric)',
-                fontSize: '11px',
-                color: '#fff'
-              }}
-            />
-            <Bar dataKey="amount" radius={[6, 6, 0, 0]}>
+            <Bar dataKey="amount" radius={[6, 6, 0, 0]} isAnimationActive={false}>
               {mockAgingData.map((entry, index) => (
                 <Cell key={`cell-${index}`} fill={entry.color} />
               ))}

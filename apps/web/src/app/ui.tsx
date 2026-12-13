@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownRight, ArrowUpRight, Minus, X } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Check, Minus, X } from 'lucide-react';
 import type { Kpi, Tone } from './types';
 import { cx, inr, inrCompact, initials } from './format';
 
@@ -130,6 +130,102 @@ export const IconButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>>
   <button className={cx('k-icon-btn', className)} {...rest}>
     {children}
   </button>
+);
+
+export const Checkbox: React.FC<{
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label?: React.ReactNode;
+  disabled?: boolean;
+  id?: string;
+  className?: string;
+  ariaLabel?: string;
+}> = ({ checked, onChange, label, disabled = false, id, className, ariaLabel }) => (
+  <label className={cx('k-checkbox', disabled && 'opacity-55 cursor-not-allowed', className)}>
+    <input
+      id={id}
+      type="checkbox"
+      checked={checked}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.checked)}
+      aria-label={typeof label === 'string' ? undefined : ariaLabel}
+    />
+    <span className="k-checkbox-box" aria-hidden="true">
+      <Check className="k-checkbox-check" />
+    </span>
+    {label ? <span className="text-[13px] font-medium text-[var(--k-t1)]">{label}</span> : null}
+  </label>
+);
+
+export const Radio: React.FC<{
+  checked: boolean;
+  onChange: () => void;
+  name: string;
+  value: string;
+  label?: React.ReactNode;
+  disabled?: boolean;
+  className?: string;
+  ariaLabel?: string;
+}> = ({ checked, onChange, name, value, label, disabled = false, className, ariaLabel }) => (
+  <label className={cx('k-radio', disabled && 'opacity-55 cursor-not-allowed', className)}>
+    <input
+      type="radio"
+      name={name}
+      value={value}
+      checked={checked}
+      disabled={disabled}
+      onChange={onChange}
+      aria-label={typeof label === 'string' ? undefined : ariaLabel}
+    />
+    <span className="k-radio-dot" aria-hidden="true" />
+    {label ? <span className="text-[13px] font-medium text-[var(--k-t1)]">{label}</span> : null}
+  </label>
+);
+
+export const Switch: React.FC<{
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+  showLabel?: boolean;
+  disabled?: boolean;
+  className?: string;
+}> = ({ checked, onChange, label, showLabel = false, disabled = false, className }) => (
+  <label className={cx('k-toggle', disabled && 'opacity-55 cursor-not-allowed', className)}>
+    <input
+      type="checkbox"
+      role="switch"
+      checked={checked}
+      disabled={disabled}
+      aria-label={showLabel ? undefined : label}
+      onChange={(e) => onChange(e.target.checked)}
+    />
+    <span className="k-toggle-track" aria-hidden="true" />
+    {showLabel ? <span className="text-[13px] font-medium text-[var(--k-t1)]">{label}</span> : null}
+  </label>
+);
+
+export const Select: React.FC<
+  Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'size'> & {
+    options?: Array<{ label: string; value: string; disabled?: boolean }>;
+    size?: 'sm' | 'md';
+  }
+> = ({ options, size = 'md', className, children, ...rest }) => (
+  <select
+    className={cx(
+      'k-select',
+      size === 'sm' && '!min-h-[34px] !py-1.5 !pl-3 !pr-8 !text-[12px] !rounded-[10px]',
+      className,
+    )}
+    {...rest}
+  >
+    {options
+      ? options.map((opt) => (
+          <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+            {opt.label}
+          </option>
+        ))
+      : children}
+  </select>
 );
 
 export const Sparkline: React.FC<{
@@ -297,7 +393,7 @@ export const Avatar: React.FC<{ name: string; size?: number; tone?: Tone; classN
 
 type InvoiceLikeStatus = string;
 
-const STATUS_TONE: Record<string, Tone> = {
+export const STATUS_TONE: Record<string, Tone> = {
   paid: 'cyan',
   sent: 'violet',
   overdue: 'rose',
@@ -355,6 +451,33 @@ const STATUS_TONE: Record<string, Tone> = {
   pending_approval: 'amber',
 };
 
+export const StatusDot: React.FC<{
+  status?: string;
+  tone?: Tone;
+  label?: string;
+  showLabel?: boolean;
+  pulse?: boolean;
+  className?: string;
+}> = ({ status, tone, label, showLabel = false, pulse = false, className }) => {
+  const resolvedTone = tone ?? (status ? STATUS_TONE[status] : undefined) ?? 'neutral';
+  const resolvedLabel = label ?? (status ? status.replace(/_/g, ' ') : resolvedTone);
+  return (
+    <span
+      className={cx('inline-flex items-center gap-1.5', className)}
+      style={{ color: toneVar(resolvedTone) }}
+      aria-label={showLabel ? undefined : resolvedLabel}
+      role={showLabel ? undefined : 'img'}
+    >
+      <span className={cx('k-dot', pulse && 'k-dot-pulse')} aria-hidden="true" />
+      {showLabel ? (
+        <span className="k-mono text-[10px] font-semibold uppercase tracking-[0.08em]">
+          {resolvedLabel}
+        </span>
+      ) : null}
+    </span>
+  );
+};
+
 export const StatusChip: React.FC<{ status: InvoiceLikeStatus; label?: string; className?: string }> = ({
   status,
   label,
@@ -363,7 +486,7 @@ export const StatusChip: React.FC<{ status: InvoiceLikeStatus; label?: string; c
   const tone = STATUS_TONE[status] ?? 'neutral';
   return (
     <span className={cx('k-chip', className)} style={{ color: toneVar(tone), background: TONE_SOFT[tone], borderColor: `color-mix(in srgb, ${toneVar(tone)} 26%, transparent)` }}>
-      <span className="k-dot" />
+      <span className="k-dot" aria-hidden="true" />
       {label ?? status.replace(/_/g, ' ')}
     </span>
   );
@@ -379,11 +502,12 @@ export const Tabs: React.FC<{
     {items.map((item) => (
       <button
         key={item.id}
+        type="button"
         role="tab"
         aria-selected={active === item.id}
         onClick={() => onChange(item.id)}
         className={cx(
-          'relative flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold tracking-[-0.008em] transition-all',
+          'relative flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold tracking-[-0.008em] transition-all focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] focus-visible:outline-offset-1 active:scale-[0.98]',
           active === item.id ? 'text-[var(--k-t1)]' : 'text-[var(--k-t3)] hover:text-[var(--k-t2)]',
         )}
       >

@@ -44,11 +44,22 @@ import {
 } from '../../lib/offline-queue';
 import { ZohoDocumentEditorModal } from '../components/documents/ZohoDocumentEditorModal';
 import { ZohoPdfViewerModal } from '../components/documents/ZohoPdfViewerModal';
+import { GlassFolderCard, GlassFolderCards } from '../components/GlassFolderCards';
 import { QueueSendLoader, RetryStateBanner, WaitingLoader } from '../../motion/Loaders';
 
 type DocsHubSection = 'zoho' | 'reports' | 'queue' | 'site_ops';
 
 const SITE_OPS_KINDS = new Set(['E-way bill', 'Work order', 'Measurement book']);
+const SITE_OPS_FOLDERS = [
+  { id: 'E-way bill', name: 'E-way bills', subtitle: 'NIC transit permits & consignments', tone: 'amber' as const },
+  { id: 'Work order', name: 'Work orders', subtitle: 'Site execution & layer releases', tone: 'violet' as const },
+  { id: 'Measurement book', name: 'Measurement books', subtitle: 'Joint site measurement logs', tone: 'cyan' as const },
+];
+const ZOHO_GROUP_FOLDERS = [
+  { id: 'Sales', name: 'Sales & Receivables', subtitle: 'Invoices, quotes, challans & receipts', tone: 'cyan' as const },
+  { id: 'Purchases', name: 'Purchases & Payables', subtitle: 'POs, vendor bills, credits & payouts', tone: 'violet' as const },
+  { id: 'Accounting', name: 'Expenses & Journals', subtitle: 'Operating expenses & manual journals', tone: 'amber' as const },
+];
 
 export const DocumentsScreen: React.FC = () => {
   const { snapshot, notify, source } = useWorkspace();
@@ -65,6 +76,9 @@ export const DocumentsScreen: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [zohoViewMode, setZohoViewMode] = useState<'table' | 'cards'>('table');
+  const [openSiteOpsFolder, setOpenSiteOpsFolder] = useState<string | null>(null);
+  const [selectedSiteDocId, setSelectedSiteDocId] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [pdfTarget, setPdfTarget] = useState<{ entity: string; id: string; title: string } | null>(null);
   const [queueItems, setQueueItems] = useState<OfflineQueueItem[]>([]);
@@ -322,6 +336,16 @@ export const DocumentsScreen: React.FC = () => {
     [snapshot.documents],
   );
 
+  const visibleSiteOpsDocs = useMemo(
+    () => (openSiteOpsFolder ? siteOpsDocs.filter((d) => d.kind === openSiteOpsFolder) : siteOpsDocs),
+    [openSiteOpsFolder, siteOpsDocs],
+  );
+
+  const selectedSiteDoc = useMemo(
+    () => siteOpsDocs.find((d) => d.id === selectedSiteDocId) ?? null,
+    [selectedSiteDocId, siteOpsDocs],
+  );
+
   return (
     <div className="space-y-5 xl:space-y-6">
       <PageHeader
@@ -372,6 +396,33 @@ export const DocumentsScreen: React.FC = () => {
 
       {section === 'zoho' ? (
         <div className="space-y-4">
+          {/* Zoho Document Group Glass Folders */}
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+            {ZOHO_GROUP_FOLDERS.map((group) => {
+              const kindsInGroup = ZOHO_ACCOUNTING_KINDS.filter((k) => k.group === group.id);
+              const isActiveGroup = activeKind.group === group.id;
+              return (
+                <GlassFolderCard
+                  key={group.id}
+                  type="folder"
+                  name={group.name}
+                  subtitle={group.subtitle}
+                  badge={group.id}
+                  count={kindsInGroup.length}
+                  {...(isActiveGroup ? { date: activeKind.shortLabel } : {})}
+                  tone={group.tone}
+                  isSelected={isActiveGroup}
+                  isOpen={isActiveGroup}
+                  onOpen={() => {
+                    if (!isActiveGroup && kindsInGroup[0]) {
+                      handleSelectKind(kindsInGroup[0].id);
+                    }
+                  }}
+                />
+              );
+            })}
+          </div>
+
           {/* 13 Zoho Accounting Kinds Selector */}
           <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Zoho accounting document kinds">
             {ZOHO_ACCOUNTING_KINDS.map((kind) => {
@@ -413,6 +464,23 @@ export const DocumentsScreen: React.FC = () => {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-0.5" role="group" aria-label="Zoho records view mode">
+                  {(['table', 'cards'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={zohoViewMode === mode}
+                      onClick={() => setZohoViewMode(mode)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold capitalize transition-colors ${
+                        zohoViewMode === mode
+                          ? 'bg-[var(--k-panel-solid)] text-[var(--k-cyan)]'
+                          : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]'
+                      }`}
+                    >
+                      {mode === 'table' ? 'Ledger' : 'Glass cards'}
+                    </button>
+                  ))}
+                </div>
                 <SearchField value={query} onChange={setQuery} placeholder={`Search ${activeKind.shortLabel}…`} className="w-56" />
                 <Button size="sm" variant="primary" onClick={() => setEditorOpen(true)}>
                   <Plus size={12} /> Draft
@@ -420,127 +488,163 @@ export const DocumentsScreen: React.FC = () => {
               </div>
             </div>
 
-            <div className="k-scroll-x">
-              <table className="k-table">
-                <thead>
-                  <tr>
-                    <th>Document #</th>
-                    <th>Party</th>
-                    <th>Date</th>
-                    <th className="text-right">Zoho Total</th>
-                    <th>Status</th>
-                    <th className="text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredRecords.map((rec, idx) => {
+            {zohoViewMode === 'cards' ? (
+              <div className="p-4">
+                <GlassFolderCards
+                  folders={[]}
+                  files={filteredRecords.map((rec, idx) => {
                     const id = String(rec[activeKind.idField] ?? rec.id ?? `row-${idx}`);
                     const docNo = String(rec[activeKind.numberField] ?? rec.reference_number ?? id);
                     const party = String(rec.customer_name ?? rec.vendor_name ?? rec.notes ?? '—');
                     const dateVal = String(rec.date ?? '');
-                    const totalRaw = String(rec.total_formatted ?? rec.total ?? rec.amount_formatted ?? rec.amount ?? '');
                     const statusVal = String(rec.status ?? 'draft');
-                    return (
-                      <tr key={id}>
-                        <td className="k-mono text-[11px] font-semibold text-[var(--k-t1)]">{docNo}</td>
-                        <td className="text-[12px] text-[var(--k-t2)]">{party}</td>
-                        <td className="whitespace-nowrap text-[11px] text-[var(--k-t3)]">{dateVal ? shortDate(dateVal) : '—'}</td>
-                        <td className="text-right">
-                          {totalRaw ? (
-                            <Amount value={totalRaw} className="text-[11.5px] font-semibold text-[var(--k-t1)]" />
-                          ) : (
-                            <span className="text-[11px] text-[var(--k-t3)]">Calculated by Zoho</span>
-                          )}
-                        </td>
-                        <td>
-                          <StatusChip status={statusVal} />
-                        </td>
-                        <td className="text-right">
-                          <div className="inline-flex flex-wrap items-center justify-end gap-1">
-                            {activeKind.supportsPdf ? (
-                              <Button
-                                size="sm"
-                                onClick={() => setPdfTarget({ entity: activeKind.entity, id, title: docNo })}
-                              >
-                                <FileText size={11} /> PDF
-                              </Button>
-                            ) : null}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => void runAction(`/api/v1/${activeKind.entity}/${encodeURIComponent(id)}/clone`, `Clone ${docNo}`)}
-                              title="Clone into new Zoho draft"
-                            >
-                              <Copy size={11} />
-                            </Button>
-                            {activeKind.supportsConvertToInvoice ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() =>
-                                  void runAction(
-                                    `/api/v1/${activeKind.entity}/${encodeURIComponent(id)}/convert-to-invoice`,
-                                    `Convert ${docNo} to Invoice`,
-                                  )
-                                }
-                                title="Convert to Tax Invoice"
-                              >
-                                <ArrowRightLeft size={11} /> Invoice
-                              </Button>
-                            ) : null}
-                            {activeKind.entity === 'invoices' && statusVal === 'draft' ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() =>
-                                  void runAction(`/api/v1/invoices/${encodeURIComponent(id)}/status/sent`, `Mark ${docNo} sent`)
-                                }
-                                title="Mark as sent"
-                              >
-                                <Send size={11} />
-                              </Button>
-                            ) : null}
-                            {activeKind.supportsVoid && statusVal !== 'void' ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => {
-                                  setConfirmInput('');
-                                  setDestructiveTarget({ action: 'void', entity: activeKind.entity, id, docNumber: docNo });
-                                }}
-                                title="Void invoice"
-                              >
-                                <XCircle size={11} className="text-[var(--k-rose)]" />
-                              </Button>
-                            ) : null}
-                            {statusVal === 'draft' ? (
+                    return {
+                      id,
+                      name: docNo,
+                      subtitle: party,
+                      badge: statusVal,
+                      ...(dateVal ? { date: shortDate(dateVal) } : {}),
+                      tone: statusVal === 'overdue' ? 'amber' : statusVal === 'paid' ? 'cyan' : 'violet',
+                      doc: { id, docNo },
+                    };
+                  })}
+                  onFileOpen={(item) => {
+                    const target = item as { id?: string; docNo?: string } | undefined;
+                    if (target?.id && activeKind.supportsPdf) {
+                      setPdfTarget({ entity: activeKind.entity, id: target.id, title: target.docNo ?? target.id });
+                    }
+                  }}
+                  onFileDownload={(item) => {
+                    const target = item as { id?: string; docNo?: string } | undefined;
+                    if (target?.id && activeKind.supportsPdf) {
+                      setPdfTarget({ entity: activeKind.entity, id: target.id, title: target.docNo ?? target.id });
+                    }
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="k-scroll-x">
+                <table className="k-table">
+                  <thead>
+                    <tr>
+                      <th>Document #</th>
+                      <th>Party</th>
+                      <th>Date</th>
+                      <th className="text-right">Zoho Total</th>
+                      <th>Status</th>
+                      <th className="text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredRecords.map((rec, idx) => {
+                      const id = String(rec[activeKind.idField] ?? rec.id ?? `row-${idx}`);
+                      const docNo = String(rec[activeKind.numberField] ?? rec.reference_number ?? id);
+                      const party = String(rec.customer_name ?? rec.vendor_name ?? rec.notes ?? '—');
+                      const dateVal = String(rec.date ?? '');
+                      const totalRaw = String(rec.total_formatted ?? rec.total ?? rec.amount_formatted ?? rec.amount ?? '');
+                      const statusVal = String(rec.status ?? 'draft');
+                      return (
+                        <tr key={id}>
+                          <td className="k-mono text-[11px] font-semibold text-[var(--k-t1)]">{docNo}</td>
+                          <td className="text-[12px] text-[var(--k-t2)]">{party}</td>
+                          <td className="whitespace-nowrap text-[11px] text-[var(--k-t3)]">{dateVal ? shortDate(dateVal) : '—'}</td>
+                          <td className="text-right">
+                            {totalRaw ? (
+                              <Amount value={totalRaw} className="text-[11.5px] font-semibold text-[var(--k-t1)]" />
+                            ) : (
+                              <span className="text-[11px] text-[var(--k-t3)]">Calculated by Zoho</span>
+                            )}
+                          </td>
+                          <td>
+                            <StatusChip status={statusVal} />
+                          </td>
+                          <td className="text-right">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                              {activeKind.supportsPdf ? (
+                                <Button
+                                  size="sm"
+                                  onClick={() => setPdfTarget({ entity: activeKind.entity, id, title: docNo })}
+                                >
+                                  <FileText size={11} /> PDF
+                                </Button>
+                              ) : null}
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                onClick={() => {
-                                  setConfirmInput('');
-                                  setDestructiveTarget({ action: 'delete', entity: activeKind.entity, id, docNumber: docNo });
-                                }}
-                                title="Delete draft"
+                                onClick={() => void runAction(`/api/v1/${activeKind.entity}/${encodeURIComponent(id)}/clone`, `Clone ${docNo}`)}
+                                title="Clone into new Zoho draft"
                               >
-                                <Trash2 size={11} className="text-[var(--k-rose)]" />
+                                <Copy size={11} />
                               </Button>
-                            ) : null}
-                          </div>
+                              {activeKind.supportsConvertToInvoice ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() =>
+                                    void runAction(
+                                      `/api/v1/${activeKind.entity}/${encodeURIComponent(id)}/convert-to-invoice`,
+                                      `Convert ${docNo} to Invoice`,
+                                    )
+                                  }
+                                  title="Convert to Tax Invoice"
+                                >
+                                  <ArrowRightLeft size={11} /> Invoice
+                                </Button>
+                              ) : null}
+                              {activeKind.entity === 'invoices' && statusVal === 'draft' ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() =>
+                                    void runAction(`/api/v1/invoices/${encodeURIComponent(id)}/status/sent`, `Mark ${docNo} sent`)
+                                  }
+                                  title="Mark as sent"
+                                >
+                                  <Send size={11} />
+                                </Button>
+                              ) : null}
+                              {activeKind.supportsVoid && statusVal !== 'void' ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    setConfirmInput('');
+                                    setDestructiveTarget({ action: 'void', entity: activeKind.entity, id, docNumber: docNo });
+                                  }}
+                                  title="Void invoice"
+                                >
+                                  <XCircle size={11} className="text-[var(--k-rose)]" />
+                                </Button>
+                              ) : null}
+                              {statusVal === 'draft' ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    setConfirmInput('');
+                                    setDestructiveTarget({ action: 'delete', entity: activeKind.entity, id, docNumber: docNo });
+                                  }}
+                                  title="Delete draft"
+                                >
+                                  <Trash2 size={11} className="text-[var(--k-rose)]" />
+                                </Button>
+                              ) : null}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {filteredRecords.length === 0 && !loading ? (
+                      <tr>
+                        <td colSpan={6} className="py-10 text-center text-[12px] text-[var(--k-t3)]">
+                          No {activeKind.label} records yet. Tap &ldquo;New {activeKind.shortLabel} Draft&rdquo; to create one in Zoho Books.
                         </td>
                       </tr>
-                    );
-                  })}
-                  {filteredRecords.length === 0 && !loading ? (
-                    <tr>
-                      <td colSpan={6} className="py-10 text-center text-[12px] text-[var(--k-t3)]">
-                        No {activeKind.label} records yet. Tap &ldquo;New {activeKind.shortLabel} Draft&rdquo; to create one in Zoho Books.
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
+                    ) : null}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Panel>
         </div>
       ) : null}
@@ -629,35 +733,75 @@ export const DocumentsScreen: React.FC = () => {
       ) : null}
 
       {section === 'site_ops' ? (
-        <Panel className="p-5">
+        <Panel className="p-5 space-y-5">
           <SectionHead
             eyebrow="Site Operational Records (Non-Accounting)"
             title="E-way bills, Work orders & Measurement books"
-            subtitle="Separated from Zoho Books accounting documents so site engineering logs never mix with statutory ledgers."
-            action={<Chip tone="neutral"><HardHat size={11} /> Operational only</Chip>}
+            subtitle="Separated from Zoho Books accounting documents so site engineering logs never mix with statutory ledgers. Open any glass folder to inspect contained records."
+            action={
+              <div className="flex items-center gap-2">
+                {openSiteOpsFolder ? (
+                  <button
+                    type="button"
+                    onClick={() => setOpenSiteOpsFolder(null)}
+                    className="k-mono text-[11px] font-semibold text-[var(--k-cyan)] hover:underline"
+                  >
+                    Show all folders
+                  </button>
+                ) : null}
+                <Chip tone="neutral"><HardHat size={11} /> Operational only</Chip>
+              </div>
+            }
           />
-          <div className="mt-4 divide-y divide-[var(--k-line)] rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)]">
-            {siteOpsDocs.map((doc) => (
-              <div key={doc.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="k-mono text-[11px] font-semibold text-[var(--k-t1)]">{doc.reference}</span>
-                    <Chip tone="violet">{doc.kind}</Chip>
-                  </div>
-                  <div className="mt-0.5 text-[12px] text-[var(--k-t2)]">{doc.party} · {doc.title}</div>
-                </div>
+          <GlassFolderCards
+            folders={SITE_OPS_FOLDERS.map((folder) => {
+              const matching = siteOpsDocs.filter((d) => d.kind === folder.id);
+              return {
+                id: folder.id,
+                name: folder.name,
+                subtitle: folder.subtitle,
+                badge: folder.id,
+                count: matching.length,
+                ...(matching[0]?.updated ? { date: matching[0].updated } : {}),
+                tone: folder.tone,
+                doc: folder.id,
+              };
+            })}
+            files={visibleSiteOpsDocs.map((doc) => ({
+              id: doc.id,
+              name: doc.title,
+              subtitle: `${doc.reference} · ${doc.party}`,
+              badge: doc.kind,
+              size: doc.size,
+              date: doc.updated,
+              tone: doc.tone === 'amber' ? 'amber' : doc.tone === 'violet' ? 'violet' : 'cyan',
+              doc,
+            }))}
+            openFolderId={openSiteOpsFolder}
+            selectedFileId={selectedSiteDocId}
+            onFolderOpen={(_, id) => setOpenSiteOpsFolder((prev) => (prev === id ? null : id))}
+            onFileOpen={(_, id) => setSelectedSiteDocId((prev) => (prev === id ? null : id))}
+          />
+          {selectedSiteDoc ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--k-cyan)]/30 bg-[var(--k-inset)] px-4 py-3">
+              <div>
                 <div className="flex items-center gap-2">
-                  <StatusChip status={doc.status} />
-                  <span className="text-[11px] text-[var(--k-t3)]">{shortDate(doc.updated)}</span>
+                  <span className="k-mono text-[11px] font-semibold text-[var(--k-cyan)]">{selectedSiteDoc.reference}</span>
+                  <Chip tone="violet">{selectedSiteDoc.kind}</Chip>
+                  <StatusChip status={selectedSiteDoc.status} />
+                </div>
+                <div className="mt-1 text-[12.5px] font-medium text-[var(--k-t1)]">
+                  {selectedSiteDoc.title} · {selectedSiteDoc.party}
+                </div>
+                <div className="mt-0.5 text-[11px] text-[var(--k-t3)]">
+                  Owner: {selectedSiteDoc.owner} · {selectedSiteDoc.size} · Updated {selectedSiteDoc.updated}
                 </div>
               </div>
-            ))}
-            {siteOpsDocs.length === 0 ? (
-              <div className="p-8 text-center text-[12px] text-[var(--k-t3)]">
-                No site operational records logged yet.
-              </div>
-            ) : null}
-          </div>
+              <Button size="sm" variant="ghost" onClick={() => setSelectedSiteDocId(null)}>
+                Close detail
+              </Button>
+            </div>
+          ) : null}
         </Panel>
       ) : null}
 

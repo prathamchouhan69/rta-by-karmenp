@@ -40,11 +40,22 @@ function healthTone(health: number): 'cyan' | 'amber' | 'rose' {
   return 'rose';
 }
 
+function invoiceAgeingBucket(dueDate: string, refMs: number): string {
+  const parsed = new Date(dueDate).getTime();
+  if (Number.isNaN(parsed)) return '0–30 days';
+  const daysPastDue = Math.floor((refMs - parsed) / 86_400_000);
+  if (daysPastDue <= 30) return '0–30 days';
+  if (daysPastDue <= 60) return '31–60 days';
+  if (daysPastDue <= 90) return '61–90 days';
+  return '90+ days';
+}
+
 export const ClientsScreen: React.FC = () => {
   const { snapshot, notify } = useWorkspace();
   const { navigate } = useRouter();
   const [tab, setTab] = useState<ClientsTab>('relationships');
   const [selected, setSelected] = useState<ClientRecord | null>(null);
+  const [selectedBucket, setSelectedBucket] = useState<string | null>(null);
 
   const out = snapshot.clients.reduce((sum, client) => sum + Number.parseFloat(client.outstanding.replace(/[^0-9.]/g, '') || '0'), 0);
   const avgHealth = Math.round(snapshot.clients.reduce((sum, client) => sum + client.health, 0) / Math.max(1, snapshot.clients.length));
@@ -54,6 +65,18 @@ export const ClientsScreen: React.FC = () => {
     () => (selected ? snapshot.invoices.filter((invoice) => invoice.clientId === selected.id) : []),
     [selected, snapshot.invoices],
   );
+  const bucketInvoices = useMemo(() => {
+    if (!selectedBucket) return [];
+    const refMs = Date.now();
+    return snapshot.invoices.filter(
+      (invoice) =>
+        invoice.status !== 'draft' &&
+        invoice.status !== 'paid' &&
+        invoice.status !== 'void' &&
+        hasOpenBalance(invoice.balance) &&
+        invoiceAgeingBucket(invoice.dueDate, refMs) === selectedBucket,
+    );
+  }, [selectedBucket, snapshot.invoices]);
 
   const exportCollections = () => {
     const csv = toCsv(
@@ -186,14 +209,60 @@ export const ClientsScreen: React.FC = () => {
 
           <div className="grid gap-3 xl:grid-cols-[1fr_1.5fr]">
             <Panel className="p-5">
-              <SectionHead eyebrow="Portfolio" title="Receivables ageing." />
+              <SectionHead
+                eyebrow="Portfolio"
+                title="Receivables ageing."
+                action={
+                  selectedBucket ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBucket(null)}
+                      className="k-mono text-[11px] font-semibold text-[var(--k-cyan)] hover:underline"
+                    >
+                      Clear filter
+                    </button>
+                  ) : null
+                }
+              />
               <div className="mt-4">
                 <DottedArcDonut
                   data={snapshot.receivables}
                   total={inrCompact(snapshot.receivables.reduce((sum, item) => sum + item.value, 0))}
                   caption="open AR"
+                  selectedSegment={selectedBucket}
+                  onSelectSegment={setSelectedBucket}
                 />
               </div>
+              {selectedBucket ? (
+                <div className="mt-4 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="k-mono font-semibold text-[var(--k-cyan)]">{selectedBucket}</span>
+                    <span className="k-faint">{bucketInvoices.length} loaded invoice{bucketInvoices.length === 1 ? '' : 's'}</span>
+                  </div>
+                  {bucketInvoices.length > 0 ? (
+                    <div className="mt-2 space-y-1.5">
+                      {bucketInvoices.map((inv) => (
+                        <button
+                          key={inv.id}
+                          type="button"
+                          onClick={() => navigate('money', { sub: 'invoice', id: inv.id })}
+                          className="flex w-full items-center justify-between rounded-lg border border-[var(--k-line)] bg-[var(--k-panel)] px-2.5 py-1.5 text-left hover:border-[var(--k-cyan)]/40"
+                        >
+                          <div className="min-w-0">
+                            <div className="k-mono truncate text-[10.5px] font-semibold text-[var(--k-t1)]">{inv.number}</div>
+                            <div className="truncate text-[11px] k-faint">{inv.customer}</div>
+                          </div>
+                          <Amount value={inv.balance} className="k-mono text-[11.5px] font-bold text-[var(--k-t1)]" />
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-[11px] k-faint">
+                      No individual invoices in the loaded slice fall into {selectedBucket}.
+                    </p>
+                  )}
+                </div>
+              ) : null}
             </Panel>
             <Panel className="p-5">
               <SectionHead eyebrow="Watchlist" title="Relationships that need a call." />

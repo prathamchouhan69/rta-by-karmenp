@@ -1,5 +1,5 @@
 import React from 'react';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { IconCheck } from '../common/Icons';
 
 const mockReconcileData = [
@@ -33,22 +33,13 @@ export const BankReconciliationStatusChart: React.FC = () => {
         <div style={{ width: 140, height: 140 }}>
           <ResponsiveContainer>
             <PieChart>
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#06080d',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  borderRadius: '12px',
-                  fontFamily: 'var(--font-numeric)',
-                  fontSize: '11px',
-                  color: '#fff'
-                }}
-              />
               <Pie
                 data={mockReconcileData}
                 innerRadius={42}
                 outerRadius={65}
                 paddingAngle={4}
                 dataKey="value"
+                isAnimationActive={false}
               >
                 {mockReconcileData.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={entry.color} stroke="#06080d" strokeWidth={2} />

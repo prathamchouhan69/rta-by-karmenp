@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { BarChart3, VolumeX } from 'lucide-react';
 import { useWorkspace } from '../workspace';
-import { Button, Chip, PageHeader } from '../ui';
+import { Button, Chip, PageHeader, Panel, toneVar } from '../ui';
+import { RearrangeableCardGrid } from '../components/RearrangeableCardGrid';
 import { inr } from '../format';
 import { ChartFrame, type ChartDatumRow } from '../../components/charts/ChartFrame';
 import {
@@ -48,10 +49,10 @@ const PALETTE = [
   '#38bdf8',
   '#f59e0b',
   '#fb7185',
-  '#34d399',
+  '#fbbf68',
   '#818cf8',
   '#c084fc',
-  '#fbbf24',
+  '#a78bfa',
 ];
 
 interface ChartPresetDef {
@@ -289,27 +290,36 @@ export const ChartsScreen: React.FC = () => {
       const pts = scaleLineCoordinates(rawVals, 360, 118, 14, 14);
       const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
       const area = pts.length ? `14,108 ${poly} ${pts[pts.length - 1].x.toFixed(1)},108` : '';
+      const areaGradId = `line-area-${preset.id}`;
       return (
         <svg viewBox="0 0 360 120" className="h-[120px] w-full" role="img" aria-label={preset.title}>
+          <defs>
+            <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--k-cyan)" stopOpacity="0.26" />
+              <stop offset="100%" stopColor="var(--k-cyan)" stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
           {preset.id === 'control-chart' ? (
             <>
               <line x1="10" y1="26" x2="350" y2="26" stroke="var(--k-rose)" strokeDasharray="4 4" strokeWidth="1" />
               <line x1="10" y1="92" x2="350" y2="92" stroke="var(--k-amber)" strokeDasharray="4 4" strokeWidth="1" />
             </>
           ) : null}
-          {(preset.id === 'area-flow' || preset.id === 'stream-band') && area ? (
-            <polygon points={area} fill="var(--k-cyan)" opacity="0.16" />
+          {area ? (
+            <polygon points={area} fill={`url(#${areaGradId})`} />
           ) : null}
           {pts.length > 1 ? (
-            <polyline fill="none" stroke="var(--k-cyan)" strokeWidth="2.2" points={poly} />
+            <polyline fill="none" stroke="var(--k-cyan)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" points={poly} />
           ) : null}
           {pts.map((p, i) => (
             <circle
               key={rows[i].id}
               cx={p.x}
               cy={p.y}
-              r={active === i ? 6 : 3.8}
+              r={active === i ? 5.5 : 3.4}
               fill={rows[i].color}
+              stroke="var(--k-bg)"
+              strokeWidth="1.2"
               className="cursor-pointer"
               onMouseEnter={() => setActive(preset.id, i)}
               onMouseLeave={() => setActive(preset.id, null)}
@@ -461,6 +471,14 @@ export const ChartsScreen: React.FC = () => {
     const heights = scaleBarHeights(rawVals, 98);
     return (
       <svg viewBox="0 0 360 118" className="h-[118px] w-full" role="img" aria-label={preset.title}>
+        <defs>
+          {rows.map((row, i) => (
+            <linearGradient key={row.id} id={`bar-grad-${preset.id}-${i}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={row.color} stopOpacity="0.96" />
+              <stop offset="100%" stopColor={row.color} stopOpacity="0.38" />
+            </linearGradient>
+          ))}
+        </defs>
         {rows.map((row, i) => {
           const slot = 340 / Math.max(1, rows.length);
           const w = Math.max(12, slot * 0.62);
@@ -479,9 +497,9 @@ export const ChartsScreen: React.FC = () => {
                 y={y}
                 width={w}
                 height={h}
-                rx={4}
-                fill={row.color}
-                opacity={active === null || active === i ? 0.92 : 0.35}
+                rx={5}
+                fill={`url(#bar-grad-${preset.id}-${i})`}
+                opacity={active === null || active === i ? 0.95 : 0.35}
               />
             </g>
           );
@@ -512,6 +530,59 @@ export const ChartsScreen: React.FC = () => {
             <VolumeX size={14} /> {calm ? 'Calm static ON' : 'Calm static mode'}
           </Button>
         }
+      />
+
+      <RearrangeableCardGrid
+        storageKey="rta_analytics_summary_order_v1"
+        heading="Analytics summary"
+        timeContext={`Synced ${snapshot.syncedAt} · Zoho verbatim`}
+        gridClassName="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        items={[
+          {
+            id: 'invoices',
+            label: 'Invoices tracked',
+            value: String(snapshot.invoices.length),
+            unit: 'records',
+            detail: `${snapshot.invoices.filter((i) => i.status === 'overdue').length} overdue in ledger`,
+            tone: 'cyan' as const,
+          },
+          {
+            id: 'bills',
+            label: 'Vendor bills',
+            value: String(snapshot.bills.length),
+            unit: 'bills',
+            detail: `${snapshot.cashflow.length} months cashflow series`,
+            tone: 'violet' as const,
+          },
+          {
+            id: 'sites',
+            label: 'Site programmes',
+            value: String(snapshot.projects.length),
+            unit: 'sites',
+            detail: `${snapshot.projects.reduce((s, p) => s + p.milestones.length, 0)} tracked milestones`,
+            tone: 'amber' as const,
+          },
+          {
+            id: 'fleet',
+            label: 'Fleet telemetry',
+            value: String(snapshot.fleet.filter((u) => u.status !== 'maintenance').length),
+            unit: 'active units',
+            detail: `${snapshot.dispatches.length} dispatch challans today`,
+            tone: 'sage' as const,
+          },
+        ]}
+        renderCard={(card) => (
+          <Panel className="h-full p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="k-label">{card.label}</span>
+              <span className="k-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: toneVar(card.tone) }}>
+                {card.unit}
+              </span>
+            </div>
+            <div className="mt-2 k-number-hero text-[26px] text-[var(--k-t1)]">{card.value}</div>
+            <div className="mt-1.5 text-[11px] k-faint">{card.detail}</div>
+          </Panel>
+        )}
       />
 
       {/* Category Filter Strip */}

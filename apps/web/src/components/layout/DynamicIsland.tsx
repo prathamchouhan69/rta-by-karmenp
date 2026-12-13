@@ -230,7 +230,7 @@ export const DynamicIsland: React.FC = () => {
             className="k-island-flank group inline-flex max-w-full items-center gap-1 rounded-full border border-cyan-400/25 bg-[#0a0f18]/90 px-2 py-1 text-left shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition-all hover:border-cyan-400/60 hover:bg-[#0e1624] active:scale-[0.98] sm:gap-2.5 sm:px-3"
           >
             <FluxMotionOrb
-              active={animateMotion}
+              active={animateMotion && (isFluxActive || isScanning)}
               intense={isFluxActive || isScanning}
               offline={!isOnline}
               reducedMotion={reducedMotion}
@@ -290,9 +290,11 @@ export const DynamicIsland: React.FC = () => {
                       style={{
                         backgroundColor: !isOnline
                           ? '#fbbf24'
-                          : activePole === pole
-                            ? '#2dd4bf'
-                            : 'rgba(148,163,184,0.35)',
+                          : !isScanning
+                            ? 'rgba(45,212,191,0.55)'
+                            : activePole === pole
+                              ? '#2dd4bf'
+                              : 'rgba(148,163,184,0.35)',
                       }}
                     />
                   ))}
@@ -306,7 +308,7 @@ export const DynamicIsland: React.FC = () => {
               ) : null}
             </span>
             <LifeScanMotionRadar
-              active={animateMotion}
+              active={animateMotion && isScanning}
               intense={isScanning}
               offline={!isOnline}
               reducedMotion={reducedMotion}

@@ -28,6 +28,7 @@ import {
   toneVar,
 } from '../ui';
 import { SCurve } from '../charts';
+import { PerspectiveCarousel } from '../components/PerspectiveCarousel';
 import { cx, inrCompact, longDate, shortDate } from '../format';
 import type { ProjectSite } from '../types';
 import { toCsv, triggerBrowserDownload } from '../../lib/export-helpers';
@@ -303,7 +304,6 @@ export const ProjectsScreen: React.FC = () => {
           <Panel key={stat.label} className="k-reveal p-4">
             <div className="flex items-center justify-between">
               <span className="k-label">{stat.label}</span>
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: toneVar(stat.tone) }} />
             </div>
             <div className="mt-2.5 k-number-hero text-[24px] text-[var(--k-t1)]">{stat.value}</div>
             <div className="mt-1.5 text-[10px] k-faint">{stat.hint}</div>
@@ -328,16 +328,20 @@ export const ProjectsScreen: React.FC = () => {
       </div>
 
       {tab === 'portfolio' ? (
-        <div className="grid gap-3 lg:grid-cols-2">
-          {snapshot.projects.map((project) => {
+        <PerspectiveCarousel
+          items={snapshot.projects.map((p) => ({ ...p, label: p.name }))}
+          eyebrow="Site portfolio"
+          defaultMode="carousel"
+          height={356}
+          onSelectActive={(project) => navigate('projects', { id: project.id })}
+          renderCard={(project) => {
             const status = STATUS_COPY[project.status];
             const next = project.milestones.find((milestone) => !isDone(project, milestone.id, milestone.done));
             const budgetUsed = (money(project.spent) / Math.max(1, money(project.budget))) * 100;
             return (
               <button
                 type="button"
-                key={project.id}
-                className="k-panel group w-full cursor-pointer p-5 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)]"
+                className="k-panel group w-full cursor-pointer p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)]"
                 onClick={() => navigate('projects', { id: project.id })}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -404,8 +408,88 @@ export const ProjectsScreen: React.FC = () => {
                 </div>
               </button>
             );
-          })}
-        </div>
+          }}
+          renderGrid={() => (
+            <div className="grid gap-3 lg:grid-cols-2">
+              {snapshot.projects.map((project) => {
+                const status = STATUS_COPY[project.status];
+                const next = project.milestones.find((milestone) => !isDone(project, milestone.id, milestone.done));
+                const budgetUsed = (money(project.spent) / Math.max(1, money(project.budget))) * 100;
+                return (
+                  <button
+                    type="button"
+                    key={project.id}
+                    className="k-panel group w-full cursor-pointer p-5 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)]"
+                    onClick={() => navigate('projects', { id: project.id })}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="k-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--k-cyan)]">{project.code}</span>
+                          <StatusChip status={project.status} />
+                        </div>
+                        <h2 className="k-title mt-2 text-[15.5px] leading-tight">{project.name}</h2>
+                        <div className="mt-1 flex items-center gap-2 text-[11px] k-faint">
+                          <MapPin size={9} /> {project.location} · {project.client}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="k-num text-[24px] font-semibold leading-none text-[var(--k-t1)]">{project.progress}%</div>
+                        <div className="mt-1 text-[10.5px] k-faint">{status.label}</div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4">
+                      <Progress
+                        value={project.progress}
+                        tone={project.status === 'delayed' ? 'rose' : project.status === 'at_risk' ? 'amber' : 'cyan'}
+                      />
+                      <div className="mt-1.5 flex justify-between text-[10.5px] k-faint">
+                        <span>Physical progress</span>
+                        <span>{status.detail}</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[var(--k-line)] pt-3">
+                      <div>
+                        <div className="k-eyebrow">earned</div>
+                        <div className="mt-0.5 k-num text-[11px] font-semibold text-[var(--k-t1)]">{inrCompact(project.earned)}</div>
+                      </div>
+                      <div>
+                        <div className="k-eyebrow">cost</div>
+                        <div className="mt-0.5 k-num text-[11px] font-semibold text-[var(--k-t1)]">{inrCompact(project.spent)}</div>
+                      </div>
+                      <div>
+                        <div className="k-eyebrow">budget used</div>
+                        <div className="mt-0.5 k-num text-[11px] font-semibold" style={{ color: budgetUsed > 85 ? 'var(--k-rose)' : 'var(--k-t1)' }}>
+                          {budgetUsed.toFixed(0)}%
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-2.5 py-2">
+                      <span className="flex min-w-0 items-center gap-1.5 text-[11px] k-muted">
+                        <CalendarDays size={10} className="shrink-0" />
+                        <span className="truncate">{next ? next.title : 'Ready for handover'}</span>
+                      </span>
+                      <span className="k-mono shrink-0 text-[10.5px] k-faint">{next ? shortDate(next.due) : '—'}</span>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Avatar name={project.lead} size={22} tone="violet" />
+                        <span className="text-[11px] k-faint">{project.lead}</span>
+                      </div>
+                      <span className="flex items-center gap-1 text-[11px] font-semibold text-[var(--k-cyan)]">
+                        Open canvas <ArrowRight size={11} className="transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        />
       ) : null}
 
       {tab === 'milestones' ? (

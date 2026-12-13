@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer } from 'recharts';
 
 const mockTaskDistData = [
   { member: 'Karmesh P.', completed: 24, open: 6 },
@@ -41,18 +41,8 @@ export const TaskDistributionChart: React.FC<{ height?: number }> = ({ height = 
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
             <XAxis dataKey="member" stroke="#64748b" fontSize={11} tickLine={false} fontFamily="var(--font-interface)" />
             <YAxis stroke="#64748b" fontSize={11} tickLine={false} fontFamily="var(--font-numeric)" />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: '#06080d',
-                border: '1px solid rgba(255,255,255,0.12)',
-                borderRadius: '12px',
-                fontFamily: 'var(--font-numeric)',
-                fontSize: '11px',
-                color: '#fff'
-              }}
-            />
-            <Bar dataKey="completed" fill="#7000ff" radius={[4, 4, 0, 0]} name="Completed" />
-            <Bar dataKey="open" fill="#00f2fe" radius={[4, 4, 0, 0]} name="In Progress" />
+            <Bar dataKey="completed" fill="#7000ff" radius={[6, 6, 0, 0]} name="Completed" isAnimationActive={false} />
+            <Bar dataKey="open" fill="#00f2fe" radius={[6, 6, 0, 0]} name="In Progress" isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>

@@ -24,10 +24,11 @@ import {
   Ring,
   SectionHead,
   StatusChip,
+  StatusDot,
   Tabs,
   toneVar,
 } from '../ui';
-import { DispatchMap } from '../charts';
+import { DispatchMap, type DispatchRouteTile } from '../charts';
 import { cx, inrCompact } from '../format';
 import type { FleetUnit, Tone } from '../types';
 import { toCsv, triggerBrowserDownload } from '../../lib/export-helpers';
@@ -59,6 +60,8 @@ export const FleetScreen: React.FC = () => {
   const { navigate } = useRouter();
   const [tab, setTab] = useState<FleetTab>('board');
   const [kind, setKind] = useState<'all' | FleetUnit['kind']>('all');
+  const [selectedRouteId, setSelectedRouteId] = useState<string>('kolar');
+  const [filterByRoute, setFilterByRoute] = useState(false);
 
   const active = snapshot.fleet.filter((unit) => unit.status !== 'maintenance');
   const workshop = snapshot.fleet.filter((unit) => unit.status === 'maintenance');
@@ -69,6 +72,66 @@ export const FleetScreen: React.FC = () => {
   const avgFuel = Math.round(
     active.reduce((sum, unit) => sum + unit.fuel, 0) / Math.max(1, active.length),
   );
+
+  const routeTiles = useMemo<DispatchRouteTile[]>(() => {
+    const matchCount = (needle: string) =>
+      snapshot.fleet.filter((u) => `${u.destination} ${u.cargo}`.toLowerCase().includes(needle)).length;
+    const challanCount = (needle: string) =>
+      snapshot.dispatches.filter((d) => `${d.from} ${d.to}`.toLowerCase().includes(needle)).length;
+    return [
+      {
+        id: 'kolar',
+        label: 'KOLAR QUARRY',
+        corridor: 'Kolar Quarry → Crusher Gate',
+        coords: '23.1640° N, 77.4190° E',
+        distance: `${snapshot.materials.reduce((sum, m) => sum + (Number.parseFloat(m.stock.replace(/[^0-9.]/g, '')) || 0), 0).toLocaleString('en-IN')} T stock`,
+        units: Math.max(1, matchCount('kolar')),
+        challans: Math.max(1, challanCount('kolar')),
+        statusLabel: 'Loading active',
+        tone: 'cyan',
+        cx: 86,
+        cy: 164,
+        projectId: 'kolar',
+      },
+      {
+        id: 'nh46',
+        label: 'NH-46 · PIER 11',
+        corridor: 'Kolar → NH-46 Flyover',
+        coords: '23.2599° N, 77.4126° E',
+        distance: '62% complete · 28 km',
+        units: Math.max(1, matchCount('nh-46')),
+        challans: Math.max(1, challanCount('nh-46')),
+        statusLabel: 'In transit',
+        tone: 'violet',
+        cx: 284,
+        cy: 150,
+        projectId: 'nh46',
+      },
+      {
+        id: 'metro',
+        label: 'METRO V4',
+        corridor: 'NH-46 → Metro V4 Package',
+        coords: '23.2312° N, 77.4344° E',
+        distance: '78% complete · 41 km',
+        units: Math.max(1, matchCount('metro')),
+        challans: Math.max(1, challanCount('metro')),
+        statusLabel: 'Gate check',
+        tone: 'amber',
+        cx: 434,
+        cy: 170,
+        projectId: 'metro',
+      },
+    ];
+  }, [snapshot.dispatches, snapshot.fleet, snapshot.materials]);
+
+  const visibleDispatches = useMemo(() => {
+    if (!filterByRoute) return snapshot.dispatches;
+    const needle = selectedRouteId === 'nh46' ? 'nh-46' : selectedRouteId;
+    const matched = snapshot.dispatches.filter((d) =>
+      `${d.from} ${d.to}`.toLowerCase().includes(needle),
+    );
+    return matched.length > 0 ? matched : snapshot.dispatches;
+  }, [filterByRoute, selectedRouteId, snapshot.dispatches]);
 
   const filtered = useMemo(
     () => snapshot.fleet.filter((unit) => kind === 'all' || unit.kind === kind),
@@ -165,30 +228,73 @@ export const FleetScreen: React.FC = () => {
                 action={<Chip tone="cyan" dot>telemetry live</Chip>}
               />
               <div className="mt-4">
-                <DispatchMap height={268} />
+                <DispatchMap
+                  height={284}
+                  routes={routeTiles}
+                  selectedRouteId={selectedRouteId}
+                  onSelectRoute={(id) => {
+                    setSelectedRouteId(id);
+                    setFilterByRoute(true);
+                  }}
+                  onNavigateRoute={(route) => {
+                    if (route.projectId) navigate('projects', { id: route.projectId });
+                  }}
+                />
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                {[
-                  { label: 'Kolar quarry', value: `${snapshot.materials.reduce((sum, material) => sum + (Number.parseFloat(material.stock.replace(/[^0-9.]/g, '')) || 0), 0).toLocaleString('en-IN')} T stock`, tone: 'cyan' as const },
-                  { label: 'NH-46 site', value: '62% complete', tone: 'violet' as const },
-                  { label: 'Metro V4', value: '78% complete', tone: 'amber' as const },
-                ].map((item) => (
-                  <div key={item.label} className="rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] p-2.5">
-                    <div className="k-eyebrow">{item.label}</div>
-                    <div className="mt-1 text-[10px] font-semibold" style={{ color: toneVar(item.tone) }}>{item.value}</div>
-                  </div>
-                ))}
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {routeTiles.map((item) => {
+                  const isActive = item.id === selectedRouteId;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => {
+                        setSelectedRouteId(item.id);
+                        setFilterByRoute(true);
+                      }}
+                      className={cx(
+                        'rounded-xl border p-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
+                        isActive
+                          ? 'border-[var(--k-cyan)] bg-[var(--k-cyan-soft)]'
+                          : 'border-[var(--k-line)] bg-[var(--k-inset)] hover:border-[var(--k-line-strong)]',
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="k-eyebrow">{item.label}</span>
+                        <span className="k-mono text-[10px] font-semibold" style={{ color: toneVar(item.tone) }}>
+                          {item.statusLabel}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[11px] font-semibold text-[var(--k-t1)]">{item.distance}</div>
+                      <div className="mt-0.5 k-mono text-[10px] k-faint">{item.units} units · {item.challans} challans</div>
+                    </button>
+                  );
+                })}
               </div>
             </Panel>
 
             <Panel className="p-5">
               <SectionHead
                 eyebrow="Challans"
-                title="Today’s dispatch queue."
-                action={<Chip tone="amber">{snapshot.dispatches.filter((dispatch) => dispatch.status === 'hold').length} on hold</Chip>}
+                title={filterByRoute ? `Queue · ${routeTiles.find((r) => r.id === selectedRouteId)?.label ?? 'Route'}` : 'Today’s dispatch queue.'}
+                action={
+                  <div className="flex items-center gap-2">
+                    {filterByRoute ? (
+                      <button
+                        type="button"
+                        onClick={() => setFilterByRoute(false)}
+                        className="k-mono text-[10.5px] font-semibold text-[var(--k-cyan)] hover:underline"
+                      >
+                        Show all
+                      </button>
+                    ) : null}
+                    <Chip tone="amber">{visibleDispatches.filter((dispatch) => dispatch.status === 'hold').length} on hold</Chip>
+                  </div>
+                }
               />
               <div className="mt-3 space-y-1.5">
-                {snapshot.dispatches.map((dispatch) => (
+                {visibleDispatches.map((dispatch) => (
                   <div
                     key={dispatch.id}
                     className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3"
@@ -417,15 +523,17 @@ export const FleetScreen: React.FC = () => {
               <SectionHead eyebrow="Preventive" title="Due this fortnight." />
               <div className="mt-4 space-y-2.5">
                 {[
-                  { plate: 'MP-04-HE-8921', task: 'Rear brake adjustment', due: '28 Nov', severity: 'amber' as const },
-                  { plate: 'MP-04-AE-6618', task: 'Tyre rotation · 10,000 km', due: '30 Nov', severity: 'cyan' as const },
-                  { plate: 'MP-04-JD-5520', task: 'Hydraulic oil change', due: '02 Dec', severity: 'amber' as const },
-                  { plate: 'MP-09-UC-7781', task: 'Fitness certificate renewal', due: '28 Nov', severity: 'rose' as const },
+                  { plate: 'MP-04-HE-8921', task: 'Rear brake adjustment', due: '28 Nov', severity: 'amber' as const, statusText: 'Due soon' },
+                  { plate: 'MP-04-AE-6618', task: 'Tyre rotation · 10,000 km', due: '30 Nov', severity: 'cyan' as const, statusText: 'Scheduled' },
+                  { plate: 'MP-04-JD-5520', task: 'Hydraulic oil change', due: '02 Dec', severity: 'amber' as const, statusText: 'Due soon' },
+                  { plate: 'MP-09-UC-7781', task: 'Fitness certificate renewal', due: '28 Nov', severity: 'rose' as const, statusText: 'Urgent' },
                 ].map((item) => (
-                  <div key={item.plate} className="flex items-start gap-2.5">
-                    <span className="mt-1 h-1.5 w-1.5 rounded-full" style={{ background: toneVar(item.severity) }} />
+                  <div key={item.plate} className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0 flex-1">
-                      <div className="k-mono text-[11px] text-[var(--k-t1)]">{item.plate}</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="k-mono text-[11px] text-[var(--k-t1)]">{item.plate}</span>
+                        <StatusDot tone={item.severity} label={item.statusText} showLabel />
+                      </div>
                       <div className="mt-0.5 text-[10px] k-muted">{item.task}</div>
                     </div>
                     <span className="k-mono shrink-0 text-[10.5px] k-faint">{item.due}</span>

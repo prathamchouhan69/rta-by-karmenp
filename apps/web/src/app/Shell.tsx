@@ -31,7 +31,7 @@ import { useWorkspace } from './workspace';
 import { useRouter } from './router';
 import { NAV_GROUPS, MOBILE_ITEMS, ROUTE_LABELS, type RouteKey } from './nav';
 import { cx, dueLabel, inrCompact, timeStamp } from './format';
-import { Avatar, Button, Chip, IconButton, Modal, Ring, Toast } from './ui';
+import { Avatar, Button, Chip, IconButton, Modal, Ring, StatusDot, Toast } from './ui';
 import { useApp } from '../context/AppContext';
 import { GlobalQuickAction } from './components/GlobalQuickAction';
 import { DynamicIsland } from '../components/layout/DynamicIsland';
@@ -537,10 +537,10 @@ const NotificationsPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ 
               }}
               className="flex w-full items-start gap-2.5 rounded-xl p-2.5 text-left hover:bg-[var(--k-raised)]"
             >
-              <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[var(--k-rose)] shadow-[0_0_8px_var(--k-rose)]" />
+              <StatusDot tone="rose" label="Critical" className="mt-1.5 shrink-0" />
               <span>
                 <span className="block text-[12.5px] font-semibold tracking-[-0.006em]">{gate.title}</span>
-                <span className="mt-0.5 block text-[11px] text-[var(--k-t3)]">{gate.due} · {gate.owner}</span>
+                <span className="mt-0.5 block text-[11px] text-[var(--k-t3)]">Critical · {gate.due} · {gate.owner}</span>
               </span>
             </button>
           ))}
@@ -553,10 +553,10 @@ const NotificationsPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ 
               }}
               className="flex w-full items-start gap-2.5 rounded-xl p-2.5 text-left hover:bg-[var(--k-raised)]"
             >
-              <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[var(--k-amber)] shadow-[0_0_8px_var(--k-amber)]" />
+              <StatusDot tone="amber" label="Overdue" className="mt-1.5 shrink-0" />
               <span>
                 <span className="block text-[12.5px] font-semibold tracking-[-0.006em]">{invoice.customer} · {inrCompact(invoice.balance)}</span>
-                <span className="mt-0.5 block text-[11px] text-[var(--k-t3)]">{dueLabel(invoice.dueDate)} · {invoice.number}</span>
+                <span className="mt-0.5 block text-[11px] text-[var(--k-t3)]">Overdue · {dueLabel(invoice.dueDate)} · {invoice.number}</span>
               </span>
             </button>
           ))}

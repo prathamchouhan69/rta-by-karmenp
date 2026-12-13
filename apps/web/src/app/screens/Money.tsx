@@ -91,9 +91,9 @@ const PALETTE = [
   'var(--k-amber)',
   'var(--k-rose)',
   '#38bdf8',
-  '#34d399',
+  '#fbbf68',
   '#a78bfa',
-  '#f59e0b',
+  '#818cf8',
 ];
 
 const DEMO_ACCOUNTS = [
@@ -415,6 +415,14 @@ export const MoneyScreen: React.FC = () => {
             }
           >
             <svg viewBox="0 0 520 165" className="h-[165px] w-full" role="img" aria-label="Customer receivables bars">
+              <defs>
+                {receivableRows.map((row, i) => (
+                  <linearGradient key={row.id} id={`money-rec-grad-${i}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={row.color} stopOpacity="0.96" />
+                    <stop offset="100%" stopColor={row.color} stopOpacity="0.36" />
+                  </linearGradient>
+                ))}
+              </defs>
               {receivableRows.map((row, i) => {
                 const count = Math.max(1, receivableRows.length);
                 const slot = 500 / count;
@@ -440,8 +448,8 @@ export const MoneyScreen: React.FC = () => {
                       width={barW}
                       height={h}
                       rx={5}
-                      fill={row.color}
-                      opacity={activeRecIdx === null || active ? 0.92 : 0.35}
+                      fill={`url(#money-rec-grad-${i})`}
+                      opacity={activeRecIdx === null || active ? 0.95 : 0.35}
                     />
                     <text
                       x={x + barW / 2}
@@ -701,6 +709,14 @@ export const MoneyScreen: React.FC = () => {
             }
           >
             <svg viewBox="0 0 420 125" className="h-[125px] w-full" role="img" aria-label="Material mix bars">
+              <defs>
+                {materialRows.map((row, i) => (
+                  <linearGradient key={row.id} id={`money-mat-grad-${i}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={row.color} stopOpacity="0.96" />
+                    <stop offset="100%" stopColor={row.color} stopOpacity="0.36" />
+                  </linearGradient>
+                ))}
+              </defs>
               {materialRows.map((row, i) => {
                 const slot = 400 / Math.max(1, materialRows.length);
                 const w = Math.max(14, slot * 0.6);
@@ -714,9 +730,9 @@ export const MoneyScreen: React.FC = () => {
                     y={y}
                     width={w}
                     height={h}
-                    rx={4}
-                    fill={row.color}
-                    opacity={activeMatIdx === null || activeMatIdx === i ? 0.9 : 0.35}
+                    rx={5}
+                    fill={`url(#money-mat-grad-${i})`}
+                    opacity={activeMatIdx === null || activeMatIdx === i ? 0.95 : 0.35}
                     className="cursor-pointer"
                     onMouseEnter={() => setActiveMatIdx(i)}
                     onMouseLeave={() => setActiveMatIdx(null)}
@@ -747,6 +763,14 @@ export const MoneyScreen: React.FC = () => {
             }
           >
             <svg viewBox="0 0 420 125" className="h-[125px] w-full" role="img" aria-label="Fleet trips bars">
+              <defs>
+                {transportRows.map((row, i) => (
+                  <linearGradient key={row.id} id={`money-trip-grad-${i}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={row.color} stopOpacity="0.96" />
+                    <stop offset="100%" stopColor={row.color} stopOpacity="0.36" />
+                  </linearGradient>
+                ))}
+              </defs>
               {transportRows.map((row, i) => {
                 const slot = 400 / Math.max(1, transportRows.length);
                 const w = Math.max(14, slot * 0.6);
@@ -760,9 +784,9 @@ export const MoneyScreen: React.FC = () => {
                     y={y}
                     width={w}
                     height={h}
-                    rx={4}
-                    fill={row.color}
-                    opacity={activeTripIdx === null || activeTripIdx === i ? 0.9 : 0.35}
+                    rx={5}
+                    fill={`url(#money-trip-grad-${i})`}
+                    opacity={activeTripIdx === null || activeTripIdx === i ? 0.95 : 0.35}
                     className="cursor-pointer"
                     onMouseEnter={() => setActiveTripIdx(i)}
                     onMouseLeave={() => setActiveTripIdx(null)}

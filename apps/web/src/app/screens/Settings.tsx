@@ -38,32 +38,12 @@ import {
   PageHeader,
   Panel,
   SectionHead,
+  Switch,
 } from '../ui';
 import { cx } from '../format';
 import type { Tone } from '../types';
 
 type SettingsTab = 'appearance' | 'numbering' | 'workspace' | 'team' | 'secrets' | 'security' | 'data' | 'about';
-
-const Switch: React.FC<{ checked: boolean; onChange: (value: boolean) => void; label: string }> = ({ checked, onChange, label }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    aria-label={label}
-    onClick={() => onChange(!checked)}
-    className={cx(
-      'relative h-6 w-10 shrink-0 rounded-full border transition-colors',
-      checked ? 'border-transparent bg-[var(--k-cyan)]' : 'border-[var(--k-line-strong)] bg-[var(--k-inset)]',
-    )}
-  >
-    <span
-      className={cx(
-        'absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow transition-transform',
-        checked ? 'translate-x-[19px]' : 'translate-x-0.5',
-      )}
-    />
-  </button>
-);
 
 export const SettingsScreen: React.FC = () => {
   const {

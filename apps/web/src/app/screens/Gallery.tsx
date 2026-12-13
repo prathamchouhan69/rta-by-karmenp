@@ -1,14 +1,19 @@
-import React from 'react';
-import { Palette, Sparkles, Type } from 'lucide-react';
+import React, { useState } from 'react';
+import { Palette, SlidersHorizontal, Sparkles, Type } from 'lucide-react';
 import { useRouter } from '../router';
 import {
   Amount,
   Button,
+  Checkbox,
   Chip,
   PageHeader,
   Panel,
+  Radio,
   SectionHead,
+  Select,
   StatusChip,
+  Switch,
+  Tabs,
 } from '../ui';
 import {
   QueueSendLoader,
@@ -19,6 +24,11 @@ import {
 
 export const GalleryScreen: React.FC = () => {
   const { navigate } = useRouter();
+  const [autoSync, setAutoSync] = useState(true);
+  const [includeTax, setIncludeTax] = useState(true);
+  const [dispatchMode, setDispatchMode] = useState<'quarry' | 'site'>('quarry');
+  const [cadence, setCadence] = useState('daily');
+  const [specimenTab, setSpecimenTab] = useState('ledger');
 
   return (
     <div className="space-y-5 xl:space-y-6">
@@ -97,6 +107,77 @@ export const GalleryScreen: React.FC = () => {
           </div>
         </Panel>
       </div>
+
+      <Panel className="p-5">
+        <SectionHead
+          eyebrow="Interaction Controls"
+          title="Buttons, checks, switches, selects & tabs"
+          subtitle="Subtle state-change-only feedback in KARM cyan, indigo, and brass — zero idle loops."
+          action={<SlidersHorizontal size={14} className="text-[var(--k-cyan)]" />}
+        />
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <div className="space-y-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
+            <div className="k-eyebrow">Buttons &amp; Tabs</div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" size="sm">Primary</Button>
+              <Button variant="violet" size="sm">Indigo</Button>
+              <Button size="sm">Default</Button>
+              <Button variant="ghost" size="sm" disabled>Disabled</Button>
+            </div>
+            <Tabs
+              active={specimenTab}
+              onChange={setSpecimenTab}
+              items={[
+                { id: 'ledger', label: 'Ledger' },
+                { id: 'sites', label: 'Sites' },
+                { id: 'docs', label: 'Docs' },
+              ]}
+            />
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
+            <div className="k-eyebrow">Check &amp; Radio</div>
+            <div className="space-y-2.5">
+              <Checkbox checked={includeTax} onChange={setIncludeTax} label="Show Zoho GST lines" />
+              <Checkbox checked={false} onChange={() => {}} disabled label="Locked audit trail" />
+              <div className="flex flex-wrap gap-4 pt-1">
+                <Radio
+                  name="specimen-corridor"
+                  value="quarry"
+                  checked={dispatchMode === 'quarry'}
+                  onChange={() => setDispatchMode('quarry')}
+                  label="Kolar Quarry"
+                />
+                <Radio
+                  name="specimen-corridor"
+                  value="site"
+                  checked={dispatchMode === 'site'}
+                  onChange={() => setDispatchMode('site')}
+                  label="NH-46 Site"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
+            <div className="k-eyebrow">Switch &amp; Select</div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[12.5px] font-medium text-[var(--k-t2)]">Auto-sync drafts</span>
+              <Switch checked={autoSync} onChange={setAutoSync} label="Auto-sync drafts" />
+            </div>
+            <Select
+              aria-label="Briefing cadence"
+              value={cadence}
+              onChange={(e) => setCadence(e.target.value)}
+              options={[
+                { label: 'Daily at 09:00 IST', value: 'daily' },
+                { label: 'Shift handover (18:00)', value: 'shift' },
+                { label: 'Weekly summary', value: 'weekly' },
+              ]}
+            />
+          </div>
+        </div>
+      </Panel>
 
       <Panel className="p-5">
         <SectionHead

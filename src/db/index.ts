@@ -6,6 +6,10 @@ declare global {
   var _postgresPool: Pool | undefined;
 }
 
+export function isPostgresConfigured(): boolean {
+  return Boolean(process.env.SQL_HOST && process.env.SQL_DB_NAME && process.env.SQL_USER);
+}
+
 export const createPool = () => {
   if (!global._postgresPool) {
     global._postgresPool = new Pool({
@@ -24,9 +28,31 @@ export const createPool = () => {
   return global._postgresPool;
 };
 
-const pool = createPool();
+type DrizzleDb = ReturnType<typeof drizzle<typeof schema>>;
 
-export const db = drizzle(pool, { schema });
+let initializedDb: DrizzleDb | undefined;
+if (isPostgresConfigured()) {
+  try {
+    initializedDb = drizzle(createPool(), { schema });
+  } catch (err) {
+    console.warn('Database not connected — using in-memory fallback:', err);
+  }
+}
+
+const noOpDbProxy = new Proxy({} as DrizzleDb, {
+  get(_target, prop) {
+    if (prop === 'transaction') {
+      return async () => {
+        throw new Error('PostgreSQL is not configured.');
+      };
+    }
+    return () => {
+      throw new Error('PostgreSQL is not configured.');
+    };
+  },
+});
+
+export const db: DrizzleDb = initializedDb ?? noOpDbProxy;
 
 export async function closePool(): Promise<void> {
   if (global._postgresPool) {

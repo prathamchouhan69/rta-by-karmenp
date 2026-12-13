@@ -1,5 +1,5 @@
 import React from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer } from 'recharts';
 
 const mockRevenueTrend = [
   { month: 'Q1 M1', actual: 82000, target: 75000 },
@@ -34,18 +34,8 @@ export const RevenueTrendLine: React.FC<{ height?: number }> = ({ height = 240 }
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
             <XAxis dataKey="month" stroke="#64748b" fontSize={11} tickLine={false} />
             <YAxis stroke="#64748b" fontSize={11} tickLine={false} tickFormatter={(val) => `$${val / 1000}k`} />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: '#07090e',
-                border: '1px solid rgba(255,255,255,0.1)',
-                borderRadius: '12px',
-                fontFamily: 'var(--font-numeric)',
-                fontSize: '11px',
-                color: '#fff'
-              }}
-            />
-            <Line type="monotone" dataKey="actual" stroke="#facc15" strokeWidth={3} dot={{ r: 4, fill: '#facc15' }} />
-            <Line type="monotone" dataKey="target" stroke="#64748b" strokeWidth={2} strokeDasharray="4 4" dot={false} />
+            <Line type="monotone" dataKey="actual" stroke="#facc15" strokeWidth={3} dot={{ r: 4, fill: '#facc15' }} isAnimationActive={false} />
+            <Line type="monotone" dataKey="target" stroke="#64748b" strokeWidth={2} strokeDasharray="4 4" dot={false} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>

@@ -26,6 +26,7 @@ import {
   Tabs,
   toneVar,
 } from '../ui';
+import { SeverityDonut } from '../components/SeverityDonut';
 import { longDate } from '../format';
 import type { GateItem, Tone } from '../types';
 import { toCsv, triggerBrowserDownload } from '../../lib/export-helpers';
@@ -49,6 +50,7 @@ const SEVERITY_LABEL: Record<GateItem['severity'], string> = {
 export const GatesScreen: React.FC = () => {
   const { snapshot, setGateStatus, addGate, notify } = useWorkspace();
   const [tab, setTab] = useState<GateTab>('all');
+  const [selectedSeverity, setSelectedSeverity] = useState<GateItem['severity'] | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [gateTitle, setGateTitle] = useState('');
   const [gateAuthority, setGateAuthority] = useState('');
@@ -99,12 +101,47 @@ export const GatesScreen: React.FC = () => {
   const filtered = useMemo(
     () =>
       snapshot.gates.filter((gate) => {
+        if (selectedSeverity && gate.severity !== selectedSeverity) return false;
         if (tab === 'critical') return gate.severity === 'critical';
         if (tab === 'progress') return gate.status === 'in_progress' || gate.status === 'action_required' || gate.status === 'monitoring';
         if (tab === 'cleared') return gate.status === 'cleared';
         return true;
       }),
-    [snapshot.gates, tab],
+    [selectedSeverity, snapshot.gates, tab],
+  );
+
+  const severitySegments = useMemo(
+    () => [
+      {
+        id: 'critical',
+        label: 'Critical',
+        value: snapshot.gates.filter((g) => g.severity === 'critical').length,
+        tone: 'rose' as const,
+        pattern: 'hatch' as const,
+      },
+      {
+        id: 'warning',
+        label: 'Warning',
+        value: snapshot.gates.filter((g) => g.severity === 'warning').length,
+        tone: 'amber' as const,
+        pattern: 'cross' as const,
+      },
+      {
+        id: 'info',
+        label: 'Info',
+        value: snapshot.gates.filter((g) => g.severity === 'info').length,
+        tone: 'cyan' as const,
+        pattern: 'dots' as const,
+      },
+      {
+        id: 'clear',
+        label: 'Clear',
+        value: snapshot.gates.filter((g) => g.severity === 'clear').length,
+        tone: 'sage' as const,
+        pattern: 'solid' as const,
+      },
+    ],
+    [snapshot.gates],
   );
 
   return (
@@ -170,7 +207,16 @@ export const GatesScreen: React.FC = () => {
             { id: 'cleared', label: 'Cleared', count: cleared.length },
           ]}
         />
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
+          {selectedSeverity ? (
+            <button
+              type="button"
+              onClick={() => setSelectedSeverity(null)}
+              className="rounded-lg border border-[var(--k-cyan)]/35 bg-[var(--k-cyan-soft)] px-2.5 py-1 k-mono text-[10.5px] font-semibold text-[var(--k-cyan)] hover:brightness-110"
+            >
+              Severity: {SEVERITY_LABEL[selectedSeverity]} · Clear filter
+            </button>
+          ) : null}
           <Chip tone="neutral">MP state · GSTN · Parivahan</Chip>
         </div>
       </div>
@@ -248,6 +294,14 @@ export const GatesScreen: React.FC = () => {
         </div>
 
         <div className="space-y-3">
+          <SeverityDonut
+            title="Severity breakdown"
+            subtitle="Select a segment to filter compliance gates"
+            segments={severitySegments}
+            selectedId={selectedSeverity}
+            onSelectChange={(id) => setSelectedSeverity((id as GateItem['severity'] | null) ?? null)}
+          />
+
           <Panel className="p-5">
             <SectionHead eyebrow="Next 14 days" title="The compliance calendar." />
             <div className="mt-4 space-y-3">

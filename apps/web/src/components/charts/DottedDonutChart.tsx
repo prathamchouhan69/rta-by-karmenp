@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import React, { useMemo, useState } from 'react';
+import { cx } from '../../app/format';
 
 interface DottedDonutChartProps {
   data: { name: string; value: number; color: string }[];
@@ -9,52 +9,59 @@ interface DottedDonutChartProps {
   onTimeRangeChange?: (range: string) => void;
   timeRanges?: string[];
   height?: number;
-  innerRadius?: number;
 }
+
+const RING_RADII = [61, 69, 77, 85] as const;
 
 export const DottedDonutChart: React.FC<DottedDonutChartProps> = ({
   data,
   title,
   subtitle,
-  timeRange = '30d',
+  timeRange,
   onTimeRangeChange,
-  timeRanges = ['7d', '30d', '90d', '1y'],
-  height = 280,
-  innerRadius = 80,
+  timeRanges,
+  height = 220,
 }) => {
   const [activeSegment, setActiveSegment] = useState<string | null>(null);
-  const [isReducedMotion, setIsReducedMotion] = useState(false);
-  const chartRef = useRef<SVGSVGElement>(null);
+  const total = useMemo(() => data.reduce((sum, d) => sum + Math.max(0, d.value), 0), [data]);
 
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setIsReducedMotion(mediaQuery.matches);
-    const handler = (e: MediaQueryListEvent) => setIsReducedMotion(e.matches);
-    mediaQuery.addEventListener('change', handler);
-    return () => mediaQuery.removeEventListener('change', handler);
-  }, []);
+  const segments = useMemo(() => {
+    const sum = total > 0 ? total : 1;
+    const activeCount = data.filter((d) => d.value > 0).length;
+    const gapDeg = activeCount > 1 ? 5 : 0;
+    let angle = -90;
 
-  const total = data.reduce((sum, d) => sum + d.value, 0);
+    return data.map((entry) => {
+      const val = Math.max(0, entry.value);
+      const rawSweep = (val / sum) * 360;
+      const sweep = Math.max(0, rawSweep - (rawSweep > gapDeg * 1.4 ? gapDeg : 0));
+      const dots: Array<{ x: number; y: number; r: number }> = [];
+
+      if (val > 0 && sweep > 0) {
+        RING_RADII.forEach((radius, ringIdx) => {
+          const arcLen = (sweep * Math.PI * radius) / 180;
+          const steps = Math.max(1, Math.floor(arcLen / 6.8));
+          const stepDeg = steps > 1 ? sweep / steps : 0;
+          const offsetDeg = ringIdx % 2 === 1 ? stepDeg * 0.5 : 0;
+          for (let i = 0; i < steps; i += 1) {
+            const deg = angle + gapDeg / 2 + i * stepDeg + offsetDeg;
+            const rad = (deg * Math.PI) / 180;
+            dots.push({
+              x: 100 + Math.cos(rad) * radius,
+              y: 100 + Math.sin(rad) * radius,
+              r: ringIdx === 1 || ringIdx === 2 ? 2.15 : 1.75,
+            });
+          }
+        });
+      }
+
+      angle += rawSweep;
+      return { entry, dots };
+    });
+  }, [data, total]);
 
   const handleSegmentClick = (name: string) => {
-    setActiveSegment(activeSegment === name ? null : name);
-  };
-
-  const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: { value: number; name: string; color: string; payload: { value: number } }[] }) => {
-    if (!active || !payload) return null;
-    const item = payload[0];
-    const percentage = ((item.value / total) * 100).toFixed(1);
-    return (
-      <div className="bg-[#07090e] border border-white/10 rounded-xl p-3 shadow-xl min-w-[180px]">
-        <div className="flex items-center gap-2 mb-1">
-          <span className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
-          <span className="text-white font-bold text-sm">{item.name}</span>
-        </div>
-        <div className="text-xs text-slate-400 font-mono">
-          {formatValue(item.value)} ({percentage}%)
-        </div>
-      </div>
-    );
+    setActiveSegment((prev) => (prev === name ? null : name));
   };
 
   const formatValue = (val: number) => {
@@ -63,107 +70,110 @@ export const DottedDonutChart: React.FC<DottedDonutChartProps> = ({
     return `₹${val.toLocaleString('en-IN')}`;
   };
 
+  const selectedEntry = activeSegment ? data.find((d) => d.name === activeSegment) ?? null : null;
+
   return (
-    <div className="w-full bg-[#07090e]/80 rounded-2xl p-4 border border-white/10 space-y-3">
+    <div className="w-full rounded-2xl border border-[var(--k-line)] bg-[var(--k-panel)] p-4 space-y-3">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-              {title}
-            </h4>
-          </div>
-          {subtitle && <p className="text-[11px] text-slate-400 mt-0.5">{subtitle}</p>}
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--k-t1)]">{title}</h4>
+          {subtitle ? <p className="mt-0.5 text-[11px] text-[var(--k-t3)]">{subtitle}</p> : null}
         </div>
 
-        <div className="flex items-center gap-2">
+        {timeRanges && timeRanges.length > 1 && onTimeRangeChange ? (
           <select
-            value={timeRange}
-            onChange={(e) => onTimeRangeChange?.(e.target.value)}
-            className="bg-[#05070a] border border-white/10 text-white text-[11px] font-mono px-3 py-1.5 rounded-xl focus:outline-none focus:border-cyan-500/50"
+            value={timeRange ?? timeRanges[0]}
+            onChange={(e) => onTimeRangeChange(e.target.value)}
+            className="k-select !w-auto !min-h-[32px] !py-1 !pl-3 !pr-8 k-mono text-[11px]"
             aria-label="Time range filter"
           >
             {timeRanges.map((range) => (
-              <option key={range} value={range}>{range}</option>
+              <option key={range} value={range}>
+                {range}
+              </option>
             ))}
           </select>
+        ) : null}
+      </div>
+
+      <div className="mx-auto relative flex items-center justify-center" style={{ width: height, height }}>
+        <svg viewBox="0 0 200 200" className="h-full w-full" role="img" aria-label={title}>
+          {segments.map(({ entry, dots }) => {
+            const isSelected = activeSegment === entry.name;
+            const dimmed = Boolean(activeSegment && !isSelected);
+            return (
+              <g
+                key={entry.name}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isSelected}
+                aria-label={`${entry.name}: ${formatValue(entry.value)}`}
+                onClick={() => handleSegmentClick(entry.name)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleSegmentClick(entry.name);
+                  }
+                }}
+                className="cursor-pointer outline-none"
+                style={{ opacity: dimmed ? 0.28 : 1 }}
+              >
+                {dots.map((dot, idx) => (
+                  <circle key={idx} cx={dot.x} cy={dot.y} r={isSelected ? dot.r + 0.35 : dot.r} fill={entry.color} />
+                ))}
+              </g>
+            );
+          })}
+        </svg>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          <div className="k-num text-[20px] font-bold text-[var(--k-t1)]">
+            {formatValue(selectedEntry ? selectedEntry.value : total)}
+          </div>
+          <div className="text-[11px] text-[var(--k-t3)]">{selectedEntry ? selectedEntry.name : 'Total'}</div>
         </div>
       </div>
 
-      <div style={{ width: '100%', height }}>
-        <ResponsiveContainer>
-          <svg viewBox="0 0 300 300" width="100%" height="100%" ref={chartRef}>
-            <Pie
-              data={data}
-              cx="150"
-              cy="150"
-              innerRadius={innerRadius}
-              outerRadius={Math.min(140, height / 2 - 20)}
-              paddingAngle={3}
-              startAngle={-90}
-              endAngle={270}
-            >
-              {data.map((entry, index) => (
-                <Cell
-                  key={`cell-${index}`}
-                  fill={entry.color}
-                  stroke="#05070a"
-                  strokeWidth={2}
-                />
-              ))}
-              <Tooltip content={<CustomTooltip />} />
-              {data.map((entry, index) => (
-                <path
-                  key={`arc-${index}`}
-                  fill={entry.color}
-                  stroke="#05070a"
-                  strokeWidth={2}
-                  onClick={() => handleSegmentClick(entry.name)}
-                  onMouseEnter={() => setActiveSegment(entry.name)}
-                  onMouseLeave={() => setActiveSegment(null)}
-                  style={{
-                    cursor: 'pointer',
-                    filter: activeSegment && activeSegment !== entry.name ? 'opacity(0.3)' : 'none',
-                    transition: 'filter 150ms ease',
-                  }}
-                />
-              ))}
-            </Pie>
-          </svg>
-        </ResponsiveContainer>
-
-        <div className="flex flex-wrap gap-2 justify-center" role="list" aria-label="Legend">
-          {data.map((entry, index) => (
+      <div className="flex flex-wrap justify-center gap-2" role="list" aria-label="Legend">
+        {data.map((entry) => {
+          const isSelected = activeSegment === entry.name;
+          const pct = total > 0 ? ((entry.value / total) * 100).toFixed(1) : '0.0';
+          return (
             <button
-              key={`legend-${index}`}
+              key={entry.name}
+              type="button"
               onClick={() => handleSegmentClick(entry.name)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono transition-all ${
-                activeSegment === entry.name
-                  ? 'bg-white/10 shadow-[0_0_12px_rgba(255,255,255,0.1)]'
-                  : 'bg-white/5 hover:bg-white/10'
-              }`}
-              aria-pressed={activeSegment === entry.name}
+              className={cx(
+                'flex items-center gap-1.5 rounded-xl border px-3 py-1.5 k-mono text-[11px] transition-colors',
+                isSelected
+                  ? 'border-[var(--k-cyan)] bg-[var(--k-cyan-soft)] text-[var(--k-t1)]'
+                  : 'border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t2)] hover:text-[var(--k-t1)]',
+              )}
+              aria-pressed={isSelected}
               aria-label={`${entry.name}: ${formatValue(entry.value)}`}
             >
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
-              <span className="text-white font-medium">{entry.name}</span>
-              <span className="text-slate-400">{((entry.value / total) * 100).toFixed(1)}%</span>
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
+              <span className="font-medium">{entry.name}</span>
+              <span className="opacity-70">{pct}%</span>
             </button>
-          ))}
-        </div>
-
-        {activeSegment && (
-          <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-center text-xs text-slate-300" role="status" aria-live="polite">
-            Filtering by <span className="font-bold text-white">{activeSegment}</span>{' '}
-            <button
-              onClick={() => setActiveSegment(null)}
-              className="ml-2 text-cyan-400 hover:underline font-mono"
-              aria-label="Clear filter"
-            >
-              Clear filter
-            </button>
-          </div>
-        )}
+          );
+        })}
       </div>
+
+      {activeSegment ? (
+        <div className="flex items-center justify-center gap-2 text-xs text-[var(--k-t2)]" role="status" aria-live="polite">
+          <span>
+            Filtering by <strong className="text-[var(--k-t1)]">{activeSegment}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => setActiveSegment(null)}
+            className="k-mono font-semibold text-[var(--k-cyan)] hover:underline"
+            aria-label="Clear filter"
+          >
+            Clear filter
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 };

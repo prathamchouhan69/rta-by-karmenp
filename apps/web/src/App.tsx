@@ -10,6 +10,7 @@ import { CommandDeckScreen } from './app/screens/CommandDeck';
 import { AmbientCanvas } from './world/AmbientCanvas';
 import { InstallCoach } from './app/components/InstallCoach';
 import { SwUpdateToast } from './app/components/SwUpdateToast';
+import { KarmParticleLoader } from './motion/KarmParticleLoader';
 
 const CHUNK_RELOAD_KEY = 'karm_chunk_reload_ts';
 
@@ -95,7 +96,7 @@ const BootSplash: React.FC = () => {
 const ModuleFallback: React.FC = () => (
   <div className="k-panel flex min-h-[320px] items-center justify-center p-8" role="status" aria-live="polite">
     <div className="flex flex-col items-center gap-3 text-center">
-      <div className="h-7 w-7 rounded-full border-2 border-[var(--k-line-strong)] border-t-[var(--k-cyan)] k-spin" />
+      <KarmParticleLoader active size={34} tone="cyan" />
       <span className="k-mono text-[11px] font-semibold uppercase tracking-[0.15em] text-[var(--k-t3)]">
         Loading module
       </span>

@@ -41,6 +41,7 @@ import { SuppliersDocsDashboardPanel } from '../components/sourcing/SuppliersDoc
 import { FluxCommandCenter, type CommandCenterSection } from '../components/command-center/FluxCommandCenter';
 import { AiResearchLabPanel } from '../components/ai-suite/AiResearchLabPanel';
 import { MapsAndGroundingPanel } from '../components/ai-suite/MapsAndGroundingPanel';
+import { KarmParticleLoader } from '../../motion/KarmParticleLoader';
 import {
   calculateLandedCost,
   compressImageFile,
@@ -1079,11 +1080,9 @@ export const FluxScreen: React.FC = () => {
                         ) : null}
 
                         {message.pending ? (
-                          <div className="flex items-center gap-1.5 py-0.5">
-                            <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--k-violet)] [animation-delay:-0.2s]" />
-                            <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--k-violet)] [animation-delay:-0.1s]" />
-                            <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[var(--k-violet)]" />
-                            <span className="ml-1.5 text-[11.5px] k-faint">{message.content}</span>
+                          <div className="flex items-center gap-2 py-0.5" role="status" aria-live="polite">
+                            <KarmParticleLoader active size={22} tone="violet" />
+                            <span className="text-[11.5px] k-faint">{message.content}</span>
                           </div>
                         ) : (
                           <p className="whitespace-pre-wrap text-[13.5px] leading-[1.72] text-[var(--k-t1)]">{message.content}</p>

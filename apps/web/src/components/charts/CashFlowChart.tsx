@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer
 } from 'recharts';
 
 const mockCashFlowData = [
@@ -56,18 +56,8 @@ export const CashFlowChart: React.FC<{ height?: number }> = ({ height = 260 }) =
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
             <XAxis dataKey="month" stroke="#64748b" fontSize={11} tickLine={false} />
             <YAxis stroke="#64748b" fontSize={11} tickLine={false} tickFormatter={(val) => `$${val / 1000}k`} />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: '#07090e',
-                border: '1px solid rgba(0,242,254,0.3)',
-                borderRadius: '12px',
-                fontFamily: 'var(--font-numeric)',
-                fontSize: '11px',
-                color: '#fff'
-              }}
-            />
-            <Area type="monotone" dataKey="inflow" stroke="#00f2fe" strokeWidth={2} fillOpacity={1} fill="url(#inflowGrad)" />
-            <Area type="monotone" dataKey="outflow" stroke="#a855f7" strokeWidth={2} fillOpacity={1} fill="url(#outflowGrad)" />
+            <Area type="monotone" dataKey="inflow" stroke="#00f2fe" strokeWidth={2} fillOpacity={1} fill="url(#inflowGrad)" isAnimationActive={false} />
+            <Area type="monotone" dataKey="outflow" stroke="#a855f7" strokeWidth={2} fillOpacity={1} fill="url(#outflowGrad)" isAnimationActive={false} />
           </AreaChart>
         </ResponsiveContainer>
       </div>

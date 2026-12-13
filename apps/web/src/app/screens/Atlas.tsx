@@ -20,6 +20,8 @@ import {
   toneVar,
 } from '../ui';
 import { SparkBars } from '../charts';
+import { PerspectiveCarousel } from '../components/PerspectiveCarousel';
+import { RearrangeableCardGrid } from '../components/RearrangeableCardGrid';
 import { cx } from '../format';
 import type { Tone } from '../types';
 import { formatSummaryDocumentText, triggerBrowserDownload } from '../../lib/export-helpers';
@@ -394,12 +396,19 @@ export const AtlasScreen: React.FC = () => {
       </div>
 
       {tab === 'patterns' ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {PATTERNS.map((pattern) => (
+        <PerspectiveCarousel
+          items={PATTERNS.map((p) => ({ ...p, label: p.name }))}
+          eyebrow="Operating patterns"
+          defaultMode="carousel"
+          height={316}
+          onSelectActive={(pattern) => setSelected(pattern)}
+          renderCard={(pattern, isActive) => (
             <button
               type="button"
-              key={pattern.id}
-              className="k-panel group w-full cursor-pointer overflow-hidden p-0 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)]"
+              className={cx(
+                'k-panel group w-full cursor-pointer overflow-hidden p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)]',
+                isActive ? 'bg-[var(--k-panel-solid)]' : 'bg-[var(--k-panel)]',
+              )}
               onClick={() => setSelected(pattern)}
             >
               <div className="relative border-b border-[var(--k-line)] bg-[var(--k-inset)]">
@@ -420,52 +429,89 @@ export const AtlasScreen: React.FC = () => {
                 </div>
               </div>
             </button>
-          ))}
-        </div>
+          )}
+          renderGrid={() => (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {PATTERNS.map((pattern) => (
+                <button
+                  type="button"
+                  key={pattern.id}
+                  className="k-panel group w-full cursor-pointer overflow-hidden p-0 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)]"
+                  onClick={() => setSelected(pattern)}
+                >
+                  <div className="relative border-b border-[var(--k-line)] bg-[var(--k-inset)]">
+                    <PatternArt art={pattern.art} tone={pattern.tone} />
+                    <span className="absolute left-3 top-3 k-mono text-[10.5px] uppercase tracking-[0.14em]" style={{ color: toneVar(pattern.tone) }}>
+                      {pattern.latin}
+                    </span>
+                  </div>
+                  <div className="p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="k-title text-[13.5px]">{pattern.name}</h3>
+                      <ArrowUpRight size={13} className="mt-0.5 shrink-0 text-[var(--k-t4)] transition-transform group-hover:-translate-y-0.5" />
+                    </div>
+                    <p className="mt-1.5 k-serif-italic text-[12px] leading-snug text-[var(--k-t2)]">{pattern.principle}</p>
+                    <div className="mt-3 flex items-center gap-1.5 border-t border-[var(--k-line)] pt-2.5">
+                      <Compass size={10} className="text-[var(--k-t3)]" />
+                      <span className="text-[11px] k-faint">{pattern.applied}</span>
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        />
       ) : null}
 
       {tab === 'charts' ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {CHARTS.map((chart) => (
-            <Panel key={chart.id} className="p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="k-mono text-[10.5px] uppercase tracking-[0.12em]" style={{ color: toneVar(chart.tone) }}>{chart.kind}</div>
-                  <h3 className="k-title mt-1.5 text-[12px]">{chart.name}</h3>
+        <div className="space-y-3">
+          <RearrangeableCardGrid
+            storageKey="rta_atlas_chart_order_v1"
+            heading="Chart forms"
+            timeContext="Living reference · 8-period window"
+            gridClassName="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+            items={CHARTS.map((c) => ({ ...c, label: c.name }))}
+            renderCard={(chart) => (
+              <Panel className="h-full p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="k-mono text-[10.5px] uppercase tracking-[0.12em]" style={{ color: toneVar(chart.tone) }}>{chart.kind}</div>
+                    <h3 className="k-title mt-1.5 text-[12px]">{chart.name}</h3>
+                  </div>
+                  <span className="k-mono text-[10.5px] k-faint">{chart.id.toUpperCase()}</span>
                 </div>
-                <span className="k-mono text-[10.5px] k-faint">{chart.id.toUpperCase()}</span>
-              </div>
-              <div className="mt-3 flex h-[58px] items-end gap-1">
-                {chart.data.map((value, index) => (
-                  <span
-                    key={index}
-                    className="flex-1 rounded-sm"
-                    style={{
-                      height: `${Math.max(12, (value / Math.max(...chart.data)) * 100)}%`,
-                      background: index === chart.data.length - 1 ? toneVar(chart.tone) : `color-mix(in srgb, ${toneVar(chart.tone)} 34%, transparent)`,
-                    }}
-                  />
-                ))}
-              </div>
-              <p className="mt-3 text-[11px] leading-relaxed k-faint">{chart.detail}</p>
-              <button
-                onClick={() => notify(`${chart.name} added to the command deck.`, 'success')}
-                className="mt-3 flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--k-line)] py-1.5 text-[11px] font-semibold text-[var(--k-t2)] transition-colors hover:border-[var(--k-line-strong)] hover:text-[var(--k-t1)]"
-              >
-                Use in deck <ArrowUpRight size={9} />
-              </button>
-            </Panel>
-          ))}
-          <Panel className="flex flex-col justify-between p-4">
-            <div>
+                <div className="mt-3 flex h-[58px] items-end gap-1">
+                  {chart.data.map((value, index) => (
+                    <span
+                      key={index}
+                      className="flex-1 rounded-sm"
+                      style={{
+                        height: `${Math.max(12, (value / Math.max(...chart.data)) * 100)}%`,
+                        background: index === chart.data.length - 1 ? toneVar(chart.tone) : `color-mix(in srgb, ${toneVar(chart.tone)} 34%, transparent)`,
+                      }}
+                    />
+                  ))}
+                </div>
+                <p className="mt-3 text-[11px] leading-relaxed k-faint">{chart.detail}</p>
+                <button
+                  onClick={() => notify(`${chart.name} added to the command deck.`, 'success')}
+                  className="mt-3 flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--k-line)] py-1.5 text-[11px] font-semibold text-[var(--k-t2)] transition-colors hover:border-[var(--k-line-strong)] hover:text-[var(--k-t1)]"
+                >
+                  Use in deck <ArrowUpRight size={9} />
+                </button>
+              </Panel>
+            )}
+          />
+          <Panel className="flex flex-col justify-between p-4 sm:flex-row sm:items-center sm:gap-6">
+            <div className="max-w-xl">
               <div className="k-mono text-[10.5px] uppercase tracking-[0.12em] text-[var(--k-violet)]">principle</div>
-              <h3 className="mt-2 k-serif text-[17px] leading-tight text-[var(--k-t1)]">A chart earns its place.</h3>
-              <p className="mt-2 text-[11px] leading-relaxed k-muted">
+              <h3 className="mt-1.5 k-serif text-[17px] leading-tight text-[var(--k-t1)]">A chart earns its place.</h3>
+              <p className="mt-1.5 text-[11px] leading-relaxed k-muted">
                 If it does not change a decision, it is decoration. The library keeps only forms that have survived a real
                 operating review.
               </p>
             </div>
-            <div className="mt-4">
+            <div className="mt-3 w-full max-w-[240px] sm:mt-0">
               <SparkBars data={[20, 32, 28, 45, 52, 48, 62]} tone="violet" height={40} />
               <div className="mt-2 text-[10.5px] k-faint">Decision density, not pixel density.</div>
             </div>
