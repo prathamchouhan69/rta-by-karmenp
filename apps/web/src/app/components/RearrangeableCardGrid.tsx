@@ -121,13 +121,13 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
         </div>
         <div className="flex items-center gap-2">
           <span className="hidden items-center gap-1 k-mono text-[10px] text-[var(--k-t3)] sm:inline-flex">
-            <GripHorizontal size={11} aria-hidden="true" /> Drag or use arrows to reorder
+            <GripHorizontal size={11} aria-hidden="true" /> Drag or focus arrows to reorder · saved locally
           </span>
           {isCustomized ? (
             <button
               type="button"
               onClick={resetOrder}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-2 py-1 k-mono text-[10px] font-semibold text-[var(--k-t2)] transition-colors hover:border-[var(--k-cyan)]/40 hover:text-[var(--k-cyan)]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-2 py-1 k-mono text-[10px] font-semibold text-[var(--k-t2)] transition-colors hover:border-[var(--k-cyan)]/40 hover:text-[var(--k-cyan)] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
             >
               <RotateCcw size={10} /> Reset order
             </button>
@@ -168,38 +168,48 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
                 setDragOverId(null);
               }}
               className={cx(
-                'group/reorder relative rounded-[20px] transition-all',
+                'group/reorder relative rounded-[20px] transition-all cursor-grab active:cursor-grabbing',
                 isDragging && 'opacity-55 scale-[0.98]',
                 isDragOver && 'ring-2 ring-[var(--k-cyan)] ring-offset-2 ring-offset-transparent',
               )}
             >
               {renderCard(item, index)}
-              <div className="mt-1.5 flex items-center justify-between gap-1 px-1">
-                <span className="k-mono text-[10px] text-[var(--k-t3)] opacity-75">
-                  #{index + 1} · {item.label}
+              <div
+                className="
+                  absolute right-2.5 top-2.5 z-20 flex items-center gap-0.5 rounded-lg border border-[var(--k-line)]
+                  bg-[var(--k-panel-solid)]/90 px-1 py-0.5 shadow-sm backdrop-blur-sm
+                  opacity-0 transition-opacity duration-150 group-hover/reorder:opacity-100 group-focus-within/reorder:opacity-100
+                "
+              >
+                <span className="k-mono px-1 text-[9.5px] text-[var(--k-t3)]" aria-hidden="true">
+                  {index + 1}
                 </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    disabled={index === 0}
-                    onClick={() => moveBy(index, -1)}
-                    aria-label={`Move ${item.label} earlier`}
-                    title={`Move ${item.label} earlier`}
-                    className="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t3)] transition-colors hover:border-[var(--k-line-strong)] hover:text-[var(--k-t1)] disabled:opacity-30"
-                  >
-                    <ArrowLeft size={11} />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={index === orderedItems.length - 1}
-                    onClick={() => moveBy(index, 1)}
-                    aria-label={`Move ${item.label} later`}
-                    title={`Move ${item.label} later`}
-                    className="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t3)] transition-colors hover:border-[var(--k-line-strong)] hover:text-[var(--k-t1)] disabled:opacity-30"
-                  >
-                    <ArrowRight size={11} />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  disabled={index === 0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    moveBy(index, -1);
+                  }}
+                  aria-label={`Move ${item.label} earlier`}
+                  title={`Move ${item.label} earlier`}
+                  className="flex h-5 w-5 items-center justify-center rounded text-[var(--k-t3)] transition-colors hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)] disabled:opacity-30"
+                >
+                  <ArrowLeft size={10} />
+                </button>
+                <button
+                  type="button"
+                  disabled={index === orderedItems.length - 1}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    moveBy(index, 1);
+                  }}
+                  aria-label={`Move ${item.label} later`}
+                  title={`Move ${item.label} later`}
+                  className="flex h-5 w-5 items-center justify-center rounded text-[var(--k-t3)] transition-colors hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)] disabled:opacity-30"
+                >
+                  <ArrowRight size={10} />
+                </button>
               </div>
             </div>
           );

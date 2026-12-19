@@ -6,7 +6,7 @@ import { rankDues } from '../calc/ageing.js';
 import { istDate } from '../util/time.js';
 import { describeConfig } from '../config.js';
 import { ADVISORS } from '../agents/advisors.js';
-import { estimateCalls } from '../agents/board.js';
+import { Board, estimateCalls } from '../agents/board.js';
 import { buildExtendedRoutes } from './extendedRoutes.js';
 import { buildSourcingRoutes } from '../sourcing/routes.js';
 import { HttpError } from './server.js';
@@ -98,6 +98,28 @@ export function buildRoutes(f) {
     R('POST', '/v1/board/estimate', async ({ body }) => { const ids = board.resolveIds(body.advisors || 'all'); return { advisors: ids, estimatedCalls: estimateCalls(ids), policy: config.costPolicy }; }, { permission: 'board' }),
     R('POST', '/v1/board/run', async ({ user, body }) => { need(body, 'question'); return board.meet({ question: body.question, ids: body.advisors || 'all', evidenceText: String(body.evidence || '').slice(0, 6000), actor: user, confirmedCalls: body.confirmedCalls ?? null }); }, { permission: 'board', limit: { name: 'board', max: 6, windowMs: 60000 } }),
     R('POST', '/v1/board/tasks', async ({ user, body }) => { need(body, 'meeting'); return { proposals: board.toTaskProposals(body.meeting, user) }; }, { permission: 'board' }),
+    R('POST', '/v1/board/minutes', async ({ user, body }) => {
+      need(body, 'meeting');
+      if (!body.meeting || typeof body.meeting !== 'object' || !Array.isArray(body.meeting.advisors)) {
+        throw new HttpError(422, 'INVALID_MEETING', 'meeting must include an advisors array');
+      }
+      const minutes = Board.generateMinutes(body.meeting);
+      audit.append({ actor: user.id, action: 'board.minutes_generated', data: { attendees: minutes.attendees.length, actionItems: minutes.actionItems.length } });
+      return { minutes };
+    }, { permission: 'board' }),
+    R('GET', '/v1/catalog', async () => ({
+      service: 'flux',
+      advisorsCount: ADVISORS.length,
+      advisors: ADVISORS.map(({ id, title, scope }) => ({ id, title, scope })),
+      toolGroups: ['gstin', 'fuel', 'dues', 'measurements', 'construction', 'finance', 'schemes', 'knowledge', 'ocr'],
+      guardrails: [
+        'Zero local ledger arithmetic',
+        'Read-only Zoho Books by default',
+        'Single-use 5-minute approval tokens for writes',
+        'L3 autonomous execution forbidden',
+        'PII redacted before model calls',
+      ],
+    }), { permission: 'briefing:read' }),
 
     R('POST', '/v1/documents/draft', async ({ user, body }) => { need(body, 'instruction'); return docs.draftFromText(body.instruction, user, { docType: body.docType || 'invoice' }); }, { permission: 'documents:draft', limit: AI }),
     R('GET', '/v1/documents', async () => ({ documents: docs.list() }), { permission: 'documents:draft' }),

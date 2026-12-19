@@ -173,9 +173,53 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
     const { width, height } = dimsRef.current;
     ctx.clearRect(0, 0, width, height);
     const particles = particlesRef.current;
+
+    // 1. Silky fluid fiber filaments connecting organic KARM ribbon neighbors
+    const maxLinkDist = Math.max(8, Math.min(width, height) * 0.14);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < particles.length; i += 2) {
+      const a = particles[i];
+      const b = particles[i + 2];
+      const c = particles[i + 5];
+      if (a && b) {
+        const d1 = Math.hypot(b.x - a.x, b.y - a.y);
+        if (d1 < maxLinkDist) {
+          ctx.beginPath();
+          const mx = (a.x + b.x) * 0.5 + (b.y - a.y) * 0.14;
+          const my = (a.y + b.y) * 0.5 - (b.x - a.x) * 0.14;
+          ctx.moveTo(a.x, a.y);
+          ctx.quadraticCurveTo(mx, my, b.x, b.y);
+          ctx.strokeStyle = a.color;
+          ctx.lineWidth = Math.max(0.45, a.radius * 0.55);
+          ctx.globalAlpha = 0.24;
+          ctx.stroke();
+        }
+      }
+      if (a && c) {
+        const d2 = Math.hypot(c.x - a.x, c.y - a.y);
+        if (d2 < maxLinkDist * 1.15) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(c.x, c.y);
+          ctx.strokeStyle = c.color;
+          ctx.lineWidth = Math.max(0.35, a.radius * 0.4);
+          ctx.globalAlpha = 0.14;
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 2. Sculpted micro-dust + luminous edge orbs along KARM silhouette
     for (let i = 0; i < particles.length; i += 1) {
       const p = particles[i];
       if (!p) continue;
+      if (i % 9 === 0) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius * 2.1, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.opacity * 0.14;
+        ctx.fill();
+      }
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.fillStyle = p.color;
@@ -209,7 +253,7 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
     const pointer = pointerRef.current;
     const tiltState = tiltRef.current;
     const { width, height } = dimsRef.current;
-    const influenceRadius = Math.max(24, Math.min(width, height) * 0.44);
+    const influenceRadius = Math.max(26, Math.min(width, height) * 0.46);
     const tiltActive = Math.abs(tiltState.x) > 0.05 || Math.abs(tiltState.y) > 0.05;
 
     let maxMotion = 0;
@@ -226,9 +270,9 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
         const dy = p.y - pointer.y;
         const dist = Math.hypot(dx, dy);
         if (dist > 0.5 && dist < influenceRadius) {
-          const force = (1 - dist / influenceRadius) * 1.45;
-          p.vx += (dx / dist) * force - (dy / dist) * force * 0.28;
-          p.vy += (dy / dist) * force + (dx / dist) * force * 0.28;
+          const force = (1 - dist / influenceRadius) * 1.48;
+          p.vx += (dx / dist) * force - (dy / dist) * force * 0.34;
+          p.vy += (dy / dist) * force + (dx / dist) * force * 0.34;
         }
       }
 

@@ -62,6 +62,7 @@ export const CommandDeckScreen: React.FC = () => {
   const { snapshot, source, refresh, loading, notify } = useWorkspace();
   const { navigate } = useRouter();
   const [cashflowRange, setCashflowRange] = useState<'all' | '6m' | '3m'>('all');
+  const [receivablesRange, setReceivablesRange] = useState<'all' | '90d' | '30d'>('all');
   const [selectedBucket, setSelectedBucket] = useState<string | null>(null);
 
   const overdue = useMemo(
@@ -84,6 +85,24 @@ export const CommandDeckScreen: React.FC = () => {
     if (cashflowRange === '6m') return snapshot.cashflow.slice(-6);
     return snapshot.cashflow;
   }, [cashflowRange, snapshot.cashflow]);
+  const receivablesData = useMemo(() => {
+    if (receivablesRange === 'all') return snapshot.receivables;
+    const maxDays = receivablesRange === '30d' ? 30 : 90;
+    const refMs = Date.now();
+    const bucketColors = new Map(snapshot.receivables.map((r) => [r.name, r.color]));
+    const bucketNames = ['0–30 days', '31–60 days', '61–90 days', '90+ days'];
+    const filtered = openInvoices.filter((inv) => {
+      const parsed = new Date(inv.dueDate).getTime();
+      if (Number.isNaN(parsed)) return true;
+      const days = Math.abs(Math.floor((refMs - parsed) / 86_400_000));
+      return days <= maxDays;
+    });
+    return bucketNames.map((name, i) => ({
+      name,
+      value: filtered.filter((inv) => invoiceAgeingBucket(inv.dueDate, refMs) === name).length,
+      color: bucketColors.get(name) ?? ['#22d3ee', '#a78bfa', '#fbbf68', '#fb7185'][i] ?? '#22d3ee',
+    }));
+  }, [openInvoices, receivablesRange, snapshot.receivables]);
   const bucketFilteredInvoices = useMemo(() => {
     if (!selectedBucket) return overdue;
     const refMs = Date.now();
@@ -447,13 +466,29 @@ export const CommandDeckScreen: React.FC = () => {
               </Chip>
             }
           />
-          <div className="mt-5">
+          <div className="mt-4">
             <DottedArcDonut
-              data={snapshot.receivables}
-              total={inrCompact(snapshot.receivables.reduce((sum, item) => sum + item.value, 0))}
-              caption={`${openInvoices.length} open invoices`}
+              data={receivablesData}
+              total={
+                receivablesRange === 'all'
+                  ? inrCompact(snapshot.receivables.reduce((sum, item) => sum + item.value, 0))
+                  : `${receivablesData.reduce((sum, item) => sum + item.value, 0)} inv`
+              }
+              caption={
+                receivablesRange === 'all'
+                  ? `${openInvoices.length} open invoices`
+                  : `Due window (${receivablesRange})`
+              }
               selectedSegment={selectedBucket}
               onSelectSegment={setSelectedBucket}
+              valueFormatter={(v) => (receivablesRange === 'all' ? inrCompact(v) : `${v} inv`)}
+              timeRanges={[
+                { id: 'all', label: 'All' },
+                { id: '90d', label: '90d' },
+                { id: '30d', label: '30d' },
+              ]}
+              activeRange={receivablesRange}
+              onRangeChange={(id) => setReceivablesRange(id as 'all' | '90d' | '30d')}
             />
           </div>
           <div className="mt-4 flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5">

@@ -332,7 +332,7 @@ export const ProjectsScreen: React.FC = () => {
           items={snapshot.projects.map((p) => ({ ...p, label: p.name }))}
           eyebrow="Site portfolio"
           defaultMode="carousel"
-          height={356}
+          height={316}
           onSelectActive={(project) => navigate('projects', { id: project.id })}
           renderCard={(project) => {
             const status = STATUS_COPY[project.status];

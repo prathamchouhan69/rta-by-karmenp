@@ -230,6 +230,15 @@ test('board: cost shown first, large meetings need confirmation, advisors return
   assert.equal((await call('GET', '/v1/tasks', { token: tok.acct })).body.tasks.length, 0, 'no task exists until approved');
   const a = (await call('POST', `/v1/proposals/${t[0].id}/approve`, { token: tok.acct })).body; assert.equal((await call('POST', `/v1/proposals/${t[0].id}/execute`, { token: tok.acct, body: { token: a.token } })).status, 200);
   assert.equal((await call('GET', '/v1/tasks', { token: tok.acct })).body.tasks.length, 1);
+  const mins = await call('POST', '/v1/board/minutes', { token: tok.acct, body: { meeting: m } });
+  assert.equal(mins.status, 200);
+  assert.equal(mins.body.minutes.attendees.length, 2);
+  assert.equal(mins.body.minutes.actionItems.length, 1);
+  assert.equal((await call('POST', '/v1/board/minutes', { token: tok.acct, body: { meeting: {} } })).status, 422);
+  const cat = await call('GET', '/v1/catalog', { token: tok.view });
+  assert.equal(cat.status, 200);
+  assert.equal(cat.body.advisorsCount, 12);
+  assert.ok(cat.body.toolGroups.includes('gstin') && cat.body.guardrails.length >= 4);
 });
 test('briefing over HTTP: built from Zoho, 13 sections, save and dismiss work, unverifiable sections are named', async () => {
   const { call, tok } = await boot(); const br = await call('POST', '/v1/briefing/run', { token: tok.owner, body: {} }); assert.equal(br.status, 200, JSON.stringify(br.body)); const b = br.body;

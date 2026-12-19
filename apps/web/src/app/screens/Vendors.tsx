@@ -4,6 +4,7 @@ import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
 import { Amount, Button, Chip, PageHeader, Panel, SearchField } from '../ui';
 import { WaitingLoader, RetryStateBanner } from '../../motion/Loaders';
+import { formatAsOfLabel } from '../format';
 
 interface ZohoVendorRow {
   contact_id: string;
@@ -97,7 +98,7 @@ export const VendorsScreen: React.FC = () => {
         meta={
           <>
             <Chip tone="violet" dot>{filtered.length} vendors</Chip>
-            {asOf ? <Chip tone="neutral">As of {asOf.slice(0, 19).replace('T', ' ')}</Chip> : null}
+            {asOf ? <Chip tone="neutral">As of {formatAsOfLabel(asOf)}</Chip> : null}
           </>
         }
         actions={

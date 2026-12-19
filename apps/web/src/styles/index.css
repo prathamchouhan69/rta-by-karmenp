@@ -506,19 +506,33 @@ a {
   background: var(--k-positive-soft);
 }
 .k-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
   background: currentColor;
-  box-shadow: 0 0 10px currentColor;
+  box-shadow:
+    0 0 0 2.5px color-mix(in srgb, currentColor 20%, transparent),
+    0 0 10px color-mix(in srgb, currentColor 55%, transparent);
   flex: none;
 }
 .k-dot-pulse {
   animation: k-dot 2.4s ease-in-out infinite;
 }
 @keyframes k-dot {
-  0%, 100% { opacity: 0.55; transform: scale(0.9); }
-  50% { opacity: 1; transform: scale(1.15); }
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.92);
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, currentColor 16%, transparent),
+      0 0 8px color-mix(in srgb, currentColor 42%, transparent);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+    box-shadow:
+      0 0 0 3.5px color-mix(in srgb, currentColor 28%, transparent),
+      0 0 14px color-mix(in srgb, currentColor 72%, transparent);
+  }
 }
 
 /* Buttons ---------------------------------------------------------------- */
@@ -539,7 +553,7 @@ a {
   line-height: 1.2;
   letter-spacing: 0em;
   word-spacing: 0.05em;
-  transition: background 160ms cubic-bezier(0.2, 1, 0.3, 1), border-color 160ms cubic-bezier(0.2, 1, 0.3, 1), transform 120ms cubic-bezier(0.2, 1, 0.3, 1), color 160ms cubic-bezier(0.2, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.2, 1, 0.3, 1);
+  transition: background 180ms cubic-bezier(0.22, 1.22, 0.36, 1), border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms cubic-bezier(0.22, 1.28, 0.36, 1), color 160ms ease, box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
   white-space: nowrap;
   position: relative;
   overflow: hidden;
@@ -548,19 +562,20 @@ a {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(255,255,255,0.08), transparent 50%);
+  background: linear-gradient(135deg, rgba(255,255,255,0.11), transparent 55%);
   opacity: 0;
-  transition: opacity 160ms cubic-bezier(0.2, 1, 0.3, 1);
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.k-btn:hover {
+.k-btn:hover:not(:disabled) {
   background: var(--k-raised);
   border-color: var(--k-line-strong);
+  transform: translateY(-1px);
 }
 .k-btn:hover::before {
   opacity: 1;
 }
 .k-btn:active:not(:disabled) {
-  transform: scale(0.975);
+  transform: translateY(0) scale(0.965);
 }
 .k-btn:disabled {
   opacity: 0.45;
@@ -570,6 +585,32 @@ a {
   outline: 2px solid var(--k-cyan);
   outline-offset: 2px;
 }
+
+/* Video 01: Kinetic dual-layer split-text vertical slide */
+.k-btn-kinetic {
+  position: relative;
+  display: inline-grid;
+  overflow: hidden;
+  line-height: 1.25;
+}
+.k-btn-face {
+  grid-area: 1 / 1;
+  display: inline-block;
+  transition: transform 280ms cubic-bezier(0.22, 1.18, 0.36, 1), opacity 200ms ease;
+  will-change: transform;
+}
+.k-btn-face-alt {
+  transform: translateY(118%);
+  opacity: 0.96;
+}
+.k-btn:not(:disabled):hover .k-btn-face:not(.k-btn-face-alt),
+.k-btn:not(:disabled):focus-visible .k-btn-face:not(.k-btn-face-alt) {
+  transform: translateY(-118%);
+}
+.k-btn:not(:disabled):hover .k-btn-face-alt,
+.k-btn:not(:disabled):focus-visible .k-btn-face-alt {
+  transform: translateY(0);
+}
 .k-btn-primary {
   background: linear-gradient(135deg, var(--k-cyan), var(--k-cyan-deep));
   border-color: transparent;
@@ -578,17 +619,17 @@ a {
   letter-spacing: -0.004em;
   box-shadow: 0 4px 24px color-mix(in srgb, var(--k-cyan) 35%, transparent);
 }
-.k-btn-primary:hover {
+.k-btn-primary:hover:not(:disabled) {
   background: linear-gradient(135deg, color-mix(in srgb, var(--k-cyan) 88%, white), var(--k-cyan));
-  box-shadow: 0 6px 32px color-mix(in srgb, var(--k-cyan) 45%, transparent);
+  box-shadow: 0 8px 32px color-mix(in srgb, var(--k-cyan) 48%, transparent);
 }
 [data-theme='studio'] .k-btn-primary,
 [data-theme='day'] .k-btn-primary {
   background: linear-gradient(135deg, var(--k-violet), var(--k-violet-deep));
   color: #fff;
 }
-[data-theme='studio'] .k-btn-primary:hover,
-[data-theme='day'] .k-btn-primary:hover {
+[data-theme='studio'] .k-btn-primary:hover:not(:disabled),
+[data-theme='day'] .k-btn-primary:hover:not(:disabled) {
   background: linear-gradient(135deg, color-mix(in srgb, var(--k-violet) 88%, white), var(--k-violet));
 }
 .k-btn-violet {
@@ -606,7 +647,7 @@ a {
   border-color: transparent;
   color: var(--k-t2);
 }
-.k-btn-ghost:hover {
+.k-btn-ghost:hover:not(:disabled) {
   background: var(--k-inset);
   color: var(--k-t1);
 }
@@ -1575,6 +1616,7 @@ a {
   animation: none !important;
 }
 .reduce-motion .k-btn,
+.reduce-motion .k-btn-face,
 .reduce-motion .k-icon-btn,
 .reduce-motion .k-toggle-track,
 .reduce-motion .k-toggle-track::after,
@@ -1584,6 +1626,14 @@ a {
 .reduce-motion .k-radio-dot::after,
 .reduce-motion .k-select {
   transition-duration: 0.001ms !important;
+}
+.reduce-motion .k-btn:not(:disabled):hover .k-btn-face:not(.k-btn-face-alt),
+.reduce-motion .k-btn:not(:disabled):focus-visible .k-btn-face:not(.k-btn-face-alt) {
+  transform: none !important;
+}
+.reduce-motion .k-btn:not(:disabled):hover .k-btn-face-alt,
+.reduce-motion .k-btn:not(:disabled):focus-visible .k-btn-face-alt {
+  transform: translateY(118%) !important;
 }
 .reduce-motion .k-btn:active,
 .reduce-motion .k-icon-btn:active {

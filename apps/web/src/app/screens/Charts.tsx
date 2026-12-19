@@ -288,16 +288,36 @@ export const ChartsScreen: React.FC = () => {
 
     if (preset.id === 'line-tubes' || preset.id === 'area-flow' || preset.id === 'stream-band' || preset.id === 'control-chart' || preset.id === 'pareto-curve') {
       const pts = scaleLineCoordinates(rawVals, 360, 118, 14, 14);
-      const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const isStepped = preset.id === 'stream-band' || preset.id === 'pareto-curve';
+      const stepPts: string[] = [];
+      pts.forEach((p, idx) => {
+        if (idx === 0) {
+          stepPts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+        } else {
+          const prev = pts[idx - 1];
+          if (prev) {
+            stepPts.push(`${p.x.toFixed(1)},${prev.y.toFixed(1)}`);
+          }
+          stepPts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+        }
+      });
+      const poly = (isStepped ? stepPts : pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)).join(' ');
       const area = pts.length ? `14,108 ${poly} ${pts[pts.length - 1].x.toFixed(1)},108` : '';
       const areaGradId = `line-area-${preset.id}`;
       return (
         <svg viewBox="0 0 360 120" className="h-[120px] w-full" role="img" aria-label={preset.title}>
           <defs>
             <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--k-cyan)" stopOpacity="0.26" />
-              <stop offset="100%" stopColor="var(--k-cyan)" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="var(--k-cyan)" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="var(--k-cyan)" stopOpacity="0.01" />
             </linearGradient>
+            <filter id={`line-glow-${preset.id}`} x="-10%" y="-20%" width="120%" height="140%">
+              <feGaussianBlur stdDeviation="2.2" result="coloredBlur" />
+              <feMerge>
+                <feMergeNode in="coloredBlur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
           </defs>
           {preset.id === 'control-chart' ? (
             <>
@@ -309,14 +329,22 @@ export const ChartsScreen: React.FC = () => {
             <polygon points={area} fill={`url(#${areaGradId})`} />
           ) : null}
           {pts.length > 1 ? (
-            <polyline fill="none" stroke="var(--k-cyan)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" points={poly} />
+            <polyline
+              fill="none"
+              stroke="var(--k-cyan)"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              filter={`url(#line-glow-${preset.id})`}
+              points={poly}
+            />
           ) : null}
           {pts.map((p, i) => (
             <circle
               key={rows[i].id}
               cx={p.x}
               cy={p.y}
-              r={active === i ? 5.5 : 3.4}
+              r={active === i ? 5.5 : 3.2}
               fill={rows[i].color}
               stroke="var(--k-bg)"
               strokeWidth="1.2"
@@ -474,8 +502,8 @@ export const ChartsScreen: React.FC = () => {
         <defs>
           {rows.map((row, i) => (
             <linearGradient key={row.id} id={`bar-grad-${preset.id}-${i}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={row.color} stopOpacity="0.96" />
-              <stop offset="100%" stopColor={row.color} stopOpacity="0.38" />
+              <stop offset="0%" stopColor={row.color} stopOpacity="0.72" />
+              <stop offset="100%" stopColor={row.color} stopOpacity="0.1" />
             </linearGradient>
           ))}
         </defs>
@@ -497,9 +525,19 @@ export const ChartsScreen: React.FC = () => {
                 y={y}
                 width={w}
                 height={h}
-                rx={5}
+                rx={4}
                 fill={`url(#bar-grad-${preset.id}-${i})`}
-                opacity={active === null || active === i ? 0.95 : 0.35}
+                opacity={active === null || active === i ? 0.96 : 0.32}
+              />
+              <line
+                x1={x + 1}
+                y1={y + 0.75}
+                x2={Math.max(x + 1, x + w - 1)}
+                y2={y + 0.75}
+                stroke={row.color}
+                strokeWidth="2"
+                strokeLinecap="round"
+                opacity={active === null || active === i ? 1 : 0.35}
               />
             </g>
           );
@@ -545,14 +583,16 @@ export const ChartsScreen: React.FC = () => {
             unit: 'records',
             detail: `${snapshot.invoices.filter((i) => i.status === 'overdue').length} overdue in ledger`,
             tone: 'cyan' as const,
+            kind: 'matrix' as const,
           },
           {
             id: 'bills',
-            label: 'Vendor bills',
-            value: String(snapshot.bills.length),
-            unit: 'bills',
-            detail: `${snapshot.cashflow.length} months cashflow series`,
+            label: 'Statutory gates',
+            value: `${snapshot.gates.length}`,
+            unit: '30d watch',
+            detail: `${snapshot.gates.filter((g) => g.severity === 'critical').length} critical · ${snapshot.bills.length} vendor bills`,
             tone: 'violet' as const,
+            kind: 'ticks' as const,
           },
           {
             id: 'sites',
@@ -561,28 +601,121 @@ export const ChartsScreen: React.FC = () => {
             unit: 'sites',
             detail: `${snapshot.projects.reduce((s, p) => s + p.milestones.length, 0)} tracked milestones`,
             tone: 'amber' as const,
+            kind: 'traces' as const,
           },
           {
             id: 'fleet',
             label: 'Fleet telemetry',
             value: String(snapshot.fleet.filter((u) => u.status !== 'maintenance').length),
-            unit: 'active units',
+            unit: 'live units',
             detail: `${snapshot.dispatches.length} dispatch challans today`,
             tone: 'sage' as const,
+            kind: 'fleet' as const,
           },
         ]}
-        renderCard={(card) => (
-          <Panel className="h-full p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="k-label">{card.label}</span>
-              <span className="k-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: toneVar(card.tone) }}>
-                {card.unit}
-              </span>
-            </div>
-            <div className="mt-2 k-number-hero text-[26px] text-[var(--k-t1)]">{card.value}</div>
-            <div className="mt-1.5 text-[11px] k-faint">{card.detail}</div>
-          </Panel>
-        )}
+        renderCard={(card) => {
+          const accent = toneVar(card.tone);
+          return (
+            <Panel className="flex h-full flex-col justify-between p-4">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="k-label">{card.label}</span>
+                  <span className="k-mono pr-12 text-[10px] uppercase tracking-[0.12em]" style={{ color: accent }}>
+                    {card.unit}
+                  </span>
+                </div>
+                <div className="mt-2 k-number-hero text-[26px] text-[var(--k-t1)]">{card.value}</div>
+                <div className="mt-1 text-[11px] k-faint">{card.detail}</div>
+              </div>
+
+              {card.kind === 'matrix' ? (
+                <div className="mt-3 grid grid-cols-10 gap-1" aria-hidden="true">
+                  {Array.from({ length: 20 }).map((_, idx) => {
+                    const inv = snapshot.invoices[idx % Math.max(1, snapshot.invoices.length)];
+                    const isOverdue = inv?.status === 'overdue';
+                    const isActive = idx < snapshot.invoices.length;
+                    return (
+                      <span
+                        key={idx}
+                        className="h-2 rounded-[2px]"
+                        style={{
+                          background: isActive
+                            ? isOverdue
+                              ? 'var(--k-amber)'
+                              : 'var(--k-cyan)'
+                            : 'var(--k-inset)',
+                          opacity: isActive ? (isOverdue ? 0.92 : 0.68) : 0.6,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {card.kind === 'ticks' ? (
+                <div className="mt-3 flex h-4 items-end gap-[2px]" aria-hidden="true">
+                  {Array.from({ length: 24 }).map((_, idx) => {
+                    const gate = snapshot.gates[idx];
+                    const barColor =
+                      gate?.severity === 'critical'
+                        ? 'var(--k-rose)'
+                        : gate?.severity === 'warning'
+                          ? 'var(--k-amber)'
+                          : 'var(--k-violet)';
+                    return (
+                      <span
+                        key={idx}
+                        className="flex-1 rounded-[1.5px]"
+                        style={{
+                          height: gate ? '100%' : '72%',
+                          background: barColor,
+                          opacity: gate ? 0.95 : 0.28,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {card.kind === 'traces' ? (
+                <div className="mt-3 space-y-1.5">
+                  {snapshot.projects.slice(0, 3).map((proj) => (
+                    <div key={proj.id} className="flex items-center gap-2 k-mono text-[10px]">
+                      <span className="w-16 truncate text-[var(--k-t2)]">{proj.code}</span>
+                      <div className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--k-inset)]">
+                        <div
+                          className="h-full rounded-full"
+                          style={{ width: `${Math.min(100, Math.max(8, proj.progress))}%`, background: accent }}
+                        />
+                      </div>
+                      <span className="w-7 text-right text-[var(--k-t3)]">{proj.progress}%</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {card.kind === 'fleet' ? (
+                <div className="mt-3 space-y-1.5">
+                  {snapshot.fleet.slice(0, 3).map((unit) => (
+                    <div key={unit.id} className="flex items-center gap-2 k-mono text-[10px]">
+                      <span className="w-20 truncate text-[var(--k-t2)]">{unit.plate}</span>
+                      <div className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--k-inset)]">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${Math.min(100, Math.max(8, unit.utilisation))}%`,
+                            background: unit.status === 'maintenance' ? 'var(--k-rose)' : accent,
+                          }}
+                        />
+                      </div>
+                      <span className="w-7 text-right text-[var(--k-t3)]">{unit.utilisation}%</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </Panel>
+          );
+        }}
       />
 
       {/* Category Filter Strip */}

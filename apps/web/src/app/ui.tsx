@@ -101,6 +101,38 @@ export const Chip: React.FC<{
   </span>
 );
 
+function renderKineticContent(children: React.ReactNode): React.ReactNode {
+  if (typeof children === 'string' || typeof children === 'number') {
+    const text = String(children);
+    if (!text.trim()) return children;
+    return (
+      <span className="k-btn-kinetic">
+        <span className="k-btn-face">{text}</span>
+        <span className="k-btn-face k-btn-face-alt" aria-hidden="true">
+          {text}
+        </span>
+      </span>
+    );
+  }
+  if (Array.isArray(children)) {
+    return children.map((child, idx) => {
+      if ((typeof child === 'string' || typeof child === 'number') && String(child).trim().length > 0) {
+        const text = String(child);
+        return (
+          <span key={`kt-${idx}`} className="k-btn-kinetic">
+            <span className="k-btn-face">{text}</span>
+            <span className="k-btn-face k-btn-face-alt" aria-hidden="true">
+              {text}
+            </span>
+          </span>
+        );
+      }
+      return child;
+    });
+  }
+  return children;
+}
+
 export const Button: React.FC<
   React.ButtonHTMLAttributes<HTMLButtonElement> & {
     variant?: 'default' | 'primary' | 'violet' | 'ghost';
@@ -118,7 +150,7 @@ export const Button: React.FC<
     )}
     {...rest}
   >
-    {children}
+    {renderKineticContent(children)}
   </button>
 );
 
@@ -497,8 +529,16 @@ export const Tabs: React.FC<{
   active: string;
   onChange: (id: string) => void;
   className?: string;
-}> = ({ items, active, onChange, className }) => (
-  <div className={cx('k-inset flex items-center gap-1 overflow-x-auto p-1 k-hide-scroll', className)} role="tablist">
+  wrap?: boolean;
+}> = ({ items, active, onChange, className, wrap = false }) => (
+  <div
+    className={cx(
+      'k-inset flex items-center gap-1 p-1',
+      wrap ? 'flex-wrap' : 'overflow-x-auto k-hide-scroll',
+      className,
+    )}
+    role="tablist"
+  >
     {items.map((item) => (
       <button
         key={item.id}

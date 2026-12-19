@@ -11,58 +11,73 @@ export interface KarmParticleLoaderProps {
   label?: string;
 }
 
-interface LoaderDot {
-  hx: number;
-  hy: number;
-  phase: number;
-  amp: number;
-  r: number;
+interface OrbitalParticle {
+  t: number;
+  ribbon: number;
+  speed: number;
+  spread: number;
+  radius: number;
   color: string;
+  baseAlpha: number;
 }
 
-const TONE_PALETTE: Record<'cyan' | 'violet' | 'amber', readonly [string, string, string]> = {
-  cyan: ['#22d3ee', '#818cf8', '#a78bfa'],
-  violet: ['#a78bfa', '#22d3ee', '#fbbf68'],
-  amber: ['#fbbf68', '#22d3ee', '#a78bfa'],
+const TONE_PALETTE: Record<'cyan' | 'violet' | 'amber', readonly [string, string, string, string]> = {
+  cyan: ['#22d3ee', '#fbbf68', '#818cf8', '#a78bfa'],
+  violet: ['#a78bfa', '#22d3ee', '#fbbf68', '#c4b5fd'],
+  amber: ['#fbbf68', '#f59e0b', '#22d3ee', '#a78bfa'],
 };
 
-function buildKarmLoaderDots(size: number, tone: 'cyan' | 'violet' | 'amber'): LoaderDot[] {
-  const palette = TONE_PALETTE[tone];
-  const scale = size / 100;
-  const strokes: Array<{ x1: number; y1: number; x2: number; y2: number; count: number }> = [
-    { x1: 27, y1: 20, x2: 27, y2: 80, count: 10 },
-    { x1: 27, y1: 50, x2: 73, y2: 22, count: 9 },
-    { x1: 44, y1: 43, x2: 73, y2: 78, count: 8 },
-  ];
-
-  const dots: LoaderDot[] = [];
-  let idx = 0;
-
-  for (const stroke of strokes) {
-    for (let step = 0; step <= stroke.count; step += 1) {
-      const t = step / stroke.count;
-      const hx = (stroke.x1 + (stroke.x2 - stroke.x1) * t) * scale;
-      const hy = (stroke.y1 + (stroke.y2 - stroke.y1) * t) * scale;
-      const color = palette[idx % palette.length] ?? '#22d3ee';
-      dots.push({
-        hx,
-        hy,
-        phase: idx * 0.42,
-        amp: Math.max(0.9, size * 0.048),
-        r: Math.max(1.05, size * 0.044) * (step === 0 || step === stroke.count ? 1.15 : 0.92),
-        color,
-      });
-      idx += 1;
-    }
+function karmKnotPoint(ribbon: number, angle: number, r: number, tNorm: number): { x: number; y: number; z: number } {
+  // 3 braided cosmic orbital ribbons coalescing around KARM's K-diagonal and spine
+  if (ribbon === 0) {
+    // Vertical spine wave
+    const u = Math.sin(angle);
+    return {
+      x: -r * 0.36 + Math.sin(angle * 2) * r * 0.14,
+      y: u * r * 0.82,
+      z: Math.cos(angle) * r * 0.45,
+    };
   }
+  if (ribbon === 1) {
+    // Swept ribbon infinity orbit matching cosmic amber/cyan loading swirl
+    const x = Math.cos(angle) * r * 0.88;
+    const y = Math.sin(angle * 2) * r * 0.48 - Math.cos(angle) * r * 0.14;
+    const z = Math.sin(angle) * r * 0.72;
+    return { x, y, z };
+  }
+  // Third tilted K-diagonal ribbon
+  const c = Math.cos(angle + tNorm);
+  const s = Math.sin(angle + tNorm);
+  return {
+    x: c * r * 0.76 + s * r * 0.18,
+    y: -c * r * 0.42 + s * r * 0.64,
+    z: Math.cos(angle * 2) * r * 0.52,
+  };
+}
 
-  return dots;
+function buildParticles(size: number, tone: 'cyan' | 'violet' | 'amber'): OrbitalParticle[] {
+  const palette = TONE_PALETTE[tone];
+  const count = size >= 44 ? 64 : size >= 28 ? 42 : 28;
+  const particles: OrbitalParticle[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const ribbon = i % 3;
+    particles.push({
+      t: (i / count) * Math.PI * 2,
+      ribbon,
+      speed: (0.022 + (i % 5) * 0.005) * (ribbon === 2 ? -1 : 1),
+      spread: ((i * 7) % 11) / 11 - 0.5,
+      radius: Math.max(0.8, size * (i % 4 === 0 ? 0.048 : 0.032)),
+      color: palette[i % palette.length] ?? '#fbbf68',
+      baseAlpha: 0.45 + ((i * 3) % 7) * 0.08,
+    });
+  }
+  return particles;
 }
 
 export const KarmParticleLoader: React.FC<KarmParticleLoaderProps> = ({
   active = true,
-  size = 22,
-  tone = 'cyan',
+  size = 24,
+  tone = 'amber',
   className = '',
   label,
 }) => {
@@ -86,39 +101,75 @@ export const KarmParticleLoader: React.FC<KarmParticleLoaderProps> = ({
     canvas.height = Math.max(1, Math.round(size * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const dots = buildKarmLoaderDots(size, tone);
+    const cx = size / 2;
+    const cy = size / 2;
+    const orbitR = size * 0.42;
+    const particles = buildParticles(size, tone);
     const shouldAnimate =
       active &&
       !reducedMotion &&
       !still &&
       !(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-    const draw = (timeMs: number, animateFrame: boolean) => {
+    const drawFrame = (timeMs: number, animate: boolean) => {
       ctx.clearRect(0, 0, size, size);
-      const t = timeMs * 0.0055;
-      for (let i = 0; i < dots.length; i += 1) {
-        const d = dots[i];
-        if (!d) continue;
-        const offsetX = animateFrame ? Math.cos(t + d.phase) * d.amp : 0;
-        const offsetY = animateFrame ? Math.sin(t * 1.18 + d.phase) * d.amp : 0;
-        const alpha = animateFrame ? 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.35 + d.phase)) : 0.92;
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = d.color;
+      const t = timeMs * 0.0018;
+
+      // Subtle core luminescence (amber / cyan / violet blend matching Video 13)
+      const coreGlow = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, size * 0.48);
+      if (tone === 'amber') {
+        coreGlow.addColorStop(0, 'rgba(251, 191, 104, 0.28)');
+        coreGlow.addColorStop(0.55, 'rgba(34, 211, 238, 0.08)');
+      } else if (tone === 'violet') {
+        coreGlow.addColorStop(0, 'rgba(167, 139, 250, 0.28)');
+        coreGlow.addColorStop(0.55, 'rgba(251, 191, 104, 0.08)');
+      } else {
+        coreGlow.addColorStop(0, 'rgba(34, 211, 238, 0.28)');
+        coreGlow.addColorStop(0.55, 'rgba(251, 191, 104, 0.08)');
+      }
+      coreGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = coreGlow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Depth-sorted swirling ribbon particles
+      const projected = particles.map((p, idx) => {
+        const angle = p.t + (animate ? t * (1 + p.ribbon * 0.25) * (p.ribbon === 2 ? -1 : 1) : 0);
+        const pos = karmKnotPoint(p.ribbon, angle, orbitR, animate ? t * 0.35 : 0);
+        const depth = (pos.z + orbitR) / (orbitR * 2);
+        const px = cx + pos.x + p.spread * size * 0.06;
+        const py = cy + pos.y + Math.cos(angle * 3 + idx) * size * 0.025;
+        return {
+          px,
+          py,
+          z: pos.z,
+          r: p.radius * (0.65 + depth * 0.65),
+          alpha: Math.min(1, p.baseAlpha * (0.45 + depth * 0.68)),
+          color: p.color,
+        };
+      });
+
+      projected.sort((a, b) => a.z - b.z);
+
+      for (const pt of projected) {
+        ctx.globalAlpha = pt.alpha;
+        ctx.fillStyle = pt.color;
         ctx.beginPath();
-        ctx.arc(d.hx + offsetX, d.hy + offsetY, d.r, 0, Math.PI * 2);
+        ctx.arc(pt.px, pt.py, pt.r, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
     };
 
     if (!shouldAnimate) {
-      draw(0, false);
+      drawFrame(0, false);
       return;
     }
 
     let rafId = 0;
     const tick = (now: number) => {
-      draw(now, true);
+      drawFrame(now, true);
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);

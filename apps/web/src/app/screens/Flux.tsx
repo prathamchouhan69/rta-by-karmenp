@@ -41,6 +41,9 @@ import { SuppliersDocsDashboardPanel } from '../components/sourcing/SuppliersDoc
 import { FluxCommandCenter, type CommandCenterSection } from '../components/command-center/FluxCommandCenter';
 import { AiResearchLabPanel } from '../components/ai-suite/AiResearchLabPanel';
 import { MapsAndGroundingPanel } from '../components/ai-suite/MapsAndGroundingPanel';
+import { AdvisoryBoardPanel } from '../components/flux/AdvisoryBoardPanel';
+import { FluxOpsToolsPanel } from '../components/flux/FluxOpsToolsPanel';
+import { BriefingAuditPanel } from '../components/flux/BriefingAuditPanel';
 import { KarmParticleLoader } from '../../motion/KarmParticleLoader';
 import {
   calculateLandedCost,
@@ -78,7 +81,7 @@ const CONFIDENCE_TONE = {
 } as const;
 
 type SourcingSubTab = 'search' | 'enquiries' | 'database' | 'suppliers' | 'dashboard';
-type FluxTab = CommandCenterSection | 'chat' | 'ai-lab' | 'maps-search' | SourcingSubTab;
+type FluxTab = CommandCenterSection | 'chat' | 'board' | 'ops-tools' | 'briefing-audit' | 'ai-lab' | 'maps-search' | SourcingSubTab;
 
 const COMMAND_CENTER_SECTIONS: CommandCenterSection[] = [
   'overview',
@@ -118,6 +121,22 @@ export const FluxScreen: React.FC = () => {
   const [selectedEnquiryId, setSelectedEnquiryId] = useState<string | null>(null);
   const [searchSeed, setSearchSeed] = useState<Partial<SearchFormInput> | undefined>(undefined);
   const [searchSeedKey, setSearchSeedKey] = useState(0);
+  const [fluxAuditRows, setFluxAuditRows] = useState<Array<{ timestamp: string; actor: string; action: string; summary: string }>>([]);
+
+  const appendFluxAudit = useCallback(
+    (action: string, summary: string) => {
+      setFluxAuditRows((prev) => [
+        ...prev,
+        {
+          timestamp: `${timeStamp()} IST`,
+          actor: snapshot.operator || 'owner',
+          action,
+          summary,
+        },
+      ]);
+    },
+    [snapshot.operator],
+  );
 
   const refreshSourcingOverview = useCallback(async () => {
     if (!isServerBacked) {
@@ -909,6 +928,9 @@ export const FluxScreen: React.FC = () => {
     { id: 'outreach', label: 'Outreach' },
     { id: 'meetings', label: 'Meetings & AI' },
     { id: 'reviews', label: 'Reviews & Memory' },
+    { id: 'board', label: 'Advisory Board', count: 12 },
+    { id: 'ops-tools', label: 'Ops Tools' },
+    { id: 'briefing-audit', label: 'Briefing & Audit' },
     { id: 'chat', label: 'Flux Chat' },
     { id: 'ai-lab', label: 'AI Lab' },
     { id: 'maps-search', label: 'Maps & Search' },
@@ -934,36 +956,39 @@ export const FluxScreen: React.FC = () => {
         }
         description="Strategic annual-to-daily planning, dynamic sales recovery, verified account intelligence, personalised outreach with human approval, and adaptive reviews."
         actions={
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {isSourcingTab ? (
-              <Button onClick={() => void refreshSourcingOverview()} disabled={loadingOverview}>
-                <RefreshCw size={14} className={loadingOverview ? 'animate-spin' : ''} /> Sync Sourcing
+              <Button size="sm" onClick={() => void refreshSourcingOverview()} disabled={loadingOverview}>
+                <RefreshCw size={13} className={loadingOverview ? 'animate-spin' : ''} /> Sync Sourcing
               </Button>
             ) : null}
             {activeTab === 'chat' ? (
-              <Button onClick={() => clearConversation()}>
-                <Eraser size={14} /> Clear thread
+              <Button size="sm" onClick={() => clearConversation()}>
+                <Eraser size={13} /> Clear thread
               </Button>
             ) : null}
             <Button
+              size="sm"
               variant="default"
-              onClick={() => setActiveTab('research')}
-              className="whitespace-nowrap shrink-0"
+              onClick={() => setActiveTab('board')}
+              className="whitespace-nowrap"
             >
-              Research Target
+              Advisory Board
             </Button>
             <Button
+              size="sm"
               variant="primary"
               onClick={() => setActiveTab('outreach')}
-              className="whitespace-nowrap shrink-0"
+              className="whitespace-nowrap"
             >
-              <Sparkles size={14} /> Outreach Studio
+              <Sparkles size={13} /> Outreach Studio
             </Button>
           </div>
         }
       />
 
       <Tabs
+        wrap
         items={topTabItems}
         active={topActiveId}
         onChange={(id) => {
@@ -1008,6 +1033,26 @@ export const FluxScreen: React.FC = () => {
         />
       ) : null}
 
+      {activeTab === 'board' ? (
+        <AdvisoryBoardPanel notify={notify} onQueueAudit={appendFluxAudit} />
+      ) : null}
+
+      {activeTab === 'ops-tools' ? (
+        <FluxOpsToolsPanel onQueueAudit={appendFluxAudit} />
+      ) : null}
+
+      {activeTab === 'briefing-audit' ? (
+        <BriefingAuditPanel
+          operator={snapshot.operator}
+          invoiceCount={snapshot.invoices.length}
+          gateCount={snapshot.gates.length}
+          projectCount={snapshot.projects.length}
+          enquiryCount={overview.enquiries.length}
+          extraAuditRows={fluxAuditRows}
+          notify={notify}
+        />
+      ) : null}
+
       {activeTab === 'ai-lab' ? <AiResearchLabPanel notify={notify} /> : null}
 
       {activeTab === 'maps-search' ? <MapsAndGroundingPanel notify={notify} /> : null}
@@ -1024,7 +1069,7 @@ export const FluxScreen: React.FC = () => {
                 <div>
                   <div className="text-[13px] font-bold tracking-[-0.01em] text-[var(--k-t1)]">Flux operating &amp; sourcing layer</div>
                   <div className="mt-0.5 flex items-center gap-1.5 text-[11px] k-faint">
-                    <span className="k-dot k-dot-pulse text-[var(--k-cyan)]" /> reading {snapshot.invoices.length} invoices · {snapshot.gates.length} gates · {overview.enquiries.length} sourcing enquiries
+                    <span className="k-dot k-dot-pulse text-[var(--k-cyan)]" /> reading {snapshot.invoices.length} invoices · {snapshot.gates.length} gates · {overview.enquiries.length} sourcing {overview.enquiries.length === 1 ? 'enquiry' : 'enquiries'}
                   </div>
                 </div>
               </div>

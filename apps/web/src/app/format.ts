@@ -71,6 +71,15 @@ export function timeStamp(date = new Date()): string {
   }).format(date);
 }
 
+/** Formats ISO timestamps as YYYY-MM-DD HH:MM:SS without mangling human labels like "04:24 IST". */
+export function formatAsOfLabel(value: string): string {
+  const trimmed = String(value ?? '').trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+    return trimmed.slice(0, 19).replace('T', ' ');
+  }
+  return trimmed;
+}
+
 export function initials(name: string): string {
   return name
     .split(/\s+/)

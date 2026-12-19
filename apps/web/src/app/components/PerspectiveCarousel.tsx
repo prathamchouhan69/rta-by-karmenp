@@ -176,11 +176,12 @@ export function PerspectiveCarousel<T extends CarouselItem>({
 
               if (!visible) return null;
 
-              const translateX = offset * 175;
-              const translateZ = -abs * 115;
-              const rotateY = flatMotion ? 0 : Math.max(-18, Math.min(18, offset * -11));
-              const scale = isActive ? 1 : Math.max(0.76, 1 - abs * 0.12);
-              const opacity = isActive ? 1 : abs === 1 ? 0.72 : 0.38;
+              const translateX = offset * 188;
+              const translateY = Math.pow(abs, 1.35) * 14;
+              const translateZ = -abs * 125;
+              const rotateY = flatMotion ? 0 : Math.max(-24, Math.min(24, offset * -14));
+              const scale = isActive ? 1 : Math.max(0.72, 1 - abs * 0.14);
+              const opacity = isActive ? 1 : abs === 1 ? 0.44 : 0.2;
 
               return (
                 <div
@@ -197,22 +198,26 @@ export function PerspectiveCarousel<T extends CarouselItem>({
                     width: 'min(100%, 420px)',
                     zIndex: 20 - Math.round(abs),
                     opacity,
-                    cursor: isActive ? 'pointer' : 'pointer',
+                    cursor: 'pointer',
+                    filter: !isActive && !flatMotion ? 'blur(0.5px)' : undefined,
                     transform: flatMotion
                       ? 'translate(-50%, -50%)'
-                      : `translate3d(-50%, -50%, 0) translateX(${translateX}px) translateZ(${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
+                      : `translate3d(-50%, -50%, 0) translateX(${translateX}px) translateY(${translateY}px) translateZ(${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
                     transition: flatMotion
                       ? 'none'
-                      : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease',
+                      : 'transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease',
                   }}
                 >
                   <div
                     className={cx(
-                      'rounded-[22px] transition-shadow',
+                      'overflow-hidden rounded-[22px] transition-shadow',
                       isActive
-                        ? 'ring-2 ring-[var(--k-cyan)]/75 shadow-[0_18px_46px_rgba(34,211,238,0.14)]'
-                        : 'pointer-events-none opacity-95',
+                        ? 'ring-2 ring-[var(--k-cyan)]/75 shadow-[0_24px_60px_rgba(0,0,0,0.65)]'
+                        : 'pointer-events-none shadow-[0_12px_30px_rgba(0,0,0,0.45)]',
                     )}
+                    style={{
+                      background: 'var(--k-panel-solid)',
+                    }}
                   >
                     {renderCard(item, isActive, idx)}
                   </div>
@@ -221,55 +226,67 @@ export function PerspectiveCarousel<T extends CarouselItem>({
             })}
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--k-line)] pt-3">
-            <div className="flex items-center gap-2">
+          {/* Centered index readout + capsule pagination matching Videos 08 & 14 */}
+          <div className="mt-2 flex flex-col items-center gap-3 border-t border-[var(--k-line)] pt-4">
+            <div className="text-center leading-none">
+              <div className="k-number-hero text-[30px] text-[var(--k-t1)]">
+                {String(activeIndex + 1).padStart(2, '0')}
+              </div>
+              <div className="mt-1 k-mono text-[10.5px] tracking-[0.12em] text-[var(--k-t3)]">
+                of {String(count).padStart(2, '0')}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => step(-1)}
                 aria-label="Previous item"
-                className="k-icon-btn !h-9 !w-9"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t2)] transition-colors hover:border-[var(--k-cyan)]/45 hover:text-[var(--k-t1)] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
               >
-                <ChevronLeft size={16} />
+                <ChevronLeft size={15} />
               </button>
+
+              <div className="flex items-center gap-1.5 px-1" role="tablist" aria-label="Carousel pagination">
+                {items.map((item, idx) => {
+                  const selected = idx === activeIndex;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      aria-label={`Select ${item.label}`}
+                      onClick={() => setActiveIndex(idx)}
+                      className={cx(
+                        'h-2 rounded-full transition-all',
+                        selected
+                          ? 'w-7 bg-[var(--k-t1)]'
+                          : 'w-2 bg-[var(--k-line-strong)] hover:bg-[var(--k-t3)]',
+                      )}
+                    />
+                  );
+                })}
+              </div>
+
               <button
                 type="button"
                 onClick={() => step(1)}
                 aria-label="Next item"
-                className="k-icon-btn !h-9 !w-9"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t2)] transition-colors hover:border-[var(--k-cyan)]/45 hover:text-[var(--k-t1)] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
               >
-                <ChevronRight size={16} />
+                <ChevronRight size={15} />
               </button>
+
               {activeItem && onSelectActive ? (
                 <button
                   type="button"
                   onClick={() => onSelectActive(activeItem)}
-                  className="ml-1 rounded-xl border border-[var(--k-cyan)]/35 bg-[var(--k-cyan-soft)] px-3 py-1.5 k-mono text-[11px] font-semibold text-[var(--k-cyan)] hover:brightness-110"
+                  className="ml-1 rounded-full border border-[var(--k-cyan)]/35 bg-[var(--k-cyan-soft)] px-3.5 py-1.5 k-mono text-[10.5px] font-semibold text-[var(--k-cyan)] transition-all hover:brightness-110 focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
                 >
                   Open {activeItem.label}
                 </button>
               ) : null}
-            </div>
-
-            <div className="flex items-center gap-1.5" role="tablist" aria-label="Carousel pagination">
-              {items.map((item, idx) => {
-                const selected = idx === activeIndex;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    aria-label={`Select ${item.label}`}
-                    onClick={() => setActiveIndex(idx)}
-                    className={cx(
-                      'h-2 rounded-full transition-all',
-                      selected
-                        ? 'w-6 bg-[var(--k-cyan)]'
-                        : 'w-2 bg-[var(--k-line-strong)] hover:bg-[var(--k-t3)]',
-                    )}
-                  />
-                );
-              })}
             </div>
           </div>
         </div>

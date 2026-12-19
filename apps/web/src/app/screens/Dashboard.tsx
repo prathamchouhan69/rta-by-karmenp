@@ -71,6 +71,7 @@ export const DashboardScreen: React.FC = () => {
   const { snapshot, source, refresh, loading, askFlux, notify } = useWorkspace();
   const { navigate } = useRouter();
   const [period, setPeriod] = useState<'1H' | '24H' | '7D'>('24H');
+  const [steppedLine, setSteppedLine] = useState(true);
   const [fluxPrompt, setFluxPrompt] = useState('');
   const [showAllMatrices, setShowAllMatrices] = useState(false);
   const [page, setPage] = useState(0);
@@ -142,22 +143,46 @@ export const DashboardScreen: React.FC = () => {
             title="Throughput velocity & telemetry"
             subtitle="Real-time vector data streaming across global subnets"
             action={
-              <div className="flex items-center gap-1">
-                {(['1H', '24H', '7D'] as const).map((item) => (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-0.5 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] p-0.5">
                   <button
-                    key={item}
                     type="button"
-                    aria-pressed={period === item}
-                    onClick={() => setPeriod(item)}
-                    className={`rounded-lg px-3 py-1 text-[11px] font-bold transition-colors ${
-                      period === item
-                        ? 'border border-[var(--k-cyan)]/30 bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]'
-                        : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]'
+                    aria-pressed={steppedLine}
+                    onClick={() => setSteppedLine(true)}
+                    className={`rounded-md px-2 py-0.5 text-[10.5px] font-semibold transition-colors ${
+                      steppedLine ? 'bg-[var(--k-panel-solid)] text-[var(--k-t1)]' : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]'
                     }`}
                   >
-                    {item}
+                    Stepped
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    aria-pressed={!steppedLine}
+                    onClick={() => setSteppedLine(false)}
+                    className={`rounded-md px-2 py-0.5 text-[10.5px] font-semibold transition-colors ${
+                      !steppedLine ? 'bg-[var(--k-panel-solid)] text-[var(--k-t1)]' : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]'
+                    }`}
+                  >
+                    Smooth
+                  </button>
+                </div>
+                <div className="flex items-center gap-1">
+                  {(['1H', '24H', '7D'] as const).map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      aria-pressed={period === item}
+                      onClick={() => setPeriod(item)}
+                      className={`rounded-lg px-3 py-1 text-[11px] font-bold transition-colors ${
+                        period === item
+                          ? 'border border-[var(--k-cyan)]/30 bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]'
+                          : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]'
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </div>
               </div>
             }
           />
@@ -165,6 +190,7 @@ export const DashboardScreen: React.FC = () => {
             <CashFlowArea
               data={THROUGHPUT_SERIES[period]}
               height={230}
+              stepped={steppedLine}
             />
           </div>
         </Panel>

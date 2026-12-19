@@ -16,11 +16,12 @@ import { useRouter } from '../router';
 import { useApp } from '../../context/AppContext';
 import { cx } from '../format';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
+import { KarmLogoParticle } from '../components/KarmLogoParticle';
 
 export const LoginScreen: React.FC = () => {
   const { login, loginWithGoogle, enterDemo, error, busy, clearError } = useAuth();
   const { navigate } = useRouter();
-  const { themeMode, setThemeMode } = useApp();
+  const { themeMode, setThemeMode, reducedMotion } = useApp();
   const studio = themeMode === 'studio' || themeMode === 'day';
   const [code, setCode] = useState('');
   const [showCode, setShowCode] = useState(false);
@@ -85,13 +86,18 @@ export const LoginScreen: React.FC = () => {
           <div className="flex items-center gap-3">
             <div
               className={cx(
-                'flex h-10 w-10 items-center justify-center rounded-[13px] border',
+                'flex h-12 w-12 items-center justify-center rounded-[15px] border',
                 studio
                   ? 'border-[#2b1c44]/15 bg-[#241a33]'
                   : 'border-white/10 bg-white/[0.04]',
               )}
+              title="Touch or hover to wake KARM emblem particles"
             >
-              <img src="/karm-symbol-white.png" alt="ṚTA by KARM" className="h-7 w-7 object-contain" />
+              {reducedMotion ? (
+                <img src="/karm-symbol-white.png" alt="ṚTA by KARM" className="h-7 w-7 object-contain" />
+              ) : (
+                <KarmLogoParticle size={44} onInteraction />
+              )}
             </div>
             <div className="leading-none">
               <div className={cx('k-brand text-[16px]', studio ? 'text-[#241a33]' : 'text-[#f6f3ec]')}>

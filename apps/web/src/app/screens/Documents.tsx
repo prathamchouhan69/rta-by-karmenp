@@ -27,7 +27,7 @@ import {
   StatusChip,
   Tabs,
 } from '../ui';
-import { shortDate } from '../format';
+import { formatAsOfLabel, shortDate } from '../format';
 import {
   ZOHO_ACCOUNTING_KINDS,
   ZOHO_ONLY_REPORT_TILES,
@@ -362,7 +362,7 @@ export const DocumentsScreen: React.FC = () => {
               {source === 'live' ? 'Zoho live' : 'Zoho practice'}
             </Chip>
             <Chip tone={fromCache ? 'amber' : 'neutral'}>
-              {fromCache ? `Offline cache · As of ${asOf}` : `As of ${asOf.slice(0, 19).replace('T', ' ')}`}
+              {fromCache ? `Offline cache · As of ${formatAsOfLabel(asOf)}` : `As of ${formatAsOfLabel(asOf)}`}
             </Chip>
             {queueItems.length > 0 ? (
               <Chip tone="amber" dot>
@@ -417,6 +417,12 @@ export const DocumentsScreen: React.FC = () => {
                     if (!isActiveGroup && kindsInGroup[0]) {
                       handleSelectKind(kindsInGroup[0].id);
                     }
+                  }}
+                  onAdd={() => {
+                    if (!isActiveGroup && kindsInGroup[0]) {
+                      handleSelectKind(kindsInGroup[0].id);
+                    }
+                    setEditorOpen(true);
                   }}
                 />
               );
