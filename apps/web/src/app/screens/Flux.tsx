@@ -1034,15 +1034,16 @@ export const FluxScreen: React.FC = () => {
       ) : null}
 
       {activeTab === 'board' ? (
-        <AdvisoryBoardPanel notify={notify} onQueueAudit={appendFluxAudit} />
+        <AdvisoryBoardPanel isServerBacked={isServerBacked} notify={notify} onQueueAudit={appendFluxAudit} />
       ) : null}
 
       {activeTab === 'ops-tools' ? (
-        <FluxOpsToolsPanel onQueueAudit={appendFluxAudit} />
+        <FluxOpsToolsPanel isServerBacked={isServerBacked} onQueueAudit={appendFluxAudit} />
       ) : null}
 
       {activeTab === 'briefing-audit' ? (
         <BriefingAuditPanel
+          isServerBacked={isServerBacked}
           operator={snapshot.operator}
           invoiceCount={snapshot.invoices.length}
           gateCount={snapshot.gates.length}

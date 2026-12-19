@@ -265,6 +265,166 @@ export interface FluxStatus {
   model?: { configured?: boolean; providers?: string[] };
 }
 
+export interface FluxCatalogResponse {
+  service: string;
+  advisorsCount: number;
+  advisors: Array<{ id: string; title: string; scope: string }>;
+  toolGroups: string[];
+  guardrails: string[];
+}
+
+export interface FluxBoardEstimateResponse {
+  advisors: string[];
+  estimatedCalls: number;
+  policy?: Record<string, unknown>;
+}
+
+export interface FluxRawBoardAdvisorRow {
+  id: string;
+  title: string;
+  icon?: string;
+  color?: string;
+  ok: boolean;
+  error?: string;
+  advice?: {
+    priority?: 'High' | 'Medium' | 'Low';
+    confidence?: 'High' | 'Medium' | 'Low';
+    keyObservation?: string;
+    opportunityOrRisk?: string;
+    recommendedAction?: string;
+    expectedImpact?: string;
+    missingDataOrAssumptions?: string;
+    disclaimer?: string;
+  };
+  unsupportedNumbers?: string[];
+  model?: string;
+  latencyMs?: number;
+}
+
+export interface FluxRawBoardMeeting {
+  question: string;
+  advisors: FluxRawBoardAdvisorRow[];
+  synthesis: {
+    conflicts?: string[];
+    tradeoffs?: string[];
+    dissent?: string[];
+    rankedActions?: Array<{
+      action: string;
+      priority: 'High' | 'Medium' | 'Low';
+      advisors: string[];
+    }>;
+    model?: string;
+    error?: string;
+    timestamp?: string;
+  } | null;
+  failed: string[];
+  callsUsed: number;
+  budget?: string;
+  timestamp: string;
+}
+
+export interface FluxBoardMinutesResponse {
+  minutes: {
+    date: string;
+    attendees: Array<{ id: string; title: string; icon?: string }>;
+    agenda: Array<{ topic: string }>;
+    decisions: Array<{ action: string; priority: string; advisors: string[] }>;
+    actionItems: Array<{ id: string; action: string; priority: string; owner: string; dueDate: string | null; status: string }>;
+    conflicts: string[];
+    tradeoffs: string[];
+    dissent: string[];
+  };
+}
+
+export interface FluxGstinResponse {
+  gstin: string;
+  valid: boolean;
+  reasons: string[];
+  state: string;
+  stateName: string | null;
+  pan: string;
+  checksumOk: boolean;
+  note: string;
+}
+
+export interface FluxFuelResponse {
+  ok: boolean;
+  error?: string;
+  estimate?: boolean;
+  litresPerTrip?: number;
+  fuelCost?: number;
+  fuelPlusOther?: number;
+  fuelPerMt?: number;
+  breakEvenFreightPerMt?: number;
+  fuelPerMtKm?: number;
+  variance?: { litres: number; pct: number; flagged: boolean; alertPct: number };
+}
+
+export interface FluxSchemesResponse {
+  ok: boolean;
+  count: number;
+  lastReviewed: string;
+  live: boolean;
+  sourceType: string;
+  schemes: Array<{
+    id: string;
+    title: string;
+    author?: string;
+    year?: string | number;
+    officialUrl: string | null;
+    source?: string;
+    whatItIs?: string | null;
+    confidence?: string;
+  }>;
+  verifyNote?: string;
+  disclaimer?: string;
+}
+
+export interface FluxDailyBriefingSection {
+  id: string;
+  title: string;
+  status: string;
+  items: Array<{ text: string; evidence?: string; daysOverdue?: number; bucket?: string; tone?: string }>;
+  reason?: string;
+  insight?: string;
+  confidence?: string;
+}
+
+export interface FluxDailyBriefingResponse {
+  date: string;
+  generatedAt: string;
+  headline: string;
+  sections: FluxDailyBriefingSection[];
+  unverified: string[];
+  status: string;
+  metrics?: {
+    overdueCount: number;
+    overdueTotal: number;
+    overdueBillsCount: number;
+    upcomingBillsCount: number;
+    verifiedSections: number;
+    partialSections: number;
+    unverifiedSections: number;
+  };
+}
+
+export interface FluxAuditRow {
+  seq: number;
+  ts: string;
+  actor: string;
+  action: string;
+  data?: Record<string, unknown>;
+  prev: string;
+  mac: string;
+}
+
+export interface FluxAuditVerifyResponse {
+  ok: boolean;
+  count: number;
+  brokenAt?: number;
+  reason?: string;
+}
+
 export function readToken(): string | null {
   return sessionToken;
 }
@@ -303,10 +463,17 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     payload = null;
   }
 
-  const envelope = payload as { ok?: boolean; data?: T; error?: { code?: string; message?: string } } | null;
+  const envelope = payload as {
+    ok?: boolean;
+    data?: T;
+    error?: string | { code?: string; message?: string };
+  } | null;
   if (!response.ok || envelope?.ok === false) {
-    const message = envelope?.error?.message ?? `Request failed (${response.status})`;
-    throw new ApiError(message, response.status, envelope?.error?.code ?? 'API_ERROR');
+    const errObj = typeof envelope?.error === 'object' && envelope.error !== null ? envelope.error : undefined;
+    const message =
+      (typeof envelope?.error === 'string' ? envelope.error : errObj?.message) ??
+      `Request failed (${response.status})`;
+    throw new ApiError(message, response.status, errObj?.code ?? 'API_ERROR');
   }
 
   return (envelope?.data ?? (payload as T)) as T;
@@ -393,6 +560,97 @@ export const api = {
 
   fluxStatus(): Promise<FluxStatus> {
     return request<FluxStatus>('/flux/status');
+  },
+
+  fluxCatalog(): Promise<FluxCatalogResponse> {
+    return request<FluxCatalogResponse>('/flux/v1/catalog');
+  },
+
+  fluxBoardEstimate(advisors: string[]): Promise<FluxBoardEstimateResponse> {
+    return request<FluxBoardEstimateResponse>('/flux/v1/board/estimate', {
+      method: 'POST',
+      body: JSON.stringify({ advisors }),
+    });
+  },
+
+  fluxBoardRun(payload: {
+    question: string;
+    advisors: string[];
+    evidence?: string;
+    confirmedCalls?: number | null;
+  }): Promise<FluxRawBoardMeeting> {
+    return request<FluxRawBoardMeeting>('/flux/v1/board/run', {
+      method: 'POST',
+      signal: AbortSignal.timeout(90000),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  fluxBoardTasks(meeting: FluxRawBoardMeeting): Promise<{ proposals: unknown[] }> {
+    return request<{ proposals: unknown[] }>('/flux/v1/board/tasks', {
+      method: 'POST',
+      body: JSON.stringify({ meeting }),
+    });
+  },
+
+  fluxBoardMinutes(meeting: FluxRawBoardMeeting): Promise<FluxBoardMinutesResponse> {
+    return request<FluxBoardMinutesResponse>('/flux/v1/board/minutes', {
+      method: 'POST',
+      body: JSON.stringify({ meeting }),
+    });
+  },
+
+  fluxToolGstin(gstin: string): Promise<FluxGstinResponse> {
+    return request<FluxGstinResponse>('/flux/v1/tools/gstin', {
+      method: 'POST',
+      body: JSON.stringify({ gstin }),
+    });
+  },
+
+  fluxToolFuel(payload: {
+    distanceKm: number;
+    loadedKmpl: number;
+    emptyKmpl: number;
+    dieselPrice: number;
+    loadMt: number;
+    otherCosts: number;
+    returnMode: 'empty' | 'loaded' | 'oneway';
+    actualLitres?: number;
+  }): Promise<FluxFuelResponse> {
+    return request<FluxFuelResponse>('/flux/v1/tools/fuel', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  fluxSchemes(): Promise<FluxSchemesResponse> {
+    return request<FluxSchemesResponse>('/flux/v1/opportunities/schemes');
+  },
+
+  fluxBriefingToday(): Promise<FluxDailyBriefingResponse> {
+    return request<FluxDailyBriefingResponse>('/flux/v1/briefing/today');
+  },
+
+  fluxBriefingRun(): Promise<FluxDailyBriefingResponse> {
+    return request<FluxDailyBriefingResponse>('/flux/v1/briefing/run', {
+      method: 'POST',
+      signal: AbortSignal.timeout(30000),
+    });
+  },
+
+  fluxBriefingStatus(date: string, action: 'save' | 'snooze' | 'dismiss' | 'open'): Promise<FluxDailyBriefingResponse> {
+    return request<FluxDailyBriefingResponse>(`/flux/v1/briefing/${encodeURIComponent(date)}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ action }),
+    });
+  },
+
+  fluxAudit(limit = 50): Promise<{ rows: FluxAuditRow[] }> {
+    return request<{ rows: FluxAuditRow[] }>(`/flux/v1/audit?limit=${encodeURIComponent(String(limit))}`);
+  },
+
+  fluxAuditVerify(): Promise<FluxAuditVerifyResponse> {
+    return request<FluxAuditVerifyResponse>('/flux/v1/audit/verify');
   },
 
   ask(

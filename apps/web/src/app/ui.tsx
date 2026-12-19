@@ -72,13 +72,13 @@ export const SectionHead: React.FC<{
   action?: React.ReactNode;
   className?: string;
 }> = ({ eyebrow, title, subtitle, action, className }) => (
-  <div className={cx('flex items-end justify-between gap-4', className)}>
+  <div className={cx('flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4', className)}>
     <div className="min-w-0">
       {eyebrow ? <div className="k-eyebrow mb-2">{eyebrow}</div> : null}
       <h2 className="k-title text-[20px] md:text-[22px] leading-[1.18]">{title}</h2>
       {subtitle ? <p className="mt-1 max-w-2xl text-[13.5px] leading-[1.62] k-muted">{subtitle}</p> : null}
     </div>
-    {action ? <div className="shrink-0">{action}</div> : null}
+    {action ? <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">{action}</div> : null}
   </div>
 );
 

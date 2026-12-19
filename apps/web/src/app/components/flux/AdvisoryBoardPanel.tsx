@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Button, Chip, Panel, SectionHead, toneVar } from '../../ui';
 import { cx } from '../../format';
+import { ApiError, api, type FluxRawBoardMeeting } from '../../api';
 import {
   BOARD_PRESETS,
   FLUX_ADVISORS,
@@ -17,6 +18,7 @@ import {
   estimateBoardCalls,
   runLocalBoardSession,
   type BoardActionItem,
+  type BoardAdvisorResponse,
   type BoardSessionResult,
 } from '../../../lib/flux-ops-tools';
 import { triggerBrowserDownload } from '../../../lib/export-helpers';
@@ -34,7 +36,65 @@ function loadLatestSession(): BoardSessionResult | null {
   }
 }
 
+function mapLiveMeetingToSession(meeting: FluxRawBoardMeeting, evidence: string): BoardSessionResult {
+  const advisors: BoardAdvisorResponse[] = meeting.advisors.map((row) => {
+    const meta = FLUX_ADVISORS.find((a) => a.id === row.id);
+    if (!row.ok || !row.advice) {
+      return {
+        id: row.id,
+        title: row.title || meta?.title || row.id,
+        tone: meta?.tone ?? 'cyan',
+        priority: 'Low',
+        confidence: 'Low',
+        keyObservation: row.error || 'Advisor response unavailable for this run.',
+        opportunityOrRisk: 'Unable to complete this advisor check from the live model provider.',
+        recommendedAction: 'Retry once model routing is healthy or inspect provider status.',
+        expectedImpact: 'Unverified for this run.',
+        missingDataOrAssumptions: 'Model response did not complete.',
+        ...(meta?.disclaimer ? { disclaimer: meta.disclaimer } : {}),
+      };
+    }
+    const disclaimer = row.advice.disclaimer ?? meta?.disclaimer;
+    return {
+      id: row.id,
+      title: row.title || meta?.title || row.id,
+      tone: meta?.tone ?? 'cyan',
+      priority: row.advice.priority ?? 'Medium',
+      confidence: row.advice.confidence ?? 'Medium',
+      keyObservation: row.advice.keyObservation ?? '',
+      opportunityOrRisk: row.advice.opportunityOrRisk ?? '',
+      recommendedAction: row.advice.recommendedAction ?? '',
+      expectedImpact: row.advice.expectedImpact ?? '',
+      missingDataOrAssumptions: row.advice.missingDataOrAssumptions ?? '',
+      ...(disclaimer ? { disclaimer } : {}),
+    };
+  });
+
+  const rankedActions: BoardActionItem[] = (meeting.synthesis?.rankedActions ?? []).map((a, idx) => ({
+    id: `live-bact-${idx + 1}`,
+    action: a.action,
+    priority: a.priority,
+    advisors: a.advisors,
+    status: 'proposed',
+  }));
+
+  return {
+    id: `live-${Date.now().toString(36)}`,
+    question: meeting.question,
+    evidenceSummary: evidence.trim().slice(0, 320),
+    origin: 'live_server',
+    createdAt: meeting.timestamp,
+    estimatedCalls: meeting.callsUsed,
+    advisors,
+    conflicts: meeting.synthesis?.conflicts ?? (meeting.synthesis?.error ? [`Chair synthesis unavailable: ${meeting.synthesis.error}`] : ['No cross-advisor conflicts flagged.']),
+    tradeoffs: meeting.synthesis?.tradeoffs ?? [],
+    dissent: meeting.synthesis?.dissent ?? [],
+    rankedActions,
+  };
+}
+
 export interface AdvisoryBoardPanelProps {
+  isServerBacked?: boolean;
   notify: (message: string, tone?: 'info' | 'success' | 'warning') => void;
   onQueueAudit?: (action: string, summary: string) => void;
 }
@@ -45,7 +105,11 @@ const PRIORITY_TONE: Record<BoardActionItem['priority'], 'rose' | 'amber' | 'neu
   Low: 'neutral',
 };
 
-export const AdvisoryBoardPanel: React.FC<AdvisoryBoardPanelProps> = ({ notify, onQueueAudit }) => {
+export const AdvisoryBoardPanel: React.FC<AdvisoryBoardPanelProps> = ({
+  isServerBacked = false,
+  notify,
+  onQueueAudit,
+}) => {
   const [selectedIds, setSelectedIds] = useState<string[]>(['financial', 'risk', 'sales', 'legal']);
   const [question, setQuestion] = useState(
     'Should we offer 45-day credit terms on the NH-46 120 MT TMT addendum, or hold for partial advance?',
@@ -55,10 +119,33 @@ export const AdvisoryBoardPanel: React.FC<AdvisoryBoardPanelProps> = ({ notify, 
   );
   const [confirmCost, setConfirmCost] = useState(false);
   const [session, setSession] = useState<BoardSessionResult | null>(() => loadLatestSession());
+  const [rawMeeting, setRawMeeting] = useState<FluxRawBoardMeeting | null>(null);
+  const [serverEstimate, setServerEstimate] = useState<number | null>(null);
+  const [fallbackReason, setFallbackReason] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
 
-  const estimatedCalls = useMemo(() => estimateBoardCalls(selectedIds), [selectedIds]);
+  const localEstimate = useMemo(() => estimateBoardCalls(selectedIds), [selectedIds]);
+  const estimatedCalls = serverEstimate ?? localEstimate;
   const requiresConfirm = estimatedCalls > 6;
+
+  useEffect(() => {
+    if (!isServerBacked) {
+      setServerEstimate(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .fluxBoardEstimate(selectedIds)
+      .then((res) => {
+        if (!cancelled && typeof res.estimatedCalls === 'number') setServerEstimate(res.estimatedCalls);
+      })
+      .catch(() => {
+        if (!cancelled) setServerEstimate(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isServerBacked, selectedIds]);
 
   const toggleAdvisor = (id: string) => {
     setConfirmCost(false);
@@ -72,7 +159,16 @@ export const AdvisoryBoardPanel: React.FC<AdvisoryBoardPanelProps> = ({ notify, 
     setSelectedIds(ids);
   };
 
-  const handleRun = () => {
+  const persistSession = (next: BoardSessionResult) => {
+    setSession(next);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore storage quota errors */
+    }
+  };
+
+  const handleRun = async () => {
     if (!question.trim()) {
       notify('Enter a decision question for the Advisory Board.', 'warning');
       return;
@@ -81,26 +177,69 @@ export const AdvisoryBoardPanel: React.FC<AdvisoryBoardPanelProps> = ({ notify, 
       notify(`This council uses ${estimatedCalls} model calls. Tick the confirmation box first.`, 'warning');
       return;
     }
+
     setRunning(true);
+    setFallbackReason(null);
+
+    if (isServerBacked) {
+      try {
+        const meeting = await api.fluxBoardRun({
+          question: question.trim(),
+          advisors: selectedIds,
+          evidence: evidence.trim(),
+          confirmedCalls: requiresConfirm && confirmCost ? estimatedCalls : null,
+        });
+        const anySucceeded = meeting.advisors.some((r) => r.ok);
+        if (anySucceeded) {
+          setRawMeeting(meeting);
+          const next = mapLiveMeetingToSession(meeting, evidence);
+          persistSession(next);
+          onQueueAudit?.('board.meeting', `Live ${next.advisors.length}-advisor council ran on "${question.slice(0, 64)}"`);
+          setRunning(false);
+          notify(`Live Advisory Board synthesis ready (${next.advisors.length} advisors).`, 'success');
+          return;
+        }
+        const firstErr = meeting.advisors.find((r) => !r.ok && r.error)?.error || 'No live model provider responded';
+        setFallbackReason(firstErr);
+      } catch (err) {
+        if (err instanceof ApiError && err.code === 'CONFIRM_COST') {
+          setConfirmCost(false);
+          setRunning(false);
+          notify(err.message, 'warning');
+          return;
+        }
+        setFallbackReason(err instanceof Error ? err.message : 'Live Flux council unavailable');
+      }
+    }
+
     window.setTimeout(() => {
+      setRawMeeting(null);
       const next = runLocalBoardSession({
         question,
         advisorIds: selectedIds,
         evidence,
       });
-      setSession(next);
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        /* ignore storage quota errors */
-      }
+      persistSession(next);
       onQueueAudit?.('board.meeting', `${next.advisors.length}-advisor council ran on "${question.slice(0, 64)}"`);
       setRunning(false);
-      notify(`Advisory Board synthesis ready (${next.advisors.length} advisors).`, 'success');
-    }, 180);
+      notify(
+        isServerBacked
+          ? 'Local fallback ready — configure a live model key on Flux for server council.'
+          : `Advisory Board synthesis ready (${next.advisors.length} advisors).`,
+        isServerBacked ? 'info' : 'success',
+      );
+    }, 150);
   };
 
-  const handleApproveAction = (actionId: string) => {
+  const handleApproveAction = async (actionId: string) => {
+    if (isServerBacked && rawMeeting && session?.origin === 'live_server') {
+      try {
+        const res = await api.fluxBoardTasks(rawMeeting);
+        notify(`Queued ${res.proposals.length} task proposal(s) on Flux Approvals.`, 'success');
+      } catch (err) {
+        notify(err instanceof Error ? err.message : 'Could not queue task proposal on Flux.', 'warning');
+      }
+    }
     setSession((prev) => {
       if (!prev) return prev;
       const next: BoardSessionResult = {
@@ -117,12 +256,42 @@ export const AdvisoryBoardPanel: React.FC<AdvisoryBoardPanelProps> = ({ notify, 
       return next;
     });
     onQueueAudit?.('proposal.task_queued', `Board action ${actionId} queued for approval`);
-    notify('Action status updated in board minutes.', 'success');
+    if (!(isServerBacked && rawMeeting && session?.origin === 'live_server')) {
+      notify('Action status updated in board minutes.', 'success');
+    }
   };
 
-  const handleExportMinutes = () => {
+  const handleExportMinutes = async () => {
     if (!session) return;
-    const md = buildBoardMinutesMarkdown(session);
+    let md = buildBoardMinutesMarkdown(session);
+    if (isServerBacked && rawMeeting && session.origin === 'live_server') {
+      try {
+        const { minutes } = await api.fluxBoardMinutes(rawMeeting);
+        md = [
+          `# Flux Advisory Board Minutes (${minutes.date})`,
+          '',
+          `## Agenda`,
+          ...minutes.agenda.map((a) => `- ${a.topic}`),
+          '',
+          `## Attendees (${minutes.attendees.length})`,
+          ...minutes.attendees.map((a) => `- ${a.title}`),
+          '',
+          `## Action Items`,
+          ...minutes.actionItems.map((i) => `- [${i.priority}] ${i.id}: ${i.action} (owner: ${i.owner}, status: ${i.status})`),
+          '',
+          `## Conflicts`,
+          ...minutes.conflicts.map((c) => `- ${c}`),
+          '',
+          `## Trade-offs`,
+          ...minutes.tradeoffs.map((t) => `- ${t}`),
+          '',
+          `## Dissent`,
+          ...minutes.dissent.map((d) => `- ${d}`),
+        ].join('\n');
+      } catch {
+        /* keep local markdown rendering if minutes endpoint fails */
+      }
+    }
     triggerBrowserDownload(`flux-board-minutes-${session.id}.md`, md, 'text/markdown;charset=utf-8');
     onQueueAudit?.('board.minutes_exported', `Exported board minutes ${session.id}`);
     notify('Board minutes downloaded as Markdown.', 'success');
@@ -134,20 +303,33 @@ export const AdvisoryBoardPanel: React.FC<AdvisoryBoardPanelProps> = ({ notify, 
         <SectionHead
           eyebrow="12-Advisor Executive Council"
           title="Stress-test big decisions before committing."
-          subtitle="Select advisors by domain, preview the call budget, surface conflicts and dissent, and export approval-ready minutes. Demo synthesis uses structured local rules until the live Flux server is connected."
+          subtitle={
+            isServerBacked
+              ? 'Connected to Flux backend council. Falls back to structured local rules if no live model key is configured.'
+              : 'Select advisors by domain, preview the call budget, surface conflicts and dissent, and export approval-ready minutes. Demo synthesis uses structured local rules until the live Flux server is connected.'
+          }
           action={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Chip tone={isServerBacked ? 'cyan' : 'neutral'} dot>
+                {isServerBacked ? 'Live Flux API' : 'Demo rules'}
+              </Chip>
               <Chip tone={requiresConfirm ? 'amber' : 'cyan'} dot>
                 {estimatedCalls} call{estimatedCalls === 1 ? '' : 's'} est.
               </Chip>
               {session ? (
-                <Button size="sm" onClick={handleExportMinutes}>
+                <Button size="sm" onClick={() => void handleExportMinutes()}>
                   <Download size={13} /> Export Minutes
                 </Button>
               ) : null}
             </div>
           }
         />
+
+        {fallbackReason ? (
+          <div className="mt-3 rounded-xl border border-[var(--k-amber)]/35 bg-[var(--k-inset)] px-3.5 py-2.5 text-[12px] text-[var(--k-amber)]">
+            Local fallback — configure a model key on Flux for live council ({fallbackReason}).
+          </div>
+        ) : null}
 
         <div className="mt-4 flex flex-wrap gap-2">
           {BOARD_PRESETS.map((preset) => {

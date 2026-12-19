@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calculator,
   CheckCircle2,
@@ -11,8 +11,9 @@ import {
   XCircle,
   type LucideIcon,
 } from 'lucide-react';
-import { Chip, Panel, SectionHead } from '../../ui';
+import { Button, Chip, Panel, SectionHead } from '../../ui';
 import { cx } from '../../format';
+import { api, type FluxFuelResponse, type FluxGstinResponse, type FluxSchemesResponse } from '../../api';
 import {
   UNIT_FACTORS,
   calculateConcreteMix,
@@ -36,15 +37,33 @@ const TOOL_TABS: Array<{ id: ToolSection; label: string; icon: LucideIcon }> = [
 ];
 
 export interface FluxOpsToolsPanelProps {
+  isServerBacked?: boolean;
   onQueueAudit?: (action: string, summary: string) => void;
 }
 
-export const FluxOpsToolsPanel: React.FC<FluxOpsToolsPanelProps> = ({ onQueueAudit }) => {
+export const FluxOpsToolsPanel: React.FC<FluxOpsToolsPanelProps> = ({
+  isServerBacked = false,
+  onQueueAudit,
+}) => {
   const [section, setSection] = useState<ToolSection>('gstin');
 
   // GSTIN state
   const [gstinInput, setGstinInput] = useState('23AAPFU0939F1Z3');
-  const gstinResult = useMemo(() => validateGstinLocal(gstinInput), [gstinInput]);
+  const [serverGstin, setServerGstin] = useState<FluxGstinResponse | null>(null);
+  const [verifyingGstin, setVerifyingGstin] = useState(false);
+  const localGstinResult = useMemo(() => validateGstinLocal(gstinInput), [gstinInput]);
+  const gstinResult =
+    serverGstin && serverGstin.gstin === gstinInput.trim().toUpperCase()
+      ? {
+          valid: serverGstin.valid,
+          stateCode: serverGstin.state,
+          stateName: serverGstin.stateName,
+          pan: serverGstin.pan,
+          reasons: serverGstin.reasons,
+          note: serverGstin.note,
+          verifiedByServer: true,
+        }
+      : { ...localGstinResult, verifiedByServer: false };
 
   // Fuel state (operational estimate, never written to Zoho)
   const [distanceKm, setDistanceKm] = useState('140');
@@ -55,8 +74,10 @@ export const FluxOpsToolsPanel: React.FC<FluxOpsToolsPanelProps> = ({ onQueueAud
   const [otherCharges, setOtherCharges] = useState('800');
   const [returnMode, setReturnMode] = useState<'empty' | 'loaded' | 'oneway'>('empty');
   const [actualLitres, setActualLitres] = useState('');
+  const [serverFuel, setServerFuel] = useState<FluxFuelResponse | null>(null);
+  const [checkingFuel, setCheckingFuel] = useState(false);
 
-  const fuelResult = useMemo(
+  const localFuelResult = useMemo(
     () =>
       calculateTripFuelEstimate({
         distanceKm: Number(distanceKm),
@@ -107,7 +128,99 @@ export const FluxOpsToolsPanel: React.FC<FluxOpsToolsPanelProps> = ({ onQueueAud
 
   // Schemes directory
   const [schemeQuery, setSchemeQuery] = useState('');
-  const schemes = useMemo(() => searchSchemesLocal(schemeQuery), [schemeQuery]);
+  const [serverSchemes, setServerSchemes] = useState<FluxSchemesResponse['schemes'] | null>(null);
+
+  useEffect(() => {
+    if (!isServerBacked) {
+      setServerSchemes(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .fluxSchemes()
+      .then((res) => {
+        if (!cancelled && Array.isArray(res.schemes) && res.schemes.length > 0) {
+          setServerSchemes(res.schemes);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setServerSchemes(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isServerBacked]);
+
+  const localSchemes = useMemo(() => searchSchemesLocal(schemeQuery), [schemeQuery]);
+  const schemes = useMemo(() => {
+    if (!serverSchemes) return localSchemes;
+    const q = schemeQuery.trim().toLowerCase();
+    const mapped = serverSchemes.map((s) => ({
+      id: s.id,
+      title: s.title,
+      category: s.confidence ? `Confidence: ${s.confidence}` : 'Curated Scheme',
+      authority: s.author || 'Official institutional source',
+      summary: s.whatItIs || s.source || 'Verify current guidelines directly on the official portal.',
+      officialUrl: s.officialUrl || 'https://www.india.gov.in/',
+    }));
+    if (!q) return mapped;
+    return mapped.filter(
+      (s) =>
+        s.title.toLowerCase().includes(q) ||
+        s.authority.toLowerCase().includes(q) ||
+        s.summary.toLowerCase().includes(q),
+    );
+  }, [serverSchemes, localSchemes, schemeQuery]);
+
+  const fuelResult =
+    serverFuel && serverFuel.ok
+      ? {
+          ok: true as const,
+          litresPerTrip: serverFuel.litresPerTrip ?? 0,
+          fuelOutlay: serverFuel.fuelCost ?? 0,
+          fuelPlusOther: serverFuel.fuelPlusOther ?? 0,
+          breakEvenPerMt: serverFuel.breakEvenFreightPerMt ?? 0,
+          ...(serverFuel.variance ? { variance: serverFuel.variance } : {}),
+          verifiedByServer: true,
+        }
+      : { ...localFuelResult, verifiedByServer: false };
+
+  const handleVerifyGstin = async () => {
+    if (!isServerBacked || !gstinInput.trim()) return;
+    setVerifyingGstin(true);
+    try {
+      const res = await api.fluxToolGstin(gstinInput.trim());
+      setServerGstin(res);
+      onQueueAudit?.('tool.gstin_verified', `Verified GSTIN format on Flux server: ${res.gstin}`);
+    } catch {
+      setServerGstin(null);
+    } finally {
+      setVerifyingGstin(false);
+    }
+  };
+
+  const handleVerifyFuel = async () => {
+    if (!isServerBacked || !localFuelResult.ok) return;
+    setCheckingFuel(true);
+    try {
+      const res = await api.fluxToolFuel({
+        distanceKm: Number(distanceKm),
+        loadedKmpl: Number(loadedKmpl),
+        emptyKmpl: Number(emptyKmpl),
+        dieselPrice: Number(dieselPerLitre),
+        loadMt: Number(loadMt),
+        otherCosts: Number(otherCharges) || 0,
+        returnMode,
+        ...(actualLitres.trim() ? { actualLitres: Number(actualLitres) } : {}),
+      });
+      setServerFuel(res.ok ? res : null);
+      if (res.ok) onQueueAudit?.('tool.fuel_verified', `Calculated trip estimate on Flux server (${distanceKm} km)`);
+    } catch {
+      setServerFuel(null);
+    } finally {
+      setCheckingFuel(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -116,6 +229,11 @@ export const FluxOpsToolsPanel: React.FC<FluxOpsToolsPanelProps> = ({ onQueueAud
           eyebrow="Deterministic Ops Toolkit"
           title="Field calculators, compliance checks & schemes."
           subtitle="Instant offline-ready helpers mirroring Flux backend tools. Operational estimates are never posted to Zoho Books."
+          action={
+            <Chip tone={isServerBacked ? 'cyan' : 'neutral'} dot>
+              {isServerBacked ? 'Live Flux Server' : 'Offline deterministic'}
+            </Chip>
+          }
         />
 
         <div className="mt-4 flex flex-wrap gap-1.5" role="tablist" aria-label="Flux ops tools">
@@ -156,15 +274,25 @@ export const FluxOpsToolsPanel: React.FC<FluxOpsToolsPanelProps> = ({ onQueueAud
               <label htmlFor="flux-gstin-input" className="k-eyebrow mb-1.5 block">
                 15-character GSTIN
               </label>
-              <input
-                id="flux-gstin-input"
-                type="text"
-                maxLength={15}
-                value={gstinInput}
-                onChange={(e) => setGstinInput(e.target.value.toUpperCase())}
-                placeholder="23AAPFU0939F1Z3"
-                className="k-input k-mono w-full text-[15px] tracking-[0.08em]"
-              />
+              <div className="flex flex-wrap gap-2">
+                <input
+                  id="flux-gstin-input"
+                  type="text"
+                  maxLength={15}
+                  value={gstinInput}
+                  onChange={(e) => {
+                    setGstinInput(e.target.value.toUpperCase());
+                    setServerGstin(null);
+                  }}
+                  placeholder="23AAPFU0939F1Z3"
+                  className="k-input k-mono min-w-0 flex-1 text-[15px] tracking-[0.08em]"
+                />
+                {isServerBacked ? (
+                  <Button size="sm" onClick={() => void handleVerifyGstin()} disabled={verifyingGstin}>
+                    {verifyingGstin ? 'Checking…' : 'Verify on Server'}
+                  </Button>
+                ) : null}
+              </div>
               <div className="mt-2 flex flex-wrap gap-2 text-[11.5px] k-faint">
                 <button
                   type="button"
@@ -224,6 +352,13 @@ export const FluxOpsToolsPanel: React.FC<FluxOpsToolsPanelProps> = ({ onQueueAud
             eyebrow="Fleet Estimate · Not Ledger Math"
             title="Trip Diesel & Break-Even Estimator"
             subtitle="Enter actual diesel cost and mileage — Flux never guesses fuel quotes."
+            action={
+              isServerBacked ? (
+                <Button size="sm" onClick={() => void handleVerifyFuel()} disabled={checkingFuel || !localFuelResult.ok}>
+                  {checkingFuel ? 'Checking…' : 'Verify on Server'}
+                </Button>
+              ) : undefined
+            }
           />
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block">
@@ -449,9 +584,9 @@ export const FluxOpsToolsPanel: React.FC<FluxOpsToolsPanelProps> = ({ onQueueAud
             {schemes.map((s) => (
               <div key={s.id} className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <Chip tone="violet">{s.category}</Chip>
-                    <h3 className="mt-2 text-[14px] font-bold text-[var(--k-t1)]">{s.title}</h3>
+                    <h3 className="mt-2 break-words text-[14px] font-bold text-[var(--k-t1)]">{s.title}</h3>
                     <div className="mt-0.5 text-[11px] k-faint">{s.authority}</div>
                   </div>
                   <a
