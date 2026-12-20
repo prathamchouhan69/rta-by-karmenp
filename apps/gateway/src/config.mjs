@@ -75,9 +75,9 @@ export function prepareEnvironment(env = process.env) {
   env.FLUX_TRUST_PROXY = 'true';
   if (!env.ZOHO_WRITE_ENABLED) env.ZOHO_WRITE_ENABLED = 'false';
 
-  // Flux reads through its own credential slot. In live mode, reuse the proxy's read
-  // credentials when dedicated Flux credentials are not supplied; writes are never
-  // reused implicitly. Practice mode keeps Flux unconfigured unless asked otherwise.
+  // Flux reads (and optionally writes when ZOHO_WRITE_ENABLED=true) through its credential
+  // slots. In live mode, reuse the proxy's 4 Zoho codes when dedicated Flux credentials
+  // are not supplied so single-account setups work smoothly without duplicate keys.
   if (env.FLUX_ZOHO_READ_FROM_PROXY !== 'false' && env.ZOHO_MODE === 'live') {
     const readPairs = [
       ['ZOHO_READ_CLIENT_ID', 'ZOHO_CLIENT_ID'],
@@ -86,6 +86,16 @@ export function prepareEnvironment(env = process.env) {
     ];
     for (const [target, source] of readPairs) {
       if (!env[target] && env[source]) env[target] = env[source];
+    }
+    if (/^(1|true|yes|on)$/i.test(String(env.ZOHO_WRITE_ENABLED || '').trim())) {
+      const writePairs = [
+        ['ZOHO_WRITE_CLIENT_ID', 'ZOHO_CLIENT_ID'],
+        ['ZOHO_WRITE_CLIENT_SECRET', 'ZOHO_CLIENT_SECRET'],
+        ['ZOHO_WRITE_REFRESH_TOKEN', 'ZOHO_REFRESH_TOKEN'],
+      ];
+      for (const [target, source] of writePairs) {
+        if (!env[target] && env[source]) env[target] = env[source];
+      }
     }
   }
 

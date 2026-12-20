@@ -2,6 +2,7 @@ import express, { type Request, type Response } from 'express';
 import { z } from 'zod';
 import {
   GeminiSuiteError,
+  extractBillFromFile,
   normalizeGeminiError,
   pollDeepResearch,
   runDocumentFileAnalysis,
@@ -13,6 +14,13 @@ import {
   startDeepResearch,
   type ChatbotModelId,
 } from '../lib/gemini-suite.ts';
+
+const ALLOWED_BILL_MIMES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
 
 const ALLOWED_DOC_MIMES = new Set([
   'application/pdf',
@@ -235,6 +243,34 @@ export function createAiSuiteRouter(): express.Router {
         message: parsed.data.message,
       });
       res.json({ ok: true, ...result });
+    } catch (error) {
+      sendSuiteError(res, error);
+    }
+  });
+
+  // 8. Automatic Bill & Receipt Extractor (verbatim fields for Zoho Books entry)
+  router.post('/extract-bill', async (req: Request, res: Response) => {
+    const schema = z.object({
+      fileName: z.string().trim().min(1).max(240),
+      mimeType: z.string().trim().min(3).max(120),
+      dataBase64: z.string().min(16).max(24_000_000),
+    });
+    const parsed = schema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message || 'Invalid bill upload.' });
+      return;
+    }
+    if (!ALLOWED_BILL_MIMES.has(parsed.data.mimeType.toLowerCase())) {
+      res.status(415).json({ ok: false, error: 'Upload a PDF, PNG, JPG, or WebP bill/receipt.' });
+      return;
+    }
+    try {
+      const extracted = await extractBillFromFile({
+        fileName: parsed.data.fileName,
+        mimeType: parsed.data.mimeType.toLowerCase(),
+        dataBase64: parsed.data.dataBase64,
+      });
+      res.json({ ok: true, extracted });
     } catch (error) {
       sendSuiteError(res, error);
     }

@@ -44,6 +44,7 @@ import { MapsAndGroundingPanel } from '../components/ai-suite/MapsAndGroundingPa
 import { AdvisoryBoardPanel } from '../components/flux/AdvisoryBoardPanel';
 import { FluxOpsToolsPanel } from '../components/flux/FluxOpsToolsPanel';
 import { BriefingAuditPanel } from '../components/flux/BriefingAuditPanel';
+import { DailyBusinessCopilotPanel } from '../components/flux/DailyBusinessCopilotPanel';
 import { KarmParticleLoader } from '../../motion/KarmParticleLoader';
 import {
   calculateLandedCost,
@@ -81,7 +82,7 @@ const CONFIDENCE_TONE = {
 } as const;
 
 type SourcingSubTab = 'search' | 'enquiries' | 'database' | 'suppliers' | 'dashboard';
-type FluxTab = CommandCenterSection | 'chat' | 'board' | 'ops-tools' | 'briefing-audit' | 'ai-lab' | 'maps-search' | SourcingSubTab;
+type FluxTab = 'copilot' | CommandCenterSection | 'chat' | 'board' | 'ops-tools' | 'briefing-audit' | 'ai-lab' | 'maps-search' | SourcingSubTab;
 
 const COMMAND_CENTER_SECTIONS: CommandCenterSection[] = [
   'overview',
@@ -100,9 +101,9 @@ export const FluxScreen: React.FC = () => {
   const { authMethod } = useAuth();
   const { snapshot, live, messages, asking, askFlux, clearConversation, source, notify } = useWorkspace();
 
-  const isServerBacked = authMethod === 'setup_code';
+  const isServerBacked = authMethod === 'setup_code' || (authMethod === 'google' && Boolean(api.readToken()));
 
-  const [activeTab, setActiveTab] = useState<FluxTab>('overview');
+  const [activeTab, setActiveTab] = useState<FluxTab>('copilot');
   const [lastSourcingTab, setLastSourcingTab] = useState<SourcingSubTab>('search');
   const [draft, setDraft] = useState('');
   const [chatPhoto, setChatPhoto] = useState<{
@@ -920,6 +921,7 @@ export const FluxScreen: React.FC = () => {
   const topActiveId = isSourcingTab ? 'sourcing' : activeTab;
 
   const topTabItems = [
+    { id: 'copilot', label: 'Daily Copilot' },
     { id: 'overview', label: 'Command Centre' },
     { id: 'bi', label: 'BI & Forecast' },
     { id: 'plans', label: 'Plans' },
@@ -1022,6 +1024,26 @@ export const FluxScreen: React.FC = () => {
             </button>
           ))}
         </div>
+      ) : null}
+
+      {activeTab === 'copilot' ? (
+        <DailyBusinessCopilotPanel
+          notify={notify}
+          onOpenChat={(prompt) => {
+            setActiveTab('chat');
+            if (prompt) {
+              setDraft(prompt);
+              void askFlux(prompt);
+            }
+          }}
+          onOpenSourcing={(seedQuery) => {
+            if (seedQuery) {
+              setSearchSeed({ productName: seedQuery, deliveryCity: 'Bhopal' });
+              setSearchSeedKey((k) => k + 1);
+            }
+            setActiveTab('search');
+          }}
+        />
       ) : null}
 
       {isCommandTab ? (

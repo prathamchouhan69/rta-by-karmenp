@@ -1138,13 +1138,15 @@ export function createBusinessOsRouter(): express.Router {
       {
         label: 'Zoho Mode',
         value: zohoConnection.connected
-          ? 'Live verified (read-only safe)'
+          ? writeEnabled
+            ? 'Live verified (create & edit)'
+            : 'Live verified (read-only)'
           : zohoMode === 'live'
             ? 'Live keys set (check token)'
             : 'Practice until 4 codes set',
       },
       { label: 'Zoho Region', value: `${zohoDc} (default: India)` },
-      { label: 'Zoho Writes', value: writeEnabled ? 'Approval-gated' : 'Off (read-only safe)' },
+      { label: 'Zoho Writes', value: writeEnabled ? 'Enabled (confirm on submit)' : 'Off (read-only override)' },
       { label: 'Flux Zoho Slot', value: 'Reuses your 4 Zoho codes' },
       { label: 'Auth & Signing Keys', value: 'Auto-generated on server' },
       { label: 'Local Data Storage', value: 'Ready without external DB' },

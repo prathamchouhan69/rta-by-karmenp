@@ -30,9 +30,10 @@ import {
 import { Card, PrimaryButton, ScreenHeader, SecondaryButton, SegmentBar } from '../components/SharedUi';
 
 const PROMPTS = [
-  'What is our 90-day revenue forecast?',
-  'Which deals are stalling right now?',
-  'How are we pacing against monthly targets?',
+  'Which Zoho invoices are overdue right now?',
+  'Draft a polite GST payment reminder in Hinglish',
+  'Summarize cashflow & open vendor bills',
+  'Compare 20mm aggregate supplier rates in Bhopal',
 ];
 
 export const FluxAiScreen: React.FC<{

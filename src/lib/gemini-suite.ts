@@ -686,3 +686,112 @@ export async function runMultiTurnGeminiChat(params: {
     throw normalizeGeminiError(error);
   }
 }
+
+export interface ExtractedBillData {
+  vendorName: string;
+  gstin: string;
+  billNumber: string;
+  billDate: string;
+  dueDate: string;
+  totalText: string;
+  taxText: string;
+  currency: string;
+  notes: string;
+  lineItems: Array<{
+    name: string;
+    hsn: string;
+    quantity: string;
+    rate: string;
+  }>;
+  confidence: 'high' | 'medium' | 'low';
+}
+
+export async function extractBillFromFile(params: {
+  fileName: string;
+  mimeType: string;
+  dataBase64: string;
+}): Promise<ExtractedBillData> {
+  const { ai } = ensureClients();
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.1-flash-lite',
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              inlineData: {
+                mimeType: params.mimeType,
+                data: params.dataBase64,
+              },
+            },
+            {
+              text:
+                'Extract fields verbatim from this Indian vendor bill, tax invoice, or receipt. ' +
+                'Never compute, round, or invent totals or taxes — copy values strictly as printed, ' +
+                'and use empty strings for missing fields. Return dates as YYYY-MM-DD when readable.',
+            },
+          ],
+        },
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            vendorName: { type: Type.STRING },
+            gstin: { type: Type.STRING },
+            billNumber: { type: Type.STRING },
+            billDate: { type: Type.STRING },
+            dueDate: { type: Type.STRING },
+            totalText: { type: Type.STRING },
+            taxText: { type: Type.STRING },
+            currency: { type: Type.STRING },
+            notes: { type: Type.STRING },
+            confidence: { type: Type.STRING },
+            lineItems: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  name: { type: Type.STRING },
+                  hsn: { type: Type.STRING },
+                  quantity: { type: Type.STRING },
+                  rate: { type: Type.STRING },
+                },
+              },
+            },
+          },
+          required: ['vendorName', 'billNumber', 'lineItems'],
+        },
+      },
+    });
+
+    const parsed = JSON.parse(response.text || '{}') as Partial<ExtractedBillData>;
+    const confidence =
+      parsed.confidence === 'high' || parsed.confidence === 'low' ? parsed.confidence : 'medium';
+    return {
+      vendorName: String(parsed.vendorName || '').trim(),
+      gstin: String(parsed.gstin || '').trim(),
+      billNumber: String(parsed.billNumber || '').trim(),
+      billDate: String(parsed.billDate || '').trim(),
+      dueDate: String(parsed.dueDate || '').trim(),
+      totalText: String(parsed.totalText || '').trim(),
+      taxText: String(parsed.taxText || '').trim(),
+      currency: String(parsed.currency || 'INR').trim(),
+      notes: String(parsed.notes || `Extracted from ${params.fileName}`).trim(),
+      confidence,
+      lineItems: Array.isArray(parsed.lineItems)
+        ? parsed.lineItems.slice(0, 20).map((item) => ({
+            name: String(item?.name || '').trim(),
+            hsn: String(item?.hsn || '').trim(),
+            quantity: String(item?.quantity || '1').trim(),
+            rate: String(item?.rate || '').trim(),
+          }))
+        : [],
+    };
+  } catch (error) {
+    throw normalizeGeminiError(error);
+  }
+}
+

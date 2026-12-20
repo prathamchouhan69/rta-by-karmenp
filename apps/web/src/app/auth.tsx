@@ -83,6 +83,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const firebaseUser = await waitForFirebaseAuth().catch(() => null);
       if (cancelled) return;
       if (firebaseUser) {
+        try {
+          const idToken = await firebaseUser.getIdToken();
+          await api.bridgeGoogleSession(idToken);
+        } catch {
+          /* Fall back gracefully to status-only check if owner allowlist blocks or bridge is unavailable */
+        }
         const zoho = await fetchVerifiedZohoOrg();
         if (cancelled) return;
         const resolvedMode: SourceMode = zoho.connected ? 'live' : 'practice';
@@ -153,6 +159,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setError(null);
     try {
       const { user } = await googleSignIn();
+      try {
+        const idToken = await user.getIdToken();
+        await api.bridgeGoogleSession(idToken);
+      } catch {
+        /* Allow sign-in to proceed while surfacing Zoho status honestly */
+      }
       try {
         await dbWorkspace.syncMe();
       } catch {

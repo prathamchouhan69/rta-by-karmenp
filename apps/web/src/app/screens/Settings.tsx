@@ -21,6 +21,7 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../auth';
+import { SHOWCASE_NAV_ITEMS } from '../nav';
 import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
 import { useApp } from '../../context/AppContext';
@@ -690,6 +691,46 @@ export const SettingsScreen: React.FC = () => {
                 <div className="mt-3 border-t border-[var(--k-line)] pt-2.5 k-fineprint">
                   All company names, invoice numbers and amounts in the demo workspace are illustrative. Live data comes
                   only from the connected Zoho organisation.
+                </div>
+              </Panel>
+
+              <Panel className="p-5 sm:col-span-2">
+                <SectionHead
+                  eyebrow="Hidden from main navigation"
+                  title="Tools & Diagnostics"
+                  subtitle="Optional showcase and diagnostic screens kept out of your daily business sidebar."
+                />
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  {SHOWCASE_NAV_ITEMS.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => navigate(item.key)}
+                        className="flex items-center gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-left transition-colors hover:border-[var(--k-cyan)]/40"
+                      >
+                        <Icon size={15} className="shrink-0 text-[var(--k-cyan)]" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[12.5px] font-semibold text-[var(--k-t1)]">{item.label}</span>
+                          <span className="block truncate text-[11px] text-[var(--k-t3)]">{item.hint}</span>
+                        </span>
+                        <ArrowUpRight size={13} className="shrink-0 text-[var(--k-t3)]" />
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => navigate('vitals')}
+                    className="flex items-center gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-left transition-colors hover:border-[var(--k-cyan)]/40"
+                  >
+                    <Signal size={15} className="shrink-0 text-[var(--k-amber)]" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12.5px] font-semibold text-[var(--k-t1)]">Web Vitals</span>
+                      <span className="block truncate text-[11px] text-[var(--k-t3)]">Performance & frame metrics</span>
+                    </span>
+                    <ArrowUpRight size={13} className="shrink-0 text-[var(--k-t3)]" />
+                  </button>
                 </div>
               </Panel>
             </div>

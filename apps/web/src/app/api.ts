@@ -492,6 +492,94 @@ export const api = {
     return result;
   },
 
+  async bridgeGoogleSession(firebaseIdToken: string): Promise<LoginResult> {
+    const response = await fetch('/api/business-os/auth/google-session', {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        authorization: `Bearer ${firebaseIdToken}`,
+      },
+      credentials: 'include',
+      signal: AbortSignal.timeout(15000),
+    });
+    const payload = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      data?: LoginResult;
+      error?: { message?: string };
+    } | null;
+    if (!response.ok || payload?.ok === false || !payload?.data) {
+      throw new ApiError(
+        payload?.error?.message || `Google live-session bridge failed (${response.status})`,
+        response.status,
+      );
+    }
+    if (payload.data.access_token) writeToken(payload.data.access_token);
+    return payload.data;
+  },
+
+  async writePreview(operation: string, body: Record<string, unknown>, idempotencyKey: string): Promise<{
+    operation: string;
+    expiresAt: string;
+    approvalToken: string | null;
+    requiresExplicitApproval: boolean;
+    mode: string;
+  }> {
+    return request('/write-previews', {
+      method: 'POST',
+      body: JSON.stringify({ operation, request: body, idempotencyKey }),
+    });
+  },
+
+  async createZohoRecord<T = Record<string, unknown>>(
+    entity: 'invoices' | 'bills' | 'contacts' | 'items' | 'estimates' | 'purchaseorders',
+    body: Record<string, unknown>,
+  ): Promise<{ mode: string; data: T }> {
+    const key = `karm-${entity}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const preview = await api.writePreview(`create:${entity}`, body, key);
+    const headers: Record<string, string> = { 'Idempotency-Key': key };
+    if (preview.approvalToken) headers['X-Confirm-Action'] = preview.approvalToken;
+    const data = await request<T>(`/${entity}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+    return { mode: preview.mode, data };
+  },
+
+  async updateZohoRecord<T = Record<string, unknown>>(
+    entity: 'invoices' | 'bills' | 'contacts' | 'items' | 'estimates' | 'purchaseorders',
+    id: string,
+    body: Record<string, unknown>,
+  ): Promise<{ mode: string; data: T }> {
+    const key = `karm-${entity}-upd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const preview = await api.writePreview(`update:${entity}:${id}`, body, key);
+    const headers: Record<string, string> = { 'Idempotency-Key': key };
+    if (preview.approvalToken) headers['X-Confirm-Action'] = preview.approvalToken;
+    const data = await request<T>(`/${entity}/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(body),
+    });
+    return { mode: preview.mode, data };
+  },
+
+  async setInvoiceStatus(
+    id: string,
+    status: 'sent' | 'void' | 'draft' | 'open',
+  ): Promise<{ mode: string; data: Record<string, unknown> }> {
+    const key = `karm-inv-status-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const preview = await api.writePreview(`status:invoices:${id}:${status}`, {}, key);
+    const headers: Record<string, string> = { 'Idempotency-Key': key };
+    if (preview.approvalToken) headers['X-Confirm-Action'] = preview.approvalToken;
+    else if (status === 'void') headers['X-Confirm-Action'] = `void-invoice:${id}`;
+    const data = await request<Record<string, unknown>>(`/invoices/${encodeURIComponent(id)}/status/${status}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({}),
+    });
+    return { mode: preview.mode, data };
+  },
+
   async logout(): Promise<void> {
     try {
       await request<unknown>('/auth/signout', { method: 'POST' });

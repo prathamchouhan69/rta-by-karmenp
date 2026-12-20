@@ -702,6 +702,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       let resolvedOrg = organization?.name || 'Karm Enterprises';
       let resolvedSource: SourceMode = mode;
       let zohoErrorNotice: string | null = null;
+      let zohoConnected = false;
 
       try {
         const res = await fetch('/api/business-os/secrets/status');
@@ -715,6 +716,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             };
           };
           if (data.zohoConnection?.connected) {
+            zohoConnected = true;
             resolvedSource = 'live';
             if (data.zohoConnection.organizationName) {
               resolvedOrg = data.zohoConnection.organizationName;
@@ -731,6 +733,48 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         /* keep local defaults */
       }
 
+      if (zohoConnected && fbUser) {
+        try {
+          if (!api.readToken()) {
+            const idToken = await fbUser.getIdToken();
+            await api.bridgeGoogleSession(idToken);
+          }
+          const payload = await loadLiveWorkspace();
+          setLive(payload);
+          const usableInvoices = payload.invoices.filter(isSubstantiveInvoice);
+          const summary = payload.summary?.available ? payload.summary : null;
+          setLedgerConnected(true);
+          const nextBase: WorkspaceSnapshot = {
+            ...structuredClone(DEMO_SNAPSHOT),
+            source: 'live',
+            organization: payload.organization.name || resolvedOrg,
+            operator: operatorName,
+            syncedAt: nowLabel(),
+            references: REFERENCES,
+          };
+          nextBase.invoices = usableInvoices;
+          nextBase.bills = payload.bills;
+          nextBase.bank = payload.bank;
+          const revenueSeries = buildRevenueSeries(usableInvoices, summary?.period);
+          const cashflowSeries = buildCashflowSeries(payload.customerPayments, payload.vendorPayments, summary?.period);
+          nextBase.revenue = revenueSeries;
+          nextBase.cashflow = cashflowSeries;
+          nextBase.receivables = buildReceivableAging(usableInvoices, summary?.asOf ?? new Date().toISOString().slice(0, 10));
+          nextBase.kpis = summary
+            ? applyLiveSummaryKpis(nextBase.kpis, summary, revenueSeries)
+            : applyInvoiceFallbackKpis(nextBase.kpis, usableInvoices, payload.bills);
+          nextBase.insights = briefingToInsights(payload.briefing, summary);
+          const hydrated = await hydrateFromPostgres(nextBase);
+          setSnapshot(hydrated);
+          setError(null);
+          setLoading(false);
+          notify(`Zoho Books live · ${usableInvoices.length} invoices · ${payload.bank.length} bank transactions.`, 'success');
+          return;
+        } catch (err) {
+          zohoErrorNotice = err instanceof Error ? err.message : 'Could not load live Zoho records for this Google session.';
+        }
+      }
+
       const base: WorkspaceSnapshot = {
         ...structuredClone(DEMO_SNAPSHOT),
         source: resolvedSource,
@@ -741,7 +785,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
       const hydrated = await hydrateFromPostgres(base);
       setSnapshot(hydrated);
-      setLedgerConnected(resolvedSource === 'live');
+      setLedgerConnected(false);
       setLive(null);
       setError(null);
       setLoading(false);

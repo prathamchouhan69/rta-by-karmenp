@@ -4,21 +4,24 @@ import {
   ArrowDownLeft,
   ArrowUp,
   ArrowUpRight,
-  BarChart3,
   CheckCircle2,
   Download,
   ExternalLink,
   Landmark,
   Layers,
   Package,
+  PencilLine,
   Plus,
   ReceiptText,
   RefreshCw,
   RotateCcw,
+  Send,
   Truck,
 } from 'lucide-react';
+import { api } from '../api';
 import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
+import { ZohoWriteModal, type ZohoWriteMode } from '../components/money/ZohoWriteModal';
 import {
   Amount,
   Button,
@@ -138,6 +141,9 @@ export const MoneyScreen: React.FC = () => {
   const [syncError, setSyncError] = useState<string | null>(null);
 
   const summary = live?.summary?.available ? live.summary : null;
+  const [writeModalOpen, setWriteModalOpen] = useState(false);
+  const [writeMode, setWriteMode] = useState<ZohoWriteMode>('create-invoice');
+  const [statusBusy, setStatusBusy] = useState(false);
 
   useEffect(() => {
     const requested = route.sub && TAB_FROM_SUB[route.sub] ? TAB_FROM_SUB[route.sub] : null;
@@ -855,14 +861,25 @@ export const MoneyScreen: React.FC = () => {
         }
         actions={
           <>
-            <Button onClick={() => navigate('charts')}>
-              <BarChart3 size={14} /> Charts gallery
-            </Button>
             <Button onClick={() => void handleSync()} disabled={loading}>
               <RefreshCw size={14} className={loading ? 'k-spin' : ''} /> Sync Zoho
             </Button>
-            <Button variant="primary" onClick={() => navigate('documents', { sub: 'invoices' })}>
-              <Plus size={14} /> New Zoho draft
+            <Button
+              onClick={() => {
+                setWriteMode('create-bill');
+                setWriteModalOpen(true);
+              }}
+            >
+              <ReceiptText size={14} /> New Bill
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setWriteMode('create-invoice');
+                setWriteModalOpen(true);
+              }}
+            >
+              <Plus size={14} /> New Invoice
             </Button>
           </>
         }
@@ -1242,6 +1259,36 @@ export const MoneyScreen: React.FC = () => {
               <Button onClick={() => navigate('documents', { sub: 'invoices', id: selected.id })}>
                 <ReceiptText size={13} /> Open in Documents & PDF
               </Button>
+              {selected.status !== 'void' ? (
+                <Button
+                  onClick={() => {
+                    setWriteMode('edit-invoice');
+                    setWriteModalOpen(true);
+                  }}
+                >
+                  <PencilLine size={13} /> Edit in Zoho
+                </Button>
+              ) : null}
+              {selected.status === 'draft' && api.readToken() ? (
+                <Button
+                  disabled={statusBusy}
+                  onClick={() => {
+                    setStatusBusy(true);
+                    void api
+                      .setInvoiceStatus(selected.id, 'sent')
+                      .then(() => {
+                        notify(`${selected.number} marked sent in Zoho Books.`, 'success');
+                        void refresh();
+                      })
+                      .catch((err) => {
+                        notify(err instanceof Error ? err.message : 'Could not update invoice status.', 'warning');
+                      })
+                      .finally(() => setStatusBusy(false));
+                  }}
+                >
+                  <Send size={13} /> {statusBusy ? 'Sending…' : 'Mark Sent'}
+                </Button>
+              ) : null}
               {selected.status !== 'paid' && selected.status !== 'void' ? (
                 <Button
                   variant="primary"
@@ -1257,6 +1304,19 @@ export const MoneyScreen: React.FC = () => {
           </div>
         ) : null}
       </Modal>
+
+      <ZohoWriteModal
+        open={writeModalOpen}
+        mode={writeMode}
+        onClose={() => setWriteModalOpen(false)}
+        invoice={writeMode === 'edit-invoice' ? selected : null}
+        contacts={live?.contacts ?? []}
+        isLiveConnected={source === 'live'}
+        onCompleted={(message) => {
+          notify(message, 'success');
+          void refresh();
+        }}
+      />
     </div>
   );
 };

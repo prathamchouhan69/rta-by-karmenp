@@ -147,9 +147,6 @@ function prepareServerRuntimeEnv(gatewayPort: number, fluxPort: number): NodeJS.
   if (isPlaceholder(process.env.ZOHO_DC)) {
     process.env.ZOHO_DC = 'in';
   }
-  if (!process.env.ZOHO_WRITE_ENABLED?.trim()) {
-    process.env.ZOHO_WRITE_ENABLED = 'false';
-  }
 
   // Mirror GEMINI_API_KEY <-> GOOGLE_AI_API_KEY when only one is supplied so Flux and
   // the main server share the single key automatically without duplicate secret entries.
@@ -161,17 +158,22 @@ function prepareServerRuntimeEnv(gatewayPort: number, fluxPort: number): NodeJS.
     process.env.GEMINI_API_KEY = process.env.GOOGLE_AI_API_KEY!.trim();
   }
 
-  // Auto-enable live Zoho mode whenever all 4 Zoho API codes are set and ZOHO_MODE is
-  // not explicitly set to mock/practice. Fall back to practice mode if incomplete.
+  // Auto-enable live Zoho mode (and direct create/edit unless explicitly locked to false)
+  // whenever all 4 Zoho API codes are set and ZOHO_MODE is not explicitly mock/practice.
   const requiredZoho = ['ZOHO_CLIENT_ID', 'ZOHO_CLIENT_SECRET', 'ZOHO_REFRESH_TOKEN', 'ZOHO_ORG_ID'] as const;
   const missingZoho = requiredZoho.filter((name) => isPlaceholder(process.env[name]));
   const rawZohoMode = (process.env.ZOHO_MODE || '').trim().toLowerCase();
   const explicitPractice = rawZohoMode === 'mock' || rawZohoMode === 'practice';
+  const rawWriteFlag = (process.env.ZOHO_WRITE_ENABLED || '').trim().toLowerCase();
+  if (!rawWriteFlag) {
+    process.env.ZOHO_WRITE_ENABLED = missingZoho.length === 0 && !explicitPractice ? 'true' : 'false';
+  }
   if (!explicitPractice && missingZoho.length === 0) {
     process.env.ZOHO_MODE = 'live';
     if (!rawZohoMode) {
       logStructured('info', 'zoho_auto_live_enabled', {
-        reason: 'All 4 Zoho codes detected; live read-only mode enabled automatically',
+        reason: 'All 4 Zoho codes detected; live mode enabled automatically',
+        writeEnabled: process.env.ZOHO_WRITE_ENABLED === 'true',
         dc: process.env.ZOHO_DC,
       });
     }
@@ -740,6 +742,61 @@ async function main() {
 
   const gatewayHandler = forwardToGateway(gatewayPort);
   app.use('/api/db', createApiDbRouter());
+  app.post('/api/business-os/auth/google-session', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const userEmail = (req.user?.email || '').trim().toLowerCase();
+      const allowlistRaw = process.env.OWNER_EMAILS || '';
+      if (allowlistRaw.trim()) {
+        const allowed = new Set(
+          allowlistRaw
+            .split(',')
+            .map((entry) => entry.trim().toLowerCase())
+            .filter(Boolean),
+        );
+        if (!userEmail || !allowed.has(userEmail)) {
+          res.status(403).json({
+            ok: false,
+            error: { code: 'OWNER_ONLY', message: 'This Google account is not authorized for live Zoho access.' },
+          });
+          return;
+        }
+      }
+
+      const setupCode = process.env.SETUP_CODE || '';
+      if (!setupCode) {
+        res.status(503).json({
+          ok: false,
+          error: { code: 'SETUP_CODE_UNAVAILABLE', message: 'Workspace session bridge is not initialized.' },
+        });
+        return;
+      }
+
+      const upstreamRes = await fetch(`http://${GATEWAY_HOST}:${gatewayPort}/api/v1/auth/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ setup_code: setupCode }),
+      });
+      const setCookie = upstreamRes.headers.getSetCookie?.() ?? [];
+      if (setCookie.length > 0) {
+        res.setHeader('Set-Cookie', setCookie);
+      } else {
+        const singleCookie = upstreamRes.headers.get('set-cookie');
+        if (singleCookie) res.setHeader('Set-Cookie', singleCookie);
+      }
+      const payload = await upstreamRes.json().catch(() => null);
+      res.status(upstreamRes.status).json(
+        payload ?? { ok: false, error: { code: 'BRIDGE_ERROR', message: 'Could not open live workspace session.' } },
+      );
+    } catch (error) {
+      logStructured('error', 'google_session_bridge_failed', {
+        error: error instanceof Error ? error.message : 'unknown',
+      });
+      res.status(502).json({
+        ok: false,
+        error: { code: 'GATEWAY_UNAVAILABLE', message: 'Could not connect to the workspace gateway.' },
+      });
+    }
+  });
   app.use('/api/business-os', createBusinessOsRouter());
   app.use('/api/ai-suite', createAiSuiteRouter());
   app.use('/api', gatewayHandler);

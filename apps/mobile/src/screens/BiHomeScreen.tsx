@@ -165,6 +165,66 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
 
         <OfflineSyncStrip queuedCount={data.queuedSyncCount} palette={palette} onFlush={onSyncNow} />
 
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <TouchableOpacity
+            activeOpacity={0.76}
+            onPress={() => {
+              void Haptics.selectionAsync();
+              onJumpToTab('More');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Check Zoho Books connection and secrets"
+            style={{
+              flex: 1,
+              minHeight: 44,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: palette.border,
+              backgroundColor: palette.surface,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name="key-outline" size={16} color={palette.cyan} />
+              <Text style={{ fontSize: 12.5, fontWeight: '600', color: palette.textPrimary }}>Zoho Status</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={14} color={palette.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.76}
+            onPress={() => {
+              void Haptics.selectionAsync();
+              onJumpToTab('FluxAI');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Open Flux AI daily copilot"
+            style={{
+              flex: 1,
+              minHeight: 44,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: palette.border,
+              backgroundColor: palette.surface,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name="sparkles-outline" size={16} color={palette.violet} />
+              <Text style={{ fontSize: 12.5, fontWeight: '600', color: palette.textPrimary }}>Flux Copilot</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={14} color={palette.textMuted} />
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.kpiGrid}>
           <TouchableOpacity
             activeOpacity={0.76}
