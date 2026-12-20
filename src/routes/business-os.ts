@@ -40,6 +40,13 @@ import {
   runForecastNarrative,
   runMeetingIntelligenceExtraction,
 } from '../lib/ai-intelligence.ts';
+import {
+  getPublicRoutingSnapshot,
+  probeAllConfiguredAiProviders,
+  probeSingleAiProvider,
+  runUnifiedAiCompletion,
+  saveAiRoutingConfig,
+} from '../lib/ai-router.ts';
 
 const dealSchema = z.object({
   id: z.string().min(1).max(120),
@@ -1189,6 +1196,83 @@ export function createBusinessOsRouter(): express.Router {
   router.post('/secrets/test-zoho', async (_req: Request, res: Response) => {
     const result = await probeZohoBooksConnection(true);
     res.json(result);
+  });
+
+  // Safe server-side AI provider key probes (zero-cost /models auth check; never returns secrets)
+  router.post('/secrets/test-ai', async (_req: Request, res: Response) => {
+    const result = await probeAllConfiguredAiProviders();
+    res.json(result);
+  });
+
+  // Safe per-provider real-time health ping (returns status + latencyMs; never returns secrets)
+  router.post('/secrets/test-ai/:providerId', async (req: Request, res: Response) => {
+    const providerId = String(req.params.providerId || '').trim();
+    if (!/^[a-zA-Z0-9_-]{2,48}$/.test(providerId)) {
+      res.status(400).json({ ok: false, error: 'Invalid provider identifier.' });
+      return;
+    }
+    const result = await probeSingleAiProvider(providerId);
+    if (!result) {
+      res.status(404).json({ ok: false, error: 'Unknown AI provider.' });
+      return;
+    }
+    res.json({ ok: true, result });
+  });
+
+  // Runtime AI provider routing preferences (no secret values accepted or returned)
+  router.get('/ai/routing', (_req: Request, res: Response) => {
+    res.json(getPublicRoutingSnapshot());
+  });
+
+  const routingPatchSchema = z.object({
+    priorityOrder: z.array(z.string().min(1).max(40)).max(30).optional(),
+    disabledProviders: z.array(z.string().min(1).max(40)).max(30).optional(),
+    preferFreeFirst: z.boolean().optional(),
+  });
+
+  router.put('/ai/routing', (req: Request, res: Response) => {
+    const parsed = routingPatchSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'Invalid AI routing preferences.' });
+      return;
+    }
+    const patch: Parameters<typeof saveAiRoutingConfig>[0] = {};
+    if (parsed.data.priorityOrder !== undefined) patch.priorityOrder = parsed.data.priorityOrder;
+    if (parsed.data.disabledProviders !== undefined) patch.disabledProviders = parsed.data.disabledProviders;
+    if (parsed.data.preferFreeFirst !== undefined) patch.preferFreeFirst = parsed.data.preferFreeFirst;
+    saveAiRoutingConfig(patch);
+    res.json(getPublicRoutingSnapshot());
+  });
+
+  const aiChatSchema = z.object({
+    message: z.string().trim().min(1).max(6000),
+    system: z.string().trim().max(2000).optional(),
+    preferredProvider: z.string().trim().max(40).optional(),
+    maxTokens: z.number().int().min(64).max(3000).optional(),
+  });
+
+  router.post('/ai/chat', async (req: Request, res: Response) => {
+    const parsed = aiChatSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'Message is required.' });
+      return;
+    }
+    const result = await runUnifiedAiCompletion({
+      system:
+        parsed.data.system ||
+        'You are Flux, the calm, concise business operations AI for Karm Enterprises (India). Never invent figures or credentials.',
+      prompt: parsed.data.message,
+      preferredProvider: parsed.data.preferredProvider,
+      maxTokens: parsed.data.maxTokens ?? 900,
+    });
+    if (!result) {
+      res.status(503).json({
+        ok: false,
+        error: 'No live AI provider responded. Run Test AI keys in Settings → Secrets Management.',
+      });
+      return;
+    }
+    res.json({ ok: true, ...result });
   });
 
   // Safe read-only live Zoho Books snapshot for the iPhone Expo Go companion app

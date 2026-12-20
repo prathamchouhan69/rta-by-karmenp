@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
   Copy,
+  ExternalLink,
   KeyRound,
   Lock,
   RefreshCw,
@@ -90,16 +93,68 @@ export const SecretsManagementPanel: React.FC<{
   const [loading, setLoading] = useState(true);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<ZohoTestResult | null>(null);
+  const [testingAi, setTestingAi] = useState(false);
+  const [pingingIds, setPingingIds] = useState<Record<string, boolean>>({});
+  const [providerHealthById, setProviderHealthById] = useState<
+    Record<
+      string,
+      {
+        id?: string;
+        key: string;
+        name: string;
+        status: 'ok' | 'rejected' | 'limited' | 'error' | 'unreachable' | 'missing';
+        httpStatus: number;
+        latencyMs?: number;
+        message: string;
+      }
+    >
+  >({});
+  const [aiProbeResults, setAiProbeResults] = useState<
+    Array<{
+      id?: string;
+      key: string;
+      name: string;
+      status: 'ok' | 'rejected' | 'limited' | 'error' | 'unreachable' | 'missing';
+      httpStatus: number;
+      latencyMs?: number;
+      message: string;
+    }> | null
+  >(null);
+  const [routing, setRouting] = useState<{
+    preferFreeFirst: boolean;
+    configuredCount: number;
+    enabledLiveCount: number;
+    providers: Array<{
+      id: string;
+      name: string;
+      envKey: string;
+      configured: boolean;
+      enabled: boolean;
+      priorityRank: number;
+      costTier: 'free' | 'credits' | 'paid';
+      strengths: string;
+      defaultModel: string;
+      consoleUrl: string;
+    }>;
+  } | null>(null);
+  const [savingRouting, setSavingRouting] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string>('all');
   const [query, setQuery] = useState('');
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/business-os/secrets/status');
+      const [res, routeRes] = await Promise.all([
+        fetch('/api/business-os/secrets/status'),
+        fetch('/api/business-os/ai/routing').catch(() => null),
+      ]);
       if (res.ok) {
         const data = (await res.json()) as SecretsStatusPayload;
         if (data.ok) setStatus(data);
+      }
+      if (routeRes && routeRes.ok) {
+        const rData = await routeRes.json();
+        if (rData?.ok) setRouting(rData);
       }
     } catch {
       notify('Could not verify server-side secrets status.', 'warning');
@@ -221,6 +276,147 @@ export const SecretsManagementPanel: React.FC<{
     } finally {
       setTesting(false);
     }
+  };
+
+  const runAiProbeTest = async () => {
+    setTestingAi(true);
+    try {
+      const res = await fetch('/api/business-os/secrets/test-ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        testedCount?: number;
+        workingCount?: number;
+        results?: Array<{
+          id?: string;
+          key: string;
+          name: string;
+          status: 'ok' | 'rejected' | 'limited' | 'error' | 'unreachable' | 'missing';
+          httpStatus: number;
+          latencyMs?: number;
+          message: string;
+        }>;
+      };
+      if (data.ok && Array.isArray(data.results)) {
+        setAiProbeResults(data.results);
+        setProviderHealthById((prev) => {
+          const next = { ...prev };
+          for (const r of data.results!) {
+            next[r.id || r.key] = r;
+            next[r.key] = r;
+          }
+          return next;
+        });
+        notify(
+          `AI key check finished: ${data.workingCount ?? 0} of ${data.testedCount ?? 0} verified live.`,
+          (data.workingCount ?? 0) === (data.testedCount ?? 0) ? 'success' : 'warning',
+        );
+      } else {
+        notify('Could not run AI provider verification right now.', 'warning');
+      }
+    } catch {
+      notify('Could not reach the server to test AI provider keys.', 'warning');
+    } finally {
+      setTestingAi(false);
+    }
+  };
+
+  const pingSingleProvider = async (providerId: string, providerLabel: string) => {
+    setPingingIds((prev) => ({ ...prev, [providerId]: true }));
+    try {
+      const res = await fetch(`/api/business-os/secrets/test-ai/${encodeURIComponent(providerId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        result?: {
+          id?: string;
+          key: string;
+          name: string;
+          status: 'ok' | 'rejected' | 'limited' | 'error' | 'unreachable' | 'missing';
+          httpStatus: number;
+          latencyMs?: number;
+          message: string;
+        };
+      };
+      if (data.ok && data.result) {
+        const result = data.result;
+        setProviderHealthById((prev) => ({
+          ...prev,
+          [providerId]: result,
+          ...(result.id ? { [result.id]: result } : {}),
+          [result.key]: result,
+        }));
+        setAiProbeResults((prev) => {
+          if (!prev) return [result];
+          const exists = prev.some((x) => (x.id && x.id === result.id) || x.key === result.key);
+          return exists
+            ? prev.map((x) => ((x.id && x.id === result.id) || x.key === result.key ? result : x))
+            : [...prev, result];
+        });
+        notify(
+          `${providerLabel}: ${result.message}`,
+          result.status === 'ok' ? 'success' : 'warning',
+        );
+      } else {
+        notify(`Could not ping ${providerLabel}.`, 'warning');
+      }
+    } catch {
+      notify(`Could not reach server to ping ${providerLabel}.`, 'warning');
+    } finally {
+      setPingingIds((prev) => ({ ...prev, [providerId]: false }));
+    }
+  };
+
+  const updateRouting = async (patch: {
+    priorityOrder?: string[];
+    disabledProviders?: string[];
+    preferFreeFirst?: boolean;
+  }) => {
+    setSavingRouting(true);
+    try {
+      const res = await fetch('/api/business-os/ai/routing', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.ok) {
+          setRouting(data);
+          notify('AI failover routing updated.', 'success');
+        }
+      }
+    } catch {
+      notify('Could not save AI routing preferences.', 'warning');
+    } finally {
+      setSavingRouting(false);
+    }
+  };
+
+  const moveProvider = (id: string, delta: -1 | 1) => {
+    if (!routing) return;
+    const order = routing.providers.map((p) => p.id);
+    const idx = order.indexOf(id);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= order.length) return;
+    const next = [...order];
+    const tmp = next[idx]!;
+    next[idx] = next[target]!;
+    next[target] = tmp;
+    void updateRouting({ priorityOrder: next });
+  };
+
+  const toggleProviderEnabled = (id: string, currentlyEnabled: boolean) => {
+    if (!routing) return;
+    const currentDisabled = routing.providers.filter((p) => !p.enabled).map((p) => p.id);
+    const nextDisabled = currentlyEnabled
+      ? [...new Set([...currentDisabled, id])]
+      : currentDisabled.filter((x) => x !== id);
+    void updateRouting({ disabledProviders: nextDisabled });
   };
 
   const activeZoho = testResult ?? status?.zohoConnection ?? null;
@@ -513,23 +709,194 @@ export const SecretsManagementPanel: React.FC<{
         </div>
       </Panel>
 
+      {routing ? (
+        <Panel className="p-5">
+          <SectionHead
+            eyebrow="Multi-Provider Auto-Failover"
+            title="Live AI Routing & Key Rotation"
+            subtitle="Reorder priority or pause any provider used across the app and Flux. Key values are always rotated in each provider's console and pasted into AI Studio → Settings → Secrets (never in browser forms)."
+            action={
+              <Button
+                size="sm"
+                variant={routing.preferFreeFirst ? 'primary' : 'default'}
+                disabled={savingRouting}
+                onClick={() => void updateRouting({ preferFreeFirst: !routing.preferFreeFirst })}
+              >
+                {routing.preferFreeFirst ? 'Free-tier first: ON' : 'Free-tier first: OFF'}
+              </Button>
+            }
+          />
+          <div className="mt-4 space-y-2">
+            {routing.providers
+              .filter((p) => p.configured)
+              .map((p, idx, arr) => {
+                const health = providerHealthById[p.id] ?? providerHealthById[p.envKey];
+                const isPinging = Boolean(pingingIds[p.id]);
+                return (
+                  <div
+                    key={p.id}
+                    className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="k-mono text-[10.5px] text-[var(--k-t3)]">#{idx + 1}</span>
+                        <span className="text-[12.5px] font-semibold text-[var(--k-t1)]">{p.name}</span>
+                        <Chip tone={p.costTier === 'free' ? 'cyan' : p.costTier === 'credits' ? 'violet' : 'neutral'}>
+                          {p.costTier}
+                        </Chip>
+                        {health ? (
+                          <Chip
+                            tone={
+                              health.status === 'ok'
+                                ? 'cyan'
+                                : health.status === 'limited'
+                                  ? 'amber'
+                                  : 'rose'
+                            }
+                          >
+                            {health.status === 'ok'
+                              ? `LIVE${health.latencyMs ? ` · ${health.latencyMs} ms` : ''}`
+                              : health.status === 'limited'
+                                ? `LIMITED · HTTP ${health.httpStatus}`
+                                : health.status === 'rejected'
+                                  ? `REJECTED · HTTP ${health.httpStatus}`
+                                  : health.status === 'missing'
+                                    ? 'NOT SET'
+                                    : `HTTP ${health.httpStatus || 'ERR'}`}
+                          </Chip>
+                        ) : null}
+                        <span className="k-mono text-[10px] text-[var(--k-t3)]">{p.defaultModel}</span>
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[var(--k-t3)]">
+                        {health ? health.message : p.strengths}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        aria-label={`Ping ${p.name}`}
+                        disabled={isPinging}
+                        onClick={() => void pingSingleProvider(p.id, p.name)}
+                      >
+                        <Wifi size={12} className={isPinging ? 'k-spin' : ''} />{' '}
+                        {isPinging ? 'Pinging…' : 'Ping'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Move ${p.name} up`}
+                        disabled={savingRouting || idx === 0}
+                        onClick={() => moveProvider(p.id, -1)}
+                      >
+                        <ArrowUp size={12} />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Move ${p.name} down`}
+                        disabled={savingRouting || idx === arr.length - 1}
+                        onClick={() => moveProvider(p.id, 1)}
+                      >
+                        <ArrowDown size={12} />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={p.enabled ? 'default' : 'ghost'}
+                        disabled={savingRouting}
+                        onClick={() => toggleProviderEnabled(p.id, p.enabled)}
+                      >
+                        {p.enabled ? 'Enabled' : 'Paused'}
+                      </Button>
+                      <a
+                        href={p.consoleUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--k-line)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--k-cyan)] hover:bg-[var(--k-panel)]"
+                      >
+                        Rotate key <ExternalLink size={11} />
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </Panel>
+      ) : null}
+
       <Panel className="p-5">
         <SectionHead
           eyebrow="Verification & Handshake"
           title="Test your 4 Zoho codes."
           subtitle="Runs strictly on the backend using your server environment variables. No secrets or access tokens are ever returned to the client."
           action={
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() => void runConnectionTest()}
-              disabled={testing}
-            >
-              <Wifi size={12} className={testing ? 'k-spin' : ''} />{' '}
-              {testing ? 'Testing…' : 'Test Zoho connection'}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                onClick={() => void runAiProbeTest()}
+                disabled={testingAi || totals.aiProvidersConfigured === 0}
+              >
+                <Sparkles size={12} className={testingAi ? 'k-spin' : ''} />{' '}
+                {testingAi ? 'Testing AI…' : 'Test AI keys'}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => void runConnectionTest()}
+                disabled={testing}
+              >
+                <Wifi size={12} className={testing ? 'k-spin' : ''} />{' '}
+                {testing ? 'Testing…' : 'Test Zoho connection'}
+              </Button>
+            </div>
           }
         />
+
+        {aiProbeResults ? (
+          <div className="mt-4 space-y-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5" role="status">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[12px] font-semibold text-[var(--k-t1)]">
+                AI Provider Verification ({aiProbeResults.filter((r) => r.status === 'ok').length}/{aiProbeResults.length} verified live)
+              </div>
+              <Chip tone={aiProbeResults.every((r) => r.status === 'ok') ? 'cyan' : 'amber'}>
+                Zero-cost auth check
+              </Chip>
+            </div>
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {aiProbeResults.map((r) => {
+                const targetId = r.id || r.key;
+                const isPinging = Boolean(pingingIds[targetId]);
+                return (
+                  <div
+                    key={r.key}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--k-line)] bg-[var(--k-panel)] px-2.5 py-1.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-[11.5px] font-semibold text-[var(--k-t1)]">{r.name}</div>
+                      <div className="truncate k-mono text-[10px] text-[var(--k-t3)]">
+                        {r.key}
+                        {r.latencyMs ? ` · ${r.latencyMs} ms` : ''}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Chip tone={r.status === 'ok' ? 'cyan' : r.status === 'limited' ? 'amber' : 'rose'}>
+                        {r.status === 'ok' ? 'Live' : r.status === 'limited' ? 'Limited' : `HTTP ${r.httpStatus || 'err'}`}
+                      </Chip>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Re-ping ${r.name}`}
+                        disabled={isPinging}
+                        onClick={() => void pingSingleProvider(targetId, r.name)}
+                      >
+                        <RefreshCw size={11} className={isPinging ? 'k-spin' : ''} />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
 
         {testResult ? (
           <div

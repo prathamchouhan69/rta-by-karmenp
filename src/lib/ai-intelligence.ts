@@ -5,6 +5,7 @@ import {
   type ExtractedMeetingIntelligence,
   type ForecastPoint,
 } from './bi-engine.ts';
+import { extractJsonObjectFromText, runUnifiedAiCompletion } from './ai-router.ts';
 
 const GEMINI_MODEL = 'gemini-4-hydrogen';
 
@@ -28,7 +29,9 @@ export interface ExecutiveQaResult {
   citations: string[];
   unknowns: string[];
   recommendedActions: string[];
-  sourceMode: 'gemini' | 'grounded_analytics';
+  sourceMode: 'gemini' | 'multi_provider' | 'grounded_analytics';
+  providerUsed?: string;
+  modelUsed?: string;
 }
 
 export async function runExecutiveBusinessQa(input: {
@@ -103,6 +106,37 @@ export async function runExecutiveBusinessQa(input: {
       }
     } catch (error) {
       console.warn('Gemini executive QA fallback:', (error as Error).message);
+    }
+  }
+
+  // Multi-provider live failover (Groq, Cerebras, OpenRouter, Mistral, Cohere, NVIDIA, DeepSeek, OpenAI, etc.)
+  const multi = await runUnifiedAiCompletion({
+    system: `You are Flux, the executive business intelligence co-pilot for ${context.businessName}. Reply ONLY with valid JSON matching {"answer":string,"confidence":"high"|"medium"|"low","confidenceScore":number,"citations":string[],"unknowns":string[],"recommendedActions":string[]}. Never invent numbers not in the workspace context.`,
+    prompt: `Question: ${question}\n\nWorkspace Context JSON:\n${JSON.stringify(context)}`,
+    json: true,
+    maxTokens: 900,
+    temperature: 0.2,
+  });
+  if (multi) {
+    const parsed = extractJsonObjectFromText(multi.text) as Partial<ExecutiveQaResult> | null;
+    if (parsed?.answer && typeof parsed.answer === 'string') {
+      const conf =
+        parsed.confidence === 'high' || parsed.confidence === 'medium' || parsed.confidence === 'low'
+          ? parsed.confidence
+          : 'medium';
+      return {
+        answer: parsed.answer,
+        confidence: conf,
+        confidenceScore: Math.max(40, Math.min(98, Math.round(Number(parsed.confidenceScore ?? 82)))),
+        citations: Array.isArray(parsed.citations) ? parsed.citations.map(String).slice(0, 6) : [],
+        unknowns: Array.isArray(parsed.unknowns) ? parsed.unknowns.map(String).slice(0, 4) : [],
+        recommendedActions: Array.isArray(parsed.recommendedActions)
+          ? parsed.recommendedActions.map(String).slice(0, 4)
+          : [],
+        sourceMode: 'multi_provider',
+        providerUsed: multi.providerName,
+        modelUsed: multi.model,
+      };
     }
   }
 
@@ -265,6 +299,50 @@ export async function runMeetingIntelligenceExtraction(input: {
     }
   }
 
+  // Multi-provider live failover for meeting note extraction
+  const multi = await runUnifiedAiCompletion({
+    system:
+      'Extract structured business intelligence from meeting notes. Reply ONLY with valid JSON matching {"summary":string,"decisions":string[],"risks":string[],"followUpDraft":string,"confidenceScore":number,"actions":[{"title":string,"owner":string,"category":"followup"|"proposal"|"decision"|"outreach"|"risk","dueHint":string,"priority":1|2|3}]}. Never invent facts.',
+    prompt: `${input.companyName ? `Company: ${input.companyName}\n` : ''}Operator: ${operator}\n\nNotes:\n${input.rawNotes}`,
+    json: true,
+    maxTokens: 1200,
+    temperature: 0.2,
+  });
+  if (multi) {
+    const parsed = extractJsonObjectFromText(multi.text) as {
+      summary?: string;
+      decisions?: string[];
+      risks?: string[];
+      followUpDraft?: string;
+      confidenceScore?: number;
+      actions?: Array<{ title?: string; owner?: string; category?: string; dueHint?: string; priority?: number }>;
+    } | null;
+    if (parsed?.summary && Array.isArray(parsed.actions)) {
+      const validCats = new Set(['followup', 'proposal', 'decision', 'outreach', 'risk']);
+      return {
+        summary: String(parsed.summary),
+        decisions: Array.isArray(parsed.decisions) ? parsed.decisions.map(String).slice(0, 6) : [],
+        risks: Array.isArray(parsed.risks) ? parsed.risks.map(String).slice(0, 5) : [],
+        followUpDraft: String(parsed.followUpDraft || ''),
+        confidenceScore: Math.max(50, Math.min(98, Math.round(Number(parsed.confidenceScore ?? 85)))),
+        sourceMode: 'gemini',
+        actions: parsed.actions.slice(0, 8).map((a, idx) => ({
+          id: `${multi.provider}-act-${idx + 1}`,
+          title: String(a.title || 'Follow up'),
+          owner: String(a.owner || operator),
+          category: (validCats.has(String(a.category || '')) ? String(a.category) : 'followup') as
+            | 'followup'
+            | 'proposal'
+            | 'decision'
+            | 'outreach'
+            | 'risk',
+          dueHint: String(a.dueHint || 'Within 48 hours'),
+          priority: a.priority === 1 ? 1 : a.priority === 3 ? 3 : 2,
+        })),
+      };
+    }
+  }
+
   return extractMeetingIntelligenceDeterministic(input.rawNotes, input.companyName, operator);
 }
 
@@ -273,7 +351,12 @@ export async function runForecastNarrative(input: {
   forecastSeries: ForecastPoint[];
   totals90d: { conservative: number; base: number; upside: number };
   anomalies: BiAnomaly[];
-}): Promise<{ narrative: string; keyDrivers: string[]; sourceMode: 'gemini' | 'grounded_analytics' }> {
+}): Promise<{
+  narrative: string;
+  keyDrivers: string[];
+  sourceMode: 'gemini' | 'multi_provider' | 'grounded_analytics';
+  providerUsed?: string;
+}> {
   const ai = createGeminiClient();
   if (ai) {
     try {
@@ -305,6 +388,29 @@ export async function runForecastNarrative(input: {
       }
     } catch (error) {
       console.warn('Gemini forecast narrative fallback:', (error as Error).message);
+    }
+  }
+
+  const multi = await runUnifiedAiCompletion({
+    system:
+      'Write concise executive revenue forecast commentary. Reply ONLY with valid JSON matching {"narrative":string,"keyDrivers":string[]}. Do not invent numbers.',
+    prompt: `Business: ${input.businessName}\nData: ${JSON.stringify({
+      totals90d: input.totals90d,
+      anomalies: input.anomalies.map((a) => a.title),
+    })}`,
+    json: true,
+    maxTokens: 500,
+    temperature: 0.2,
+  });
+  if (multi) {
+    const parsed = extractJsonObjectFromText(multi.text) as { narrative?: string; keyDrivers?: string[] } | null;
+    if (parsed?.narrative) {
+      return {
+        narrative: String(parsed.narrative),
+        keyDrivers: Array.isArray(parsed.keyDrivers) ? parsed.keyDrivers.map(String).slice(0, 3) : [],
+        sourceMode: 'multi_provider',
+        providerUsed: multi.providerName,
+      };
     }
   }
 

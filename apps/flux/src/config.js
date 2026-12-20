@@ -58,7 +58,7 @@ export function loadConfig(env = process.env) {
       deepseek: Object.freeze({ base: env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com/v1', key: env.DEEPSEEK_API_KEY || '' }),
       together: Object.freeze({ base: env.TOGETHER_AI_BASE_URL || 'https://api.together.xyz/v1', key: env.TOGETHER_AI_API_KEY || '' }),
       cerebras: Object.freeze({ base: env.CEREBRAS_BASE_URL || 'https://api.cerebras.ai/v1', key: env.CEREBRAS_API_KEY || '' }),
-      cohere: Object.freeze({ base: env.COHERE_BASE_URL || 'https://api.cohere.ai/v1', key: env.COHERE_API_KEY || '' }),
+      cohere: Object.freeze({ base: env.COHERE_BASE_URL || 'https://api.cohere.ai/compatibility/v1', key: env.COHERE_API_KEY || '' }),
       openai: Object.freeze({ base: env.OPENAI_BASE_URL || 'https://api.openai.com/v1', key: env.OPENAI_API_KEY || '' }),
       anthropic: Object.freeze({ base: env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1', key: env.ANTHROPIC_API_KEY || '' }),
       xai: Object.freeze({ base: env.XAI_BASE_URL || 'https://api.x.ai/v1', key: env.XAI_API_KEY || '' }),
