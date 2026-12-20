@@ -14,7 +14,7 @@ import {
 import { Button, Chip, Panel, SectionHead } from '../../ui';
 import type { Tone } from '../../types';
 
-type MemberRole = 'owner' | 'admin' | 'finance' | 'operations' | 'viewer';
+type MemberRole = 'owner' | 'admin' | 'accountant' | 'finance' | 'operations' | 'staff' | 'viewer';
 
 interface WorkspaceMemberRow {
   id: number;
@@ -55,11 +55,13 @@ interface ReadinessPayload {
 }
 
 const ROLE_LABELS: Record<MemberRole, { label: string; scope: string; tone: Tone }> = {
-  owner: { label: 'Owner', scope: 'Full control · Live accounting writes & RBAC', tone: 'cyan' },
-  admin: { label: 'Admin', scope: 'Operations, finance, gates & team management', tone: 'violet' },
-  finance: { label: 'Finance', scope: 'Money ledger, invoices & compliance gates', tone: 'sage' },
-  operations: { label: 'Operations', scope: 'Sites, fleet, materials, gates & documents', tone: 'amber' },
-  viewer: { label: 'Viewer', scope: 'Read-only executive visibility', tone: 'neutral' },
+  owner: { label: 'Owner', scope: 'Full control · Bank balances, live writes & RBAC', tone: 'cyan' },
+  admin: { label: 'Admin', scope: 'Operations, finance, bank balances & team management', tone: 'violet' },
+  accountant: { label: 'Accountant', scope: 'Books, GST/TDS, bank balances & write approvals', tone: 'sage' },
+  finance: { label: 'Finance', scope: 'Money ledger, bank balances, invoices & compliance', tone: 'sage' },
+  operations: { label: 'Operations', scope: 'Sites, fleet, materials & challans (bank balances hidden)', tone: 'amber' },
+  staff: { label: 'Staff', scope: 'Challans, e-way & site logs (bank balances hidden)', tone: 'amber' },
+  viewer: { label: 'Viewer', scope: 'Read-only summary (bank balances hidden)', tone: 'neutral' },
 };
 
 interface SecretVarStatus {

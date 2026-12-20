@@ -3,6 +3,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { AuthProvider, useAuth } from './app/auth';
 import { RouterProvider, useRouter } from './app/router';
 import { WorkspaceProvider } from './app/workspace';
+import { I18nProvider } from './app/i18n';
 import { Shell } from './app/Shell';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { startWebVitalsMonitor } from './lib/web-vitals';
@@ -52,6 +53,7 @@ function lazyWithRetry<T extends React.ComponentType<Record<string, never>>>(
 const LoginScreen = lazyWithRetry(() => import('./app/screens/Login').then((mod) => ({ default: mod.LoginScreen })));
 const DashboardScreen = lazyWithRetry(() => import('./app/screens/Dashboard').then((mod) => ({ default: mod.DashboardScreen })));
 const MoneyScreen = lazyWithRetry(() => import('./app/screens/Money').then((mod) => ({ default: mod.MoneyScreen })));
+const ZohoParityScreen = lazyWithRetry(() => import('./app/screens/ZohoParity').then((mod) => ({ default: mod.ZohoParityScreen })));
 const ProjectsScreen = lazyWithRetry(() => import('./app/screens/Projects').then((mod) => ({ default: mod.ProjectsScreen })));
 const FleetScreen = lazyWithRetry(() => import('./app/screens/Fleet').then((mod) => ({ default: mod.FleetScreen })));
 const MaterialsScreen = lazyWithRetry(() => import('./app/screens/Materials').then((mod) => ({ default: mod.MaterialsScreen })));
@@ -112,6 +114,8 @@ const ScreenSwitch: React.FC = () => {
       return <DashboardScreen />;
     case 'money':
       return <MoneyScreen />;
+    case 'parity':
+      return <ZohoParityScreen />;
     case 'projects':
       return <ProjectsScreen />;
     case 'fleet':
@@ -247,13 +251,15 @@ export const App: React.FC = () => {
           </button>
         </div>
       ) : null}
-      <AppProvider>
-        <AuthProvider>
-          <RouterProvider>
-            <Gate />
-          </RouterProvider>
-        </AuthProvider>
-      </AppProvider>
+      <I18nProvider>
+        <AppProvider>
+          <AuthProvider>
+            <RouterProvider>
+              <Gate />
+            </RouterProvider>
+          </AuthProvider>
+        </AppProvider>
+      </I18nProvider>
     </ErrorBoundary>
   );
 };

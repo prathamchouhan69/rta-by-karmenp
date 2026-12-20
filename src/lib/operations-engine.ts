@@ -11,11 +11,12 @@ export const OPERATIONAL_DOMAINS = [
 
 export type OperationalDomain = (typeof OPERATIONAL_DOMAINS)[number];
 
-export const MEMBER_ROLES = ['owner', 'admin', 'finance', 'operations', 'viewer'] as const;
+export const MEMBER_ROLES = ['owner', 'admin', 'accountant', 'finance', 'operations', 'staff', 'viewer'] as const;
 export type MemberRole = (typeof MEMBER_ROLES)[number];
 
 export type RoleAction =
   | 'view_workspace'
+  | 'view_bank_balances'
   | 'edit_operations'
   | 'edit_finance'
   | 'approve_gates'
@@ -25,6 +26,7 @@ export type RoleAction =
 export const ROLE_PERMISSIONS: Record<MemberRole, readonly RoleAction[]> = {
   owner: [
     'view_workspace',
+    'view_bank_balances',
     'edit_operations',
     'edit_finance',
     'approve_gates',
@@ -33,13 +35,16 @@ export const ROLE_PERMISSIONS: Record<MemberRole, readonly RoleAction[]> = {
   ],
   admin: [
     'view_workspace',
+    'view_bank_balances',
     'edit_operations',
     'edit_finance',
     'approve_gates',
     'manage_team',
   ],
-  finance: ['view_workspace', 'edit_finance', 'approve_gates'],
+  accountant: ['view_workspace', 'view_bank_balances', 'edit_finance', 'approve_gates', 'approve_live_writes'],
+  finance: ['view_workspace', 'view_bank_balances', 'edit_finance', 'approve_gates'],
   operations: ['view_workspace', 'edit_operations', 'approve_gates'],
+  staff: ['view_workspace', 'edit_operations'],
   viewer: ['view_workspace'],
 };
 

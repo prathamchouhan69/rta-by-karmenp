@@ -11,6 +11,7 @@ import { ZohoApiError, ZohoBooksClient, selectZohoOrganization, validateZohoConf
 import { runGroundedProductSearch, validateUploadedImage } from './gemini-sourcing.mjs';
 import { registerDocumentSystemRoutes } from './document-system.mjs';
 import { registerFluxCommandCenterRoutes } from './flux-command-center.mjs';
+import { registerZohoParityRoutes } from './zoho-parity.mjs';
 import {
   DEFAULT_APPROVAL_THRESHOLD_INR,
   DOCUMENT_CATEGORIES,
@@ -1157,6 +1158,7 @@ app.get('/api/v1/documents', async (c) => {
 
 registerDocumentSystemRoutes(app, { config, store, failure, readBody });
 registerFluxCommandCenterRoutes(app, { store, failure, readBody });
+registerZohoParityRoutes(app, { config, store, failure, readBody });
 
 app.post('/api/v1/documents', async (c) => {
   const body = await readBody(c);

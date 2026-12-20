@@ -10,6 +10,7 @@ import {
   Globe,
   Handshake,
   HardHat,
+  Layers,
   LayoutDashboard,
   Lock,
   Palette,
@@ -27,6 +28,7 @@ export type RouteKey =
   | 'dashboard'
   | 'today'
   | 'money'
+  | 'parity'
   | 'projects'
   | 'fleet'
   | 'materials'
@@ -63,6 +65,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', short: 'Dash', icon: Gauge, group: 'Core Finance', hint: 'Live command center' },
   { key: 'today', label: 'Command deck', short: 'Today', icon: LayoutDashboard, group: 'Core Finance', hint: 'The morning decision stack' },
   { key: 'money', label: 'Money', short: 'Money', icon: Wallet, group: 'Core Finance', hint: 'Zoho Books verbatim ledger' },
+  { key: 'parity', label: 'Books Hub', short: 'Hub', icon: Layers, group: 'Core Finance', hint: 'All 19 Zoho parity modules, GST/TDS/MSME & 08:00 briefing' },
   { key: 'documents', label: 'Documents', short: 'Docs', icon: Files, group: 'Core Finance', hint: '13 Zoho accounting kinds & PDF viewer' },
   { key: 'customers', label: 'Customers', short: 'Customers', icon: Building2, group: 'Core Finance', hint: 'Live Zoho customer receivables' },
   { key: 'vendors', label: 'Vendors', short: 'Vendors', icon: Factory, group: 'Core Finance', hint: 'Live Zoho vendor payables' },
@@ -97,6 +100,7 @@ export const ROUTE_LABELS: Record<RouteKey, string> = {
   dashboard: 'Dashboard',
   today: 'Command deck',
   money: 'Money',
+  parity: 'Books Hub',
   projects: 'Projects',
   fleet: 'Fleet',
   materials: 'Materials',

@@ -30,6 +30,8 @@ import { NumberingAndTemplateSettingsPanel } from '../components/documents/Numbe
 import { TeamAndReadinessPanel } from '../components/settings/TeamAndReadinessPanel';
 import { SecretsManagementPanel } from '../components/settings/SecretsManagementPanel';
 import { ZohoCredentialsModal } from '../components/settings/ZohoCredentialsModal';
+import { SemanticColourLegend } from '../components/parity/ParityWidgets';
+import { LOCALE_OPTIONS, useI18n } from '../i18n';
 import { useDocumentSystem } from '../../lib/useDocumentSystem';
 import { PWAInstallButton } from '../../components/InstallPrompt';
 import { getAccessToken, getFirebaseUser, googleSignIn, googleSignOut, initGoogleAuth } from '../../lib/firebase';
@@ -61,6 +63,7 @@ export const SettingsScreen: React.FC = () => {
     sendLocalNotification,
   } = useApp();
   const { mode, authMethod, organization, signOut, exitDemo } = useAuth();
+  const { locale, setLocale } = useI18n();
   const { source, refresh, loading, ledgerConnected, live, snapshot, notify } = useWorkspace();
   const docSystem = useDocumentSystem();
   const { navigate } = useRouter();
@@ -317,6 +320,24 @@ export const SettingsScreen: React.FC = () => {
                     </div>
                     <Chip tone="cyan">en-IN</Chip>
                   </div>
+                  <div className="flex items-center justify-between gap-4 py-3">
+                    <div>
+                      <div className="text-[11px] font-semibold text-[var(--k-t1)]">Language (UK English / Hinglish / हिन्दी)</div>
+                      <div className="mt-0.5 k-caption">Applies across Books Hub, explainers, and guides with Indian formats (₹, DD-MM-YYYY, IST).</div>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {LOCALE_OPTIONS.map((opt) => (
+                        <Button
+                          key={opt.id}
+                          size="sm"
+                          variant={locale === opt.id ? 'primary' : 'default'}
+                          onClick={() => setLocale(opt.id)}
+                        >
+                          {opt.native}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="flex items-center justify-between gap-4 py-3 last:pb-0">
                     <div>
                       <div className="text-[11px] font-semibold text-[var(--k-t1)]">Desktop &amp; mobile app</div>
@@ -324,6 +345,21 @@ export const SettingsScreen: React.FC = () => {
                     </div>
                     <PWAInstallButton compact />
                   </div>
+                </div>
+              </Panel>
+
+              <Panel className="p-5">
+                <SectionHead
+                  eyebrow="Semantic Colour Legend"
+                  title="One colour, one meaning."
+                  action={
+                    <Button size="sm" variant="primary" onClick={() => navigate('parity')}>
+                      Open Books Hub (19 modules) <ArrowUpRight size={12} />
+                    </Button>
+                  }
+                />
+                <div className="mt-4">
+                  <SemanticColourLegend />
                 </div>
               </Panel>
             </>

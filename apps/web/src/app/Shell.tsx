@@ -37,6 +37,7 @@ import { GlobalQuickAction } from './components/GlobalQuickAction';
 import { DynamicIsland } from '../components/layout/DynamicIsland';
 import { OfflineIndicator, PWAInstallButton } from '../components/InstallPrompt';
 import { SyncStatusBadge } from './components/SyncStatusBadge';
+import { LOCALE_OPTIONS, useI18n } from './i18n';
 import { clampAppBadgeCount } from '../lib/pwa-helpers';
 
 const ROUTE_ICONS: Record<string, LucideIcon> = {
@@ -628,6 +629,7 @@ const Topbar: React.FC<{
   const { snapshot, source, loading, refresh } = useWorkspace();
   const { organization } = useAuth();
   const { setIsLocked, themeMode } = useApp();
+  const { locale, setLocale } = useI18n();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const clock = useIstClock();
@@ -685,6 +687,28 @@ const Topbar: React.FC<{
         </div>
 
         <div className="ml-auto flex items-center gap-2">
+          <div
+            role="group"
+            aria-label="Language"
+            className="hidden sm:flex items-center rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-0.5"
+          >
+            {LOCALE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setLocale(opt.id)}
+                title={opt.label}
+                className={cx(
+                  'rounded-lg px-2 py-1 text-[10.5px] font-semibold transition-colors',
+                  locale === opt.id
+                    ? 'bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]'
+                    : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]',
+                )}
+              >
+                {opt.short}
+              </button>
+            ))}
+          </div>
           <SyncStatusBadge />
 
           <button
