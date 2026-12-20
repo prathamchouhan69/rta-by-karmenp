@@ -4,11 +4,15 @@ import {
   ArrowDownLeft,
   ArrowUp,
   ArrowUpRight,
+  Ban,
+  Banknote,
   CheckCircle2,
+  Copy,
   Download,
   ExternalLink,
   Landmark,
   Layers,
+  Mail,
   Package,
   PencilLine,
   Plus,
@@ -22,6 +26,7 @@ import { api } from '../api';
 import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
 import { ZohoWriteModal, type ZohoWriteMode } from '../components/money/ZohoWriteModal';
+import { ZohoActionsModal, type ZohoActionModalMode } from '../components/money/ZohoActionsModal';
 import {
   Amount,
   Button,
@@ -143,6 +148,8 @@ export const MoneyScreen: React.FC = () => {
   const summary = live?.summary?.available ? live.summary : null;
   const [writeModalOpen, setWriteModalOpen] = useState(false);
   const [writeMode, setWriteMode] = useState<ZohoWriteMode>('create-invoice');
+  const [actionModalOpen, setActionModalOpen] = useState(false);
+  const [actionMode, setActionMode] = useState<ZohoActionModalMode>('customer-payment');
   const [statusBusy, setStatusBusy] = useState(false);
 
   useEffect(() => {
@@ -1257,7 +1264,7 @@ export const MoneyScreen: React.FC = () => {
             ) : null}
             <div className="flex flex-wrap justify-end gap-2">
               <Button onClick={() => navigate('documents', { sub: 'invoices', id: selected.id })}>
-                <ReceiptText size={13} /> Open in Documents & PDF
+                <ReceiptText size={13} /> PDF & Docs
               </Button>
               {selected.status !== 'void' ? (
                 <Button
@@ -1266,7 +1273,47 @@ export const MoneyScreen: React.FC = () => {
                     setWriteModalOpen(true);
                   }}
                 >
-                  <PencilLine size={13} /> Edit in Zoho
+                  <PencilLine size={13} /> Edit
+                </Button>
+              ) : null}
+              <Button
+                disabled={statusBusy}
+                onClick={() => {
+                  if (!api.readToken()) {
+                    notify('Connect live Zoho Books (or setup code) to clone invoices.', 'warning');
+                    return;
+                  }
+                  setStatusBusy(true);
+                  void api
+                    .cloneZohoRecord('invoices', selected.id)
+                    .then(() => {
+                      notify(`Cloned ${selected.number} as a new draft in Zoho Books.`, 'success');
+                      void refresh();
+                    })
+                    .catch((err) => {
+                      notify(err instanceof Error ? err.message : 'Could not clone invoice.', 'warning');
+                    })
+                    .finally(() => setStatusBusy(false));
+                }}
+              >
+                <Copy size={13} /> Clone
+              </Button>
+              <Button
+                onClick={() => {
+                  setActionMode('email-invoice');
+                  setActionModalOpen(true);
+                }}
+              >
+                <Mail size={13} /> Email PDF
+              </Button>
+              {selected.status !== 'paid' && selected.status !== 'void' ? (
+                <Button
+                  onClick={() => {
+                    setActionMode('customer-payment');
+                    setActionModalOpen(true);
+                  }}
+                >
+                  <Banknote size={13} /> Record Payment
                 </Button>
               ) : null}
               {selected.status === 'draft' && api.readToken() ? (
@@ -1287,6 +1334,26 @@ export const MoneyScreen: React.FC = () => {
                   }}
                 >
                   <Send size={13} /> {statusBusy ? 'Sending…' : 'Mark Sent'}
+                </Button>
+              ) : null}
+              {selected.status !== 'void' && selected.status !== 'paid' && api.readToken() ? (
+                <Button
+                  disabled={statusBusy}
+                  onClick={() => {
+                    setStatusBusy(true);
+                    void api
+                      .setInvoiceStatus(selected.id, 'void')
+                      .then(() => {
+                        notify(`${selected.number} voided in Zoho Books.`, 'info');
+                        void refresh();
+                      })
+                      .catch((err) => {
+                        notify(err instanceof Error ? err.message : 'Could not void invoice.', 'warning');
+                      })
+                      .finally(() => setStatusBusy(false));
+                  }}
+                >
+                  <Ban size={13} /> Void
                 </Button>
               ) : null}
               {selected.status !== 'paid' && selected.status !== 'void' ? (
@@ -1311,6 +1378,21 @@ export const MoneyScreen: React.FC = () => {
         onClose={() => setWriteModalOpen(false)}
         invoice={writeMode === 'edit-invoice' ? selected : null}
         contacts={live?.contacts ?? []}
+        isLiveConnected={source === 'live'}
+        onCompleted={(message) => {
+          notify(message, 'success');
+          void refresh();
+        }}
+      />
+
+      <ZohoActionsModal
+        open={actionModalOpen}
+        mode={actionMode}
+        onClose={() => setActionModalOpen(false)}
+        invoice={selected}
+        defaultEmail={
+          live?.contacts.find((c) => c.contact_id === selected?.clientId)?.email || ''
+        }
         isLiveConnected={source === 'live'}
         onCompleted={(message) => {
           notify(message, 'success');

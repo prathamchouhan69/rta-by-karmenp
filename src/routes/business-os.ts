@@ -1191,5 +1191,121 @@ export function createBusinessOsRouter(): express.Router {
     res.json(result);
   });
 
+  // Safe read-only live Zoho Books snapshot for the iPhone Expo Go companion app
+  router.get('/zoho/mobile-snapshot', async (_req: Request, res: Response) => {
+    const probe = await probeZohoBooksConnection(false);
+    if (!probe.connected) {
+      res.json({
+        ok: true,
+        connected: false,
+        dc: probe.dc,
+        errorCode: probe.errorCode,
+        organizationName: probe.organizationName,
+        message: probe.message,
+        invoices: [],
+        bills: [],
+        overdueCount: 0,
+        fetchedAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    const region = ZOHO_REGIONS[probe.dc] || ZOHO_REGIONS.in!;
+    const orgId = process.env.ZOHO_ORG_ID!.trim();
+    try {
+      const tokenRes = await fetch(`https://${region.accounts}/oauth/v2/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          refresh_token: process.env.ZOHO_REFRESH_TOKEN!.trim(),
+          client_id: process.env.ZOHO_CLIENT_ID!.trim(),
+          client_secret: process.env.ZOHO_CLIENT_SECRET!.trim(),
+          grant_type: 'refresh_token',
+        }).toString(),
+        signal: AbortSignal.timeout(6000),
+      });
+      const tokenData = (await tokenRes.json().catch(() => ({}))) as { access_token?: string };
+      if (!tokenRes.ok || !tokenData.access_token) {
+        res.json({
+          ok: true,
+          connected: false,
+          dc: probe.dc,
+          errorCode: 'token_refresh_failed',
+          organizationName: probe.organizationName,
+          message: 'Zoho token could not be refreshed for mobile snapshot.',
+          invoices: [],
+          bills: [],
+          overdueCount: 0,
+          fetchedAt: new Date().toISOString(),
+        });
+        return;
+      }
+
+      const headers = { Authorization: `Zoho-oauthtoken ${tokenData.access_token}` };
+      const [invRes, billRes] = await Promise.all([
+        fetch(`https://${region.api}/books/v3/invoices?organization_id=${encodeURIComponent(orgId)}&per_page=25&sort_column=date&sort_order=D`, {
+          headers,
+          signal: AbortSignal.timeout(7000),
+        }).catch(() => null),
+        fetch(`https://${region.api}/books/v3/bills?organization_id=${encodeURIComponent(orgId)}&per_page=15&sort_column=date&sort_order=D`, {
+          headers,
+          signal: AbortSignal.timeout(7000),
+        }).catch(() => null),
+      ]);
+
+      const invJson = invRes && invRes.ok ? ((await invRes.json().catch(() => ({}))) as { invoices?: Array<Record<string, unknown>> }) : { invoices: [] };
+      const billJson = billRes && billRes.ok ? ((await billRes.json().catch(() => ({}))) as { bills?: Array<Record<string, unknown>> }) : { bills: [] };
+
+      const invoices = (invJson.invoices ?? []).map((inv) => ({
+        id: String(inv.invoice_id || inv.invoice_number || ''),
+        number: String(inv.invoice_number || 'Draft'),
+        customer: String(inv.customer_name || 'Customer'),
+        status: String(inv.status || 'draft').toLowerCase(),
+        date: String(inv.date || ''),
+        dueDate: String(inv.due_date || ''),
+        total: String(inv.total_formatted || inv.total || '0.00'),
+        balance: String(inv.balance_formatted || inv.balance || '0.00'),
+      }));
+
+      const bills = (billJson.bills ?? []).map((b) => ({
+        id: String(b.bill_id || b.bill_number || ''),
+        number: String(b.bill_number || 'Bill'),
+        vendor: String(b.vendor_name || 'Vendor'),
+        status: String(b.status || 'open').toLowerCase(),
+        date: String(b.date || ''),
+        dueDate: String(b.due_date || ''),
+        total: String(b.total_formatted || b.total || '0.00'),
+        balance: String(b.balance_formatted || b.balance || '0.00'),
+      }));
+
+      res.json({
+        ok: true,
+        connected: true,
+        dc: probe.dc,
+        errorCode: null,
+        organizationName: probe.organizationName,
+        currencyCode: probe.currencyCode || 'INR',
+        message: probe.message,
+        invoices,
+        bills,
+        overdueCount: invoices.filter((i) => i.status === 'overdue').length,
+        fetchedAt: new Date().toISOString(),
+      });
+    } catch {
+      res.json({
+        ok: true,
+        connected: false,
+        dc: probe.dc,
+        errorCode: 'snapshot_error',
+        organizationName: probe.organizationName,
+        message: 'Could not fetch live Zoho invoices right now.',
+        invoices: [],
+        bills: [],
+        overdueCount: 0,
+        fetchedAt: new Date().toISOString(),
+      });
+    }
+  });
+
   return router;
 }

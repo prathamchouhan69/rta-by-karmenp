@@ -16,7 +16,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { formatInrCompactMobile, MOBILE_TYPOGRAPHY, MONO_FONT, type AppPalette } from '../theme';
-import type { MobileAppData, MobileDeal, MobileDealStage } from '../data/mobileStore';
+import {
+  loadMobileZohoSnapshot,
+  type MobileAppData,
+  type MobileDeal,
+  type MobileDealStage,
+  type MobileZohoSnapshot,
+} from '../data/mobileStore';
 import { NativeMonthlyBars } from '../components/BiCharts';
 import {
   Card,
@@ -31,6 +37,7 @@ const STAGES: MobileDealStage[] = ['discovery', 'qualified', 'proposal', 'negoti
 
 export const PipelineScreen: React.FC<{
   data: MobileAppData;
+  apiBaseUrl: string;
   palette: AppPalette;
   syncing: boolean;
   requestedView?: 'deals' | 'money';
@@ -38,13 +45,16 @@ export const PipelineScreen: React.FC<{
   onAdvanceDeal: (dealId: string) => void;
   onMarkLost: (dealId: string) => void;
   onAddDeal: (deal: Omit<MobileDeal, 'id'>) => void;
-}> = ({ data, palette, syncing, requestedView, onSyncNow, onAdvanceDeal, onMarkLost, onAddDeal }) => {
+}> = ({ data, apiBaseUrl, palette, syncing, requestedView, onSyncNow, onAdvanceDeal, onMarkLost, onAddDeal }) => {
   const insets = useSafeAreaInsets();
   const [view, setView] = useState<'deals' | 'money'>(requestedView ?? 'deals');
   const [filter, setFilter] = useState<'all' | MobileDealStage>('all');
   const [search, setSearch] = useState('');
   const [showNewDeal, setShowNewDeal] = useState(false);
   const [notice, setNotice] = useState<{ message: string; tone: 'success' | 'warning' | 'info' } | null>(null);
+  const [zohoSnap, setZohoSnap] = useState<MobileZohoSnapshot | null>(null);
+  const [zohoLoading, setZohoLoading] = useState(false);
+  const [zohoDocTab, setZohoDocTab] = useState<'invoices' | 'bills'>('invoices');
 
   const [company, setCompany] = useState('');
   const [title, setTitle] = useState('');
@@ -57,6 +67,23 @@ export const PipelineScreen: React.FC<{
       setView(requestedView);
     }
   }, [requestedView]);
+
+  const refreshZohoSnapshot = async () => {
+    setZohoLoading(true);
+    try {
+      const snap = await loadMobileZohoSnapshot(apiBaseUrl);
+      setZohoSnap(snap);
+    } finally {
+      setZohoLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (view === 'money') {
+      void refreshZohoSnapshot();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, apiBaseUrl]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -363,6 +390,149 @@ export const PipelineScreen: React.FC<{
               </Card>
             </View>
 
+            <Card palette={palette} style={{ gap: 10 }}>
+              <View style={styles.summaryRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.company, { color: palette.textPrimary }]}>Live Zoho Books</Text>
+                  <Text style={[styles.dealProb, { color: palette.textMuted }]}>
+                    {zohoSnap?.connected
+                      ? `${zohoSnap.organizationName || 'Main Org'} · ${(zohoSnap.dc || 'in').toUpperCase()} · ${zohoSnap.overdueCount} overdue`
+                      : zohoLoading
+                        ? 'Checking live Zoho Books connection…'
+                        : 'Direct read-only feed from your backend server'}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.72}
+                  onPress={() => {
+                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    void refreshZohoSnapshot();
+                  }}
+                  disabled={zohoLoading}
+                  accessibilityRole="button"
+                  accessibilityLabel="Refresh live Zoho Books invoices"
+                  style={[styles.miniBtn, { borderColor: palette.borderStrong }]}
+                >
+                  <Ionicons name="refresh" size={14} color={palette.cyan} />
+                  <Text style={[styles.miniBtnText, { color: palette.cyan }]}>
+                    {zohoLoading ? 'Syncing' : 'Sync'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {zohoSnap?.connected ? (
+                <>
+                  <SegmentBar
+                    options={[
+                      { key: 'invoices', label: `Invoices (${zohoSnap.invoices.length})` },
+                      { key: 'bills', label: `Bills (${zohoSnap.bills.length})` },
+                    ]}
+                    value={zohoDocTab}
+                    onChange={setZohoDocTab}
+                    palette={palette}
+                  />
+
+                  {zohoDocTab === 'invoices' ? (
+                    zohoSnap.invoices.length === 0 ? (
+                      <Text style={[styles.nextStep, { color: palette.textMuted }]}>
+                        No invoices returned from Zoho Books yet.
+                      </Text>
+                    ) : (
+                      zohoSnap.invoices.slice(0, 12).map((inv) => {
+                        const isOverdue = inv.status === 'overdue';
+                        const isPaid = inv.status === 'paid';
+                        return (
+                          <View
+                            key={inv.id || inv.number}
+                            style={[styles.zohoRow, { borderTopColor: palette.border }]}
+                          >
+                            <View style={{ flex: 1 }}>
+                              <Text style={[styles.zohoNum, { color: palette.textPrimary }]}>{inv.number}</Text>
+                              <Text style={[styles.dealProb, { color: palette.textSecondary }]} numberOfLines={1}>
+                                {inv.customer}
+                              </Text>
+                              <Text style={[styles.dealProb, { color: palette.textMuted }]}>
+                                Due {inv.dueDate || '—'} ·{' '}
+                                <Text
+                                  style={{
+                                    color: isOverdue
+                                      ? palette.rose
+                                      : isPaid
+                                        ? palette.emerald
+                                        : palette.cyan,
+                                    fontWeight: '700',
+                                  }}
+                                >
+                                  {inv.status.toUpperCase()}
+                                </Text>
+                              </Text>
+                            </View>
+                            <View style={{ alignItems: 'flex-end' }}>
+                              <Text style={[styles.zohoAmt, { color: palette.textPrimary }]}>{inv.total}</Text>
+                              <Text style={[styles.dealProb, { color: isOverdue ? palette.rose : palette.textMuted }]}>
+                                Bal {inv.balance}
+                              </Text>
+                            </View>
+                          </View>
+                        );
+                      })
+                    )
+                  ) : zohoSnap.bills.length === 0 ? (
+                    <Text style={[styles.nextStep, { color: palette.textMuted }]}>
+                      No vendor bills returned from Zoho Books yet.
+                    </Text>
+                  ) : (
+                    zohoSnap.bills.slice(0, 12).map((bill) => {
+                      const isOverdue = bill.status === 'overdue';
+                      const isPaid = bill.status === 'paid';
+                      return (
+                        <View
+                          key={bill.id || bill.number}
+                          style={[styles.zohoRow, { borderTopColor: palette.border }]}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.zohoNum, { color: palette.textPrimary }]}>{bill.number}</Text>
+                            <Text style={[styles.dealProb, { color: palette.textSecondary }]} numberOfLines={1}>
+                              {bill.vendor}
+                            </Text>
+                            <Text style={[styles.dealProb, { color: palette.textMuted }]}>
+                              Due {bill.dueDate || '—'} ·{' '}
+                              <Text
+                                style={{
+                                  color: isOverdue
+                                    ? palette.rose
+                                    : isPaid
+                                      ? palette.emerald
+                                      : palette.amber,
+                                  fontWeight: '700',
+                                }}
+                              >
+                                {bill.status.toUpperCase()}
+                              </Text>
+                            </Text>
+                          </View>
+                          <View style={{ alignItems: 'flex-end' }}>
+                            <Text style={[styles.zohoAmt, { color: palette.textPrimary }]}>{bill.total}</Text>
+                            <Text style={[styles.dealProb, { color: isOverdue ? palette.rose : palette.textMuted }]}>
+                              Bal {bill.balance}
+                            </Text>
+                          </View>
+                        </View>
+                      );
+                    })
+                  )}
+                </>
+              ) : (
+                <View style={[styles.riskBox, { backgroundColor: palette.amberSoft }]}>
+                  <Ionicons name="cloud-offline-outline" size={16} color={palette.amber} />
+                  <Text style={[styles.riskText, { color: palette.amber }]}>
+                    {zohoSnap?.message ||
+                      'Zoho Books live feed is not verified yet. Update your permanent refresh token in AI Studio Secrets, then tap Sync.'}
+                  </Text>
+                </View>
+              )}
+            </Card>
+
             <Card palette={palette}>
               <Text style={[styles.company, { color: palette.textPrimary }]}>Monthly Billings Trend</Text>
               <Text style={[styles.nextStep, { color: palette.textMuted, marginBottom: 14 }]}>
@@ -572,4 +742,14 @@ const styles = StyleSheet.create({
   fieldLabel: { ...MOBILE_TYPOGRAPHY.metadata, marginTop: 12, marginBottom: 6 },
   input: { ...MOBILE_TYPOGRAPHY.body, minHeight: 44, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12 },
   formError: { ...MOBILE_TYPOGRAPHY.stateError, marginTop: 10 },
+  zohoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  zohoNum: { ...MOBILE_TYPOGRAPHY.body, fontFamily: MONO_FONT, fontWeight: '700', fontSize: 13 },
+  zohoAmt: { ...MOBILE_TYPOGRAPHY.body, fontFamily: MONO_FONT, fontWeight: '700', fontSize: 13 },
 });

@@ -580,6 +580,92 @@ export const api = {
     return { mode: preview.mode, data };
   },
 
+  async emailInvoice(
+    id: string,
+    payload: { to_mail_ids: string[]; subject?: string; body?: string },
+  ): Promise<Record<string, unknown>> {
+    const key = `karm-inv-mail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const preview = await api.writePreview(`email:invoices:${id}`, payload, key);
+    const headers: Record<string, string> = { 'Idempotency-Key': key };
+    if (preview.approvalToken) headers['X-Confirm-Action'] = preview.approvalToken;
+    return request<Record<string, unknown>>(`/invoices/${encodeURIComponent(id)}/email`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async recordCustomerPayment(payload: {
+    customer_id: string;
+    payment_mode: string;
+    amount: string;
+    date: string;
+    reference_number?: string;
+    description?: string;
+    invoices: Array<{ invoice_id: string; amount_applied: string }>;
+  }): Promise<{ mode: string; data: Record<string, unknown> }> {
+    const key = `karm-cpay-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const preview = await api.writePreview('create:customerpayments', payload, key);
+    const headers: Record<string, string> = { 'Idempotency-Key': key };
+    if (preview.approvalToken) headers['X-Confirm-Action'] = preview.approvalToken;
+    const data = await request<Record<string, unknown>>('/customerpayments', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    return { mode: preview.mode, data };
+  },
+
+  async recordVendorPayment(payload: {
+    vendor_id: string;
+    payment_mode: string;
+    amount: string;
+    date: string;
+    reference_number?: string;
+    description?: string;
+    bills: Array<{ bill_id: string; amount_applied: string }>;
+  }): Promise<{ mode: string; data: Record<string, unknown> }> {
+    const key = `karm-vpay-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const preview = await api.writePreview('create:vendorpayments', payload, key);
+    const headers: Record<string, string> = { 'Idempotency-Key': key };
+    if (preview.approvalToken) headers['X-Confirm-Action'] = preview.approvalToken;
+    const data = await request<Record<string, unknown>>('/vendorpayments', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    return { mode: preview.mode, data };
+  },
+
+  async cloneZohoRecord(
+    entity: 'invoices' | 'bills' | 'estimates' | 'purchaseorders',
+    id: string,
+  ): Promise<Record<string, unknown>> {
+    const key = `karm-clone-${entity}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    return request<Record<string, unknown>>(`/${entity}/${encodeURIComponent(id)}/clone`, {
+      method: 'POST',
+      headers: { 'Idempotency-Key': key },
+      body: JSON.stringify({}),
+    });
+  },
+
+  async convertEstimateToInvoice(id: string): Promise<Record<string, unknown>> {
+    const key = `karm-conv-est-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    return request<Record<string, unknown>>(`/estimates/${encodeURIComponent(id)}/convert-to-invoice`, {
+      method: 'POST',
+      headers: { 'Idempotency-Key': key },
+      body: JSON.stringify({}),
+    });
+  },
+
+  contactsByType(type: 'customer' | 'vendor'): Promise<RawContact[]> {
+    return request<RawContact[]>(`/contacts?contact_type=${encodeURIComponent(type)}&per_page=100`);
+  },
+
+  estimates(): Promise<Array<Record<string, unknown>>> {
+    return request<Array<Record<string, unknown>>>('/estimates?per_page=100');
+  },
+
   async logout(): Promise<void> {
     try {
       await request<unknown>('/auth/signout', { method: 'POST' });

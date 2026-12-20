@@ -145,6 +145,42 @@ export interface MobileAuditRow {
   hashShort: string;
 }
 
+export interface MobileZohoInvoice {
+  id: string;
+  number: string;
+  customer: string;
+  status: string;
+  date: string;
+  dueDate: string;
+  total: string;
+  balance: string;
+}
+
+export interface MobileZohoBill {
+  id: string;
+  number: string;
+  vendor: string;
+  status: string;
+  date: string;
+  dueDate: string;
+  total: string;
+  balance: string;
+}
+
+export interface MobileZohoSnapshot {
+  ok: boolean;
+  connected: boolean;
+  dc?: string;
+  errorCode?: string | null;
+  organizationName?: string | null;
+  currencyCode?: string;
+  message: string;
+  invoices: MobileZohoInvoice[];
+  bills: MobileZohoBill[];
+  overdueCount: number;
+  fetchedAt: string;
+}
+
 export interface MobileAppData {
   businessName: string;
   operatorName: string;
@@ -797,4 +833,52 @@ export async function loadFluxAudit(
     verified: true,
     source: 'local',
   };
+}
+
+export async function loadMobileZohoSnapshot(baseUrl: string): Promise<MobileZohoSnapshot> {
+  try {
+    const token = await getSecureSessionToken();
+    const res = await fetch(`${baseUrl}/api/business-os/zoho/mobile-snapshot`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        connected: false,
+        message: `Server returned HTTP ${res.status} while loading live Zoho Books records.`,
+        invoices: [],
+        bills: [],
+        overdueCount: 0,
+        fetchedAt: new Date().toISOString(),
+      };
+    }
+    const json = (await res.json()) as Partial<MobileZohoSnapshot>;
+    return {
+      ok: Boolean(json.ok),
+      connected: Boolean(json.connected),
+      ...(json.dc ? { dc: json.dc } : {}),
+      errorCode: json.errorCode ?? null,
+      organizationName: json.organizationName ?? null,
+      ...(json.currencyCode ? { currencyCode: json.currencyCode } : {}),
+      message:
+        json.message ||
+        (json.connected
+          ? 'Connected to live Zoho Books.'
+          : 'Zoho Books is not connected yet. Check your permanent refresh token in AI Studio Secrets.'),
+      invoices: Array.isArray(json.invoices) ? json.invoices : [],
+      bills: Array.isArray(json.bills) ? json.bills : [],
+      overdueCount: typeof json.overdueCount === 'number' ? json.overdueCount : 0,
+      fetchedAt: json.fetchedAt || new Date().toISOString(),
+    };
+  } catch {
+    return {
+      ok: false,
+      connected: false,
+      message: 'Could not reach the backend server. Showing cached ledger summary below.',
+      invoices: [],
+      bills: [],
+      overdueCount: 0,
+      fetchedAt: new Date().toISOString(),
+    };
+  }
 }

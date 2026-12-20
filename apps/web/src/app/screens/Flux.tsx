@@ -4,6 +4,7 @@ import {
   ArrowUp,
   BrainCircuit,
   Camera,
+  ChevronDown,
   Database,
   Eraser,
   ExternalLink,
@@ -104,6 +105,7 @@ export const FluxScreen: React.FC = () => {
   const isServerBacked = authMethod === 'setup_code' || (authMethod === 'google' && Boolean(api.readToken()));
 
   const [activeTab, setActiveTab] = useState<FluxTab>('copilot');
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [lastSourcingTab, setLastSourcingTab] = useState<SourcingSubTab>('search');
   const [draft, setDraft] = useState('');
   const [chatPhoto, setChatPhoto] = useState<{
@@ -920,24 +922,29 @@ export const FluxScreen: React.FC = () => {
   const isSourcingTab = SOURCING_SUB_TABS.includes(activeTab as SourcingSubTab);
   const topActiveId = isSourcingTab ? 'sourcing' : activeTab;
 
-  const topTabItems = [
+  const primaryTabItems = [
     { id: 'copilot', label: 'Daily Copilot' },
+    { id: 'chat', label: 'Flux Chat' },
+    { id: 'sourcing', label: 'Sourcing', count: overview.enquiries.length },
     { id: 'overview', label: 'Command Centre' },
+  ];
+
+  const moreToolItems: Array<{ id: FluxTab; label: string; badge?: string }> = [
     { id: 'bi', label: 'BI & Forecast' },
     { id: 'plans', label: 'Plans' },
     { id: 'sales', label: 'Sales' },
     { id: 'research', label: 'Research' },
-    { id: 'outreach', label: 'Outreach' },
+    { id: 'outreach', label: 'Outreach Studio' },
     { id: 'meetings', label: 'Meetings & AI' },
     { id: 'reviews', label: 'Reviews & Memory' },
-    { id: 'board', label: 'Advisory Board', count: 12 },
-    { id: 'ops-tools', label: 'Ops Tools' },
+    { id: 'board', label: 'Advisory Board', badge: '12' },
+    { id: 'ops-tools', label: 'GST & Fuel Ops Tools' },
     { id: 'briefing-audit', label: 'Briefing & Audit' },
-    { id: 'chat', label: 'Flux Chat' },
-    { id: 'ai-lab', label: 'AI Lab' },
+    { id: 'ai-lab', label: 'AI Research Lab' },
     { id: 'maps-search', label: 'Maps & Search' },
-    { id: 'sourcing', label: 'Sourcing', count: overview.enquiries.length },
   ];
+
+  const activeMoreItem = moreToolItems.find((item) => item.id === activeTab) ?? null;
 
   const sourcingSubItems = [
     { id: 'search', label: 'Product & Image Search' },
@@ -956,7 +963,7 @@ export const FluxScreen: React.FC = () => {
             Plan deeply. Execute daily. <em>Adapt automatically.</em>
           </>
         }
-        description="Strategic annual-to-daily planning, dynamic sales recovery, verified account intelligence, personalised outreach with human approval, and adaptive reviews."
+        description="Your daily Zoho copilot, bill scanner, GST follow-up drafter, live chat, and India material sourcing — with 12 advanced tools tucked cleanly under More."
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             {isSourcingTab ? (
@@ -971,14 +978,6 @@ export const FluxScreen: React.FC = () => {
             ) : null}
             <Button
               size="sm"
-              variant="default"
-              onClick={() => setActiveTab('board')}
-              className="whitespace-nowrap"
-            >
-              Advisory Board
-            </Button>
-            <Button
-              size="sm"
               variant="primary"
               onClick={() => setActiveTab('outreach')}
               className="whitespace-nowrap"
@@ -989,18 +988,77 @@ export const FluxScreen: React.FC = () => {
         }
       />
 
-      <Tabs
-        wrap
-        items={topTabItems}
-        active={topActiveId}
-        onChange={(id) => {
-          if (id === 'sourcing') {
-            setActiveTab(lastSourcingTab);
-          } else {
-            setActiveTab(id as FluxTab);
-          }
-        }}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 max-w-full overflow-x-auto">
+          <Tabs
+            items={primaryTabItems}
+            active={activeMoreItem ? '' : topActiveId}
+            onChange={(id) => {
+              setMoreMenuOpen(false);
+              if (id === 'sourcing') {
+                setActiveTab(lastSourcingTab);
+              } else {
+                setActiveTab(id as FluxTab);
+              }
+            }}
+          />
+        </div>
+        <div
+          className="relative"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setMoreMenuOpen(false);
+          }}
+        >
+          <Button
+            size="sm"
+            variant={activeMoreItem ? 'primary' : 'default'}
+            onClick={() => setMoreMenuOpen((open) => !open)}
+            aria-expanded={moreMenuOpen}
+            aria-haspopup="menu"
+          >
+            {activeMoreItem ? activeMoreItem.label : 'More Tools'}
+            <ChevronDown size={13} className={moreMenuOpen ? 'rotate-180 transition-transform' : 'transition-transform'} />
+          </Button>
+          {moreMenuOpen ? (
+            <>
+              <div
+                aria-hidden="true"
+                className="fixed inset-0 z-30"
+                onClick={() => setMoreMenuOpen(false)}
+              />
+              <div
+                role="menu"
+                className="absolute left-0 sm:left-auto sm:right-0 top-full z-40 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] p-1.5 shadow-2xl"
+              >
+                {moreToolItems.map((item) => (
+                  <button
+                    key={item.id}
+                    role="menuitem"
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setMoreMenuOpen(false);
+                    }}
+                    className={cx(
+                      'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[12.5px] transition-colors',
+                      activeTab === item.id
+                        ? 'bg-[var(--k-cyan)]/15 text-[var(--k-cyan)] font-semibold'
+                        : 'text-[var(--k-t2)] hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)]',
+                    )}
+                  >
+                    <span>{item.label}</span>
+                    {item.badge ? (
+                      <span className="k-mono text-[10px] rounded-md border border-[var(--k-line)] px-1.5 py-0.5 text-[var(--k-t3)]">
+                        {item.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
+        </div>
+      </div>
 
       {isSourcingTab ? (
         <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--k-line)] pb-2.5">

@@ -425,6 +425,7 @@ export default function App() {
                 {({ route }) => (
                   <PipelineScreen
                     data={data}
+                    apiBaseUrl={apiBaseUrl}
                     palette={palette}
                     syncing={syncing}
                     requestedView={route.params?.initialView}
