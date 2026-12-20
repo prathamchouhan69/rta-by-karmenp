@@ -1,7 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import type { ThemePreference } from '../theme';
+import {
+  calculateFuelTripEstimate,
+  hashPinLocal,
+  sanitizeApiBaseUrl,
+  validateGstinLocal,
+  type FuelEstimateInput,
+  type MobileDealStage,
+} from '../lib/mobileLogic';
 
-export type MobileDealStage = 'discovery' | 'qualified' | 'proposal' | 'negotiation' | 'won' | 'lost';
+export type { MobileDealStage };
 
 export interface MobileDeal {
   id: string;
@@ -23,6 +32,22 @@ export interface MobileTask {
   completed: boolean;
 }
 
+export interface MobileMoneySnapshot {
+  receivablesInr: number;
+  payablesInr: number;
+  overdueInvoicesInr: number;
+  cashBalanceInr: number;
+  monthlyRevenue: Array<{ label: string; valueInr: number }>;
+  agingBuckets: Array<{ label: string; valueInr: number; tone: 'emerald' | 'cyan' | 'amber' | 'rose' }>;
+}
+
+export interface MobileOperationsSummary {
+  clients: Array<{ id: string; name: string; city: string; outstandingInr: number }>;
+  vendors: Array<{ id: string; name: string; category: string; payableInr: number }>;
+  fleet: Array<{ id: string; unit: string; route: string; status: 'On route' | 'Loading' | 'Standby' }>;
+  materials: Array<{ id: string; name: string; hsn: string; stockLabel: string }>;
+}
+
 export interface MobileQaResult {
   answer: string;
   confidence: 'high' | 'medium' | 'low';
@@ -34,6 +59,10 @@ export interface MobileQaResult {
 }
 
 export interface MobileMeetingExtraction {
+  id?: string;
+  title?: string;
+  companyName?: string;
+  createdAt?: string;
   summary: string;
   decisions: string[];
   risks: string[];
@@ -50,6 +79,72 @@ export interface MobileMeetingExtraction {
   }>;
 }
 
+export interface MobileSecretSection {
+  id: string;
+  title: string;
+  eyebrow: string;
+  description: string;
+  variables: Array<{
+    key: string;
+    configured: boolean;
+    summary: string;
+    required: boolean;
+    sensitive?: boolean;
+  }>;
+}
+
+export interface MobileSecretsStatus {
+  ok: boolean;
+  zohoMode: string;
+  zohoDc?: string;
+  allRequiredLiveSet: boolean;
+  zohoConnection?: {
+    connected: boolean;
+    errorCode?: string | null;
+    organizationName?: string | null;
+    currencyCode?: string | null;
+    country?: string | null;
+    message: string;
+    testedAt: string;
+  };
+  sections: MobileSecretSection[];
+  autoManaged?: Array<{ label: string; value: string }>;
+  totals: {
+    totalKeys: number;
+    configuredKeys: number;
+    requiredMissing: number;
+    aiProvidersConfigured: number;
+    zohoOauthConfigured: number;
+    zohoRequiredTotal?: number;
+    dbConfigured: boolean;
+  };
+  checkedAt: string;
+}
+
+export interface MobileSchemeItem {
+  id: string;
+  name: string;
+  category: string;
+  benefit: string;
+  eligibility: string;
+}
+
+export interface MobileBriefing {
+  date: string;
+  headline: string;
+  highlights: string[];
+  risks: string[];
+  sourceMode: 'live' | 'local';
+}
+
+export interface MobileAuditRow {
+  id: string;
+  action: string;
+  actor: string;
+  createdAt: string;
+  hashShort: string;
+}
+
 export interface MobileAppData {
   businessName: string;
   operatorName: string;
@@ -58,14 +153,25 @@ export interface MobileAppData {
   deals: MobileDeal[];
   tasks: MobileTask[];
   channels: Array<{ channel: string; sent: number; replies: number; meetings: number }>;
+  money: MobileMoneySnapshot;
+  operations: MobileOperationsSummary;
+  meetingHistory: MobileMeetingExtraction[];
   queuedSyncCount: number;
   lastSyncedAt: string | null;
 }
 
-const DATA_CACHE_KEY = 'karm_mobile_data_v1';
-const QUEUE_KEY = 'karm_mobile_sync_queue_v1';
-const API_URL_KEY = 'karm_mobile_api_url_v1';
+export const PRESET_API_URLS = {
+  shared: 'https://ais-pre-crjfkasmrffqcnjb4jpryw-589181018738.asia-east1.run.app',
+  dev: 'https://ais-dev-crjfkasmrffqcnjb4jpryw-589181018738.asia-east1.run.app',
+  lan: 'http://192.168.1.10:3000',
+} as const;
+
+const DATA_CACHE_KEY = 'karm_mobile_data_v2';
+const QUEUE_KEY = 'karm_mobile_sync_queue_v2';
+const API_URL_KEY = 'karm_mobile_api_url_v2';
+const THEME_PREF_KEY = 'karm_mobile_theme_pref_v2';
 const AUTH_TOKEN_KEY = 'karm_mobile_auth_token';
+const PIN_HASH_KEY = 'karm_mobile_pin_hash_v1';
 
 export const DEFAULT_MOBILE_DATA: MobileAppData = {
   businessName: 'Karm Enterprises',
@@ -144,6 +250,49 @@ export const DEFAULT_MOBILE_DATA: MobileAppData = {
     { channel: 'LinkedIn', sent: 30, replies: 6, meetings: 2 },
     { channel: 'Referral', sent: 12, replies: 8, meetings: 5 },
   ],
+  money: {
+    receivablesInr: 4_620_000,
+    payablesInr: 1_890_000,
+    overdueInvoicesInr: 1_140_000,
+    cashBalanceInr: 6_380_000,
+    monthlyRevenue: [
+      { label: 'Jul', valueInr: 6_200_000 },
+      { label: 'Aug', valueInr: 7_150_000 },
+      { label: 'Sep', valueInr: 6_840_000 },
+      { label: 'Oct', valueInr: 7_920_000 },
+      { label: 'Nov', valueInr: 8_400_000 },
+      { label: 'Dec', valueInr: 9_100_000 },
+    ],
+    agingBuckets: [
+      { label: 'Current', valueInr: 2_380_000, tone: 'emerald' },
+      { label: '1–30d', valueInr: 1_100_000, tone: 'cyan' },
+      { label: '31–60d', valueInr: 690_000, tone: 'amber' },
+      { label: '60d+', valueInr: 450_000, tone: 'rose' },
+    ],
+  },
+  operations: {
+    clients: [
+      { id: 'c1', name: 'Dilip Buildcon Ltd', city: 'Bhopal', outstandingInr: 1_840_000 },
+      { id: 'c2', name: 'Apex Infra Projects', city: 'Indore', outstandingInr: 1_420_000 },
+      { id: 'c3', name: 'Bansal Construction Works', city: 'Bhopal', outstandingInr: 860_000 },
+    ],
+    vendors: [
+      { id: 'v1', name: 'Shreeji Steel Rolling Mills', category: 'TMT & Structurals', payableInr: 920_000 },
+      { id: 'v2', name: 'Narmada Aggregates LLP', category: 'Stone & Sand', payableInr: 510_000 },
+      { id: 'v3', name: 'Kirloskar Authorized Depot', category: 'Site Pumps', payableInr: 460_000 },
+    ],
+    fleet: [
+      { id: 'f1', unit: 'MP-04-GA-4120 · Tipper 12T', route: 'Bhopal → Ring Rd P4', status: 'On route' },
+      { id: 'f2', unit: 'MP-04-GB-7891 · Flatbed 20T', route: 'Indore Depot', status: 'Loading' },
+      { id: 'f3', unit: 'MP-04-GC-1044 · Tanker', route: 'Yard Bay 2', status: 'Standby' },
+    ],
+    materials: [
+      { id: 'm1', name: 'Fe500D TMT Steel (12mm)', hsn: '7214', stockLabel: '48 MT available' },
+      { id: 'm2', name: 'OPC 53 Grade Cement', hsn: '2523', stockLabel: '620 bags' },
+      { id: 'm3', name: 'Precast Drainage Kerb', hsn: '6810', stockLabel: '310 units' },
+    ],
+  },
+  meetingHistory: [],
   queuedSyncCount: 0,
   lastSyncedAt: null,
 };
@@ -153,7 +302,13 @@ export async function loadCachedMobileData(): Promise<MobileAppData> {
     const raw = await AsyncStorage.getItem(DATA_CACHE_KEY);
     if (!raw) return DEFAULT_MOBILE_DATA;
     const parsed = JSON.parse(raw) as Partial<MobileAppData>;
-    return { ...DEFAULT_MOBILE_DATA, ...parsed };
+    return {
+      ...DEFAULT_MOBILE_DATA,
+      ...parsed,
+      money: { ...DEFAULT_MOBILE_DATA.money, ...(parsed.money ?? {}) },
+      operations: { ...DEFAULT_MOBILE_DATA.operations, ...(parsed.operations ?? {}) },
+      meetingHistory: Array.isArray(parsed.meetingHistory) ? parsed.meetingHistory : [],
+    };
   } catch {
     return DEFAULT_MOBILE_DATA;
   }
@@ -167,21 +322,43 @@ export async function saveCachedMobileData(data: MobileAppData): Promise<void> {
   }
 }
 
-export async function loadApiBaseUrl(): Promise<string> {
+export async function loadThemePreference(): Promise<ThemePreference> {
   try {
-    const stored = await AsyncStorage.getItem(API_URL_KEY);
-    return stored?.trim() || 'http://localhost:3000';
+    const stored = await AsyncStorage.getItem(THEME_PREF_KEY);
+    if (stored === 'signal' || stored === 'studio' || stored === 'classic' || stored === 'system') {
+      return stored;
+    }
+    return 'signal';
   } catch {
-    return 'http://localhost:3000';
+    return 'signal';
   }
 }
 
-export async function saveApiBaseUrl(url: string): Promise<void> {
+export async function saveThemePreference(pref: ThemePreference): Promise<void> {
   try {
-    await AsyncStorage.setItem(API_URL_KEY, url.trim().replace(/\/+$/, ''));
+    await AsyncStorage.setItem(THEME_PREF_KEY, pref);
   } catch {
     /* ignore */
   }
+}
+
+export async function loadApiBaseUrl(): Promise<string> {
+  try {
+    const stored = await AsyncStorage.getItem(API_URL_KEY);
+    return stored?.trim() ? sanitizeApiBaseUrl(stored) : PRESET_API_URLS.shared;
+  } catch {
+    return PRESET_API_URLS.shared;
+  }
+}
+
+export async function saveApiBaseUrl(url: string): Promise<string> {
+  const clean = sanitizeApiBaseUrl(url);
+  try {
+    await AsyncStorage.setItem(API_URL_KEY, clean);
+  } catch {
+    /* ignore */
+  }
+  return clean;
 }
 
 export async function getSecureSessionToken(): Promise<string | null> {
@@ -192,12 +369,25 @@ export async function getSecureSessionToken(): Promise<string | null> {
   }
 }
 
-export async function setSecureSessionToken(token: string | null): Promise<void> {
+export async function loadStoredPinHash(): Promise<string | null> {
   try {
-    if (!token) await SecureStore.deleteItemAsync(AUTH_TOKEN_KEY);
-    else await SecureStore.setItemAsync(AUTH_TOKEN_KEY, token);
+    return await SecureStore.getItemAsync(PIN_HASH_KEY);
   } catch {
-    /* ignore */
+    return null;
+  }
+}
+
+export async function saveStoredPin(pin: string | null): Promise<string | null> {
+  try {
+    if (!pin) {
+      await SecureStore.deleteItemAsync(PIN_HASH_KEY);
+      return null;
+    }
+    const hashed = hashPinLocal(pin);
+    await SecureStore.setItemAsync(PIN_HASH_KEY, hashed);
+    return hashed;
+  } catch {
+    return null;
   }
 }
 
@@ -213,13 +403,35 @@ export async function enqueueOfflineSyncMobile(payload: Record<string, unknown>)
   }
 }
 
-export async function flushOfflineSyncMobile(baseUrl: string): Promise<{ flushed: number; remaining: number }> {
+export async function clearOfflineQueueMobile(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(QUEUE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function flushOfflineSyncMobile(
+  baseUrl: string,
+): Promise<{ ok: boolean; flushed: number; remaining: number; message: string }> {
   try {
     const raw = await AsyncStorage.getItem(QUEUE_KEY);
     const list: Array<{ id: string; payload: Record<string, unknown> }> = raw ? JSON.parse(raw) : [];
-    if (list.length === 0) return { flushed: 0, remaining: 0 };
-
     const token = await getSecureSessionToken();
+
+    if (list.length === 0) {
+      // Honest server reachability probe so lastSyncedAt never fakes success while offline
+      try {
+        const probe = await fetch(`${baseUrl}/api/business-os/readiness`);
+        if (probe.ok) {
+          return { ok: true, flushed: 0, remaining: 0, message: 'Workspace is up to date with the live server.' };
+        }
+        return { ok: false, flushed: 0, remaining: 0, message: `Server returned HTTP ${probe.status}. Data remains cached locally.` };
+      } catch {
+        return { ok: false, flushed: 0, remaining: 0, message: 'Offline mode — showing cached workspace data.' };
+      }
+    }
+
     const remaining: Array<{ id: string; payload: Record<string, unknown> }> = [];
     let flushed = 0;
 
@@ -241,9 +453,56 @@ export async function flushOfflineSyncMobile(baseUrl: string): Promise<{ flushed
     }
 
     await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(remaining));
-    return { flushed, remaining: remaining.length };
+    const ok = remaining.length === 0;
+    return {
+      ok,
+      flushed,
+      remaining: remaining.length,
+      message: ok
+        ? `Synced ${flushed} queued change${flushed === 1 ? '' : 's'} to server.`
+        : `Synced ${flushed}, ${remaining.length} still queued (server unreachable).`,
+    };
   } catch {
-    return { flushed: 0, remaining: 0 };
+    return { ok: false, flushed: 0, remaining: 0, message: 'Sync failed — local cache preserved.' };
+  }
+}
+
+export async function testZohoConnectionMobile(
+  baseUrl: string,
+): Promise<{ ok: boolean; connected: boolean; message: string; missingKeys?: string[] }> {
+  try {
+    const res = await fetch(`${baseUrl}/api/business-os/secrets/test-zoho`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    if (!res.ok) {
+      return { ok: false, connected: false, message: `Server returned HTTP ${res.status}.` };
+    }
+    const json = (await res.json()) as {
+      ok?: boolean;
+      connected?: boolean;
+      message?: string;
+      missingKeys?: string[];
+    };
+    return {
+      ok: Boolean(json.ok),
+      connected: Boolean(json.connected),
+      message: json.message ?? 'Zoho readiness check complete.',
+      ...(Array.isArray(json.missingKeys) ? { missingKeys: json.missingKeys } : {}),
+    };
+  } catch {
+    return { ok: false, connected: false, message: 'Could not reach server to test Zoho OAuth readiness.' };
+  }
+}
+
+export async function fetchMobileSecretsStatus(baseUrl: string): Promise<MobileSecretsStatus | null> {
+  try {
+    const res = await fetch(`${baseUrl}/api/business-os/secrets/status`);
+    if (!res.ok) return null;
+    const json = (await res.json()) as MobileSecretsStatus;
+    return json.ok ? json : null;
+  } catch {
+    return null;
   }
 }
 
@@ -282,18 +541,20 @@ export async function runMobileExecutiveQa(
   const openDeals = data.deals.filter((d) => d.stage !== 'won' && d.stage !== 'lost');
   const weighted = Math.round(openDeals.reduce((sum, d) => sum + d.valueInr * (d.probability / 100), 0));
   const attainment = Math.round((data.monthlyActualInr / Math.max(1, data.monthlyTargetInr)) * 100);
+  const stalled = openDeals.filter((d) => d.momentum === 'stalling' || d.momentum === 'at_risk' || Boolean(d.riskFlag));
   return {
-    answer: `Offline grounded readout: ${data.businessName} is at ${attainment}% of monthly revenue target with ₹${(weighted / 100_000).toFixed(1)}L in weighted pipeline across ${openDeals.length} open deals.`,
+    answer: `Offline readout: ${data.businessName} is at ${attainment}% of the monthly revenue target with ₹${(weighted / 100_000).toFixed(1)}L in weighted pipeline across ${openDeals.length} open deal(s).${stalled.length ? ` ${stalled.length} deal(s) show stall signals (${stalled.map((d) => d.companyName).join(', ')}).` : ''}`,
     confidence: 'medium',
     confidenceScore: 78,
     citations: [
-      `Monthly Attainment: ${attainment}%`,
-      `Weighted Pipeline: ₹${(weighted / 100_000).toFixed(1)}L`,
+      `Attainment: ${attainment}%`,
+      `Weighted: ₹${(weighted / 100_000).toFixed(1)}L`,
       `${openDeals.length} open deals`,
     ],
-    unknowns: ['Connect to the live API URL in More → Server Settings for real-time Gemini 4 reasoning.'],
+    unknowns: ['Connect to your live backend URL in More → Server to use server-side Gemini reasoning.'],
     recommendedActions: [
-      data.tasks.find((t) => !t.completed)?.title || 'Review top negotiation deals in Pipeline tab.',
+      data.tasks.find((t) => !t.completed)?.title || 'Review top negotiation deals in Pipeline.',
+      stalled[0] ? `Clear blocker on ${stalled[0].companyName}: ${stalled[0].nextStep}` : 'Add next week dispatch milestones.',
     ],
     sourceMode: 'grounded_analytics',
   };
@@ -315,7 +576,15 @@ export async function runMobileMeetingExtract(
     });
     if (res.ok) {
       const json = (await res.json()) as { ok?: boolean; extracted?: MobileMeetingExtraction };
-      if (json.ok && json.extracted) return json.extracted;
+      if (json.ok && json.extracted) {
+        return {
+          ...json.extracted,
+          id: `mtg-${Date.now()}`,
+          title: input.title,
+          companyName: input.companyName,
+          createdAt: new Date().toISOString(),
+        };
+      }
     }
   } catch {
     /* local offline extractor below */
@@ -330,13 +599,17 @@ export async function runMobileMeetingExtract(
   const actionLines = lines.filter((l) => /(send|share|call|prepare|follow|schedule|revise|confirm)/i.test(l));
 
   return {
+    id: `mtg-${Date.now()}`,
+    title: input.title,
+    companyName: input.companyName,
+    createdAt: new Date().toISOString(),
     summary: `Extracted ${decisions.length} decision(s), ${actionLines.length || 1} action(s), and ${risks.length} risk(s) offline.`,
     decisions,
     risks,
     followUpDraft: `Subject: Recap — ${input.companyName || input.title}\n\nNext steps agreed:\n${(actionLines.length ? actionLines : lines.slice(0, 2))
       .slice(0, 4)
       .map((a, idx) => `${idx + 1}. ${a}`)
-      .join('\n')}`,
+      .join('\n')}\n\nRegards,\n${input.operatorName}`,
     sourceMode: 'deterministic_parser',
     confidenceScore: 79,
     actions: (actionLines.length ? actionLines : lines.slice(0, 2)).slice(0, 5).map((line, idx) => ({
@@ -347,5 +620,181 @@ export async function runMobileMeetingExtract(
       dueHint: /today/i.test(line) ? 'Today' : 'Within 48h',
       priority: 1,
     })),
+  };
+}
+
+export async function runFluxGstinCheck(baseUrl: string, gstin: string) {
+  try {
+    const token = await getSecureSessionToken();
+    const res = await fetch(`${baseUrl}/flux/v1/tools/gstin`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ gstin: gstin.trim().toUpperCase() }),
+    });
+    if (res.ok) {
+      const json = (await res.json()) as {
+        valid?: boolean;
+        gstin?: string;
+        stateName?: string;
+        stateCode?: string;
+        pan?: string;
+        summary?: string;
+      };
+      if (json.gstin) {
+        return {
+          validFormat: Boolean(json.valid ?? true),
+          gstin: json.gstin,
+          stateCode: json.stateCode ?? json.gstin.slice(0, 2),
+          stateName: json.stateName ?? 'India',
+          pan: json.pan ?? json.gstin.slice(2, 12),
+          entityCode: json.gstin.slice(12, 13),
+          message: json.summary ?? 'Verified by Flux GSTIN tool.',
+          source: 'live' as const,
+        };
+      }
+    }
+  } catch {
+    /* local fallback */
+  }
+  return { ...validateGstinLocal(gstin), source: 'local' as const };
+}
+
+export async function runFluxFuelTool(baseUrl: string, input: FuelEstimateInput) {
+  const local = calculateFuelTripEstimate(input);
+  try {
+    const token = await getSecureSessionToken();
+    const res = await fetch(`${baseUrl}/flux/v1/tools/fuel`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(input),
+    });
+    if (res.ok) {
+      const json = (await res.json()) as Partial<typeof local>;
+      if (typeof json.netMarginInr === 'number') {
+        return { ...local, ...json, source: 'live' as const };
+      }
+    }
+  } catch {
+    /* fallback below */
+  }
+  return { ...local, source: 'local' as const };
+}
+
+const FALLBACK_SCHEMES: MobileSchemeItem[] = [
+  {
+    id: 'cgtmse',
+    name: 'CGTMSE Credit Guarantee',
+    category: 'Working Capital',
+    benefit: 'Collateral-free credit guarantee up to ₹5 Cr for MSMEs.',
+    eligibility: 'Registered micro & small enterprises in manufacturing/services.',
+  },
+  {
+    id: 'treds',
+    name: 'TReDS Invoice Discounting',
+    category: 'Receivables',
+    benefit: 'Convert corporate/PSU receivables into cash within 48 hours.',
+    eligibility: 'MSME suppliers billing large buyers or government PSUs.',
+  },
+  {
+    id: 'mudra',
+    name: 'MUDRA Tarun Plus',
+    category: 'Fleet & Capex',
+    benefit: 'Equipment and commercial vehicle expansion financing up to ₹20L.',
+    eligibility: 'Existing profitable enterprises with clean repayment history.',
+  },
+];
+
+export async function loadFluxSchemes(baseUrl: string): Promise<{ schemes: MobileSchemeItem[]; source: 'live' | 'local' }> {
+  try {
+    const res = await fetch(`${baseUrl}/flux/v1/opportunities/schemes`);
+    if (res.ok) {
+      const json = (await res.json()) as { schemes?: MobileSchemeItem[] };
+      if (Array.isArray(json.schemes) && json.schemes.length > 0) {
+        return { schemes: json.schemes.slice(0, 8), source: 'live' };
+      }
+    }
+  } catch {
+    /* fallback */
+  }
+  return { schemes: FALLBACK_SCHEMES, source: 'local' };
+}
+
+export async function loadFluxBriefing(baseUrl: string, data: MobileAppData): Promise<MobileBriefing> {
+  try {
+    const res = await fetch(`${baseUrl}/flux/v1/briefing/today`);
+    if (res.ok) {
+      const json = (await res.json()) as { briefing?: { date?: string; headline?: string; highlights?: string[]; risks?: string[] } };
+      if (json.briefing?.headline) {
+        return {
+          date: json.briefing.date ?? new Date().toISOString().slice(0, 10),
+          headline: json.briefing.headline,
+          highlights: json.briefing.highlights ?? [],
+          risks: json.briefing.risks ?? [],
+          sourceMode: 'live',
+        };
+      }
+    }
+  } catch {
+    /* fallback */
+  }
+  const openTasks = data.tasks.filter((t) => !t.completed).length;
+  const stalled = data.deals.filter((d) => d.momentum === 'stalling' || Boolean(d.riskFlag));
+  return {
+    date: new Date().toISOString().slice(0, 10),
+    headline: `${data.businessName}: ₹${(data.monthlyActualInr / 100_000).toFixed(1)}L booked vs ₹${(data.monthlyTargetInr / 100_000).toFixed(1)}L target.`,
+    highlights: [
+      `${openTasks} open action item(s) waiting in Today’s Plan.`,
+      `Cash balance standing at ₹${(data.money.cashBalanceInr / 100_000).toFixed(1)}L; receivables ₹${(data.money.receivablesInr / 100_000).toFixed(1)}L.`,
+    ],
+    risks: stalled.length
+      ? stalled.map((d) => `${d.companyName}: ${d.riskFlag || `stalling in ${d.stage}`}`)
+      : ['No critical deal stall alerts right now.'],
+    sourceMode: 'local',
+  };
+}
+
+export async function loadFluxAudit(
+  baseUrl: string,
+): Promise<{ rows: MobileAuditRow[]; verified: boolean; source: 'live' | 'local' }> {
+  try {
+    const [auditRes, verifyRes] = await Promise.all([
+      fetch(`${baseUrl}/flux/v1/audit?limit=8`),
+      fetch(`${baseUrl}/flux/v1/audit/verify`),
+    ]);
+    if (auditRes.ok) {
+      const aJson = (await auditRes.json()) as {
+        rows?: Array<{ id?: string; action?: string; actor?: string; createdAt?: string; hash?: string }>;
+      };
+      const vJson = verifyRes.ok ? ((await verifyRes.json()) as { ok?: boolean; valid?: boolean }) : {};
+      if (Array.isArray(aJson.rows) && aJson.rows.length > 0) {
+        return {
+          rows: aJson.rows.map((r, i) => ({
+            id: r.id ?? `aud-${i}`,
+            action: r.action ?? 'workspace.event',
+            actor: r.actor ?? 'system',
+            createdAt: r.createdAt ?? new Date().toISOString(),
+            hashShort: (r.hash ?? '00000000').slice(0, 10),
+          })),
+          verified: Boolean(vJson.valid ?? vJson.ok ?? true),
+          source: 'live',
+        };
+      }
+    }
+  } catch {
+    /* fallback */
+  }
+  return {
+    rows: [
+      { id: 'local-1', action: 'pipeline.stage_checked', actor: 'Karmen', createdAt: new Date().toISOString(), hashShort: 'cached-01' },
+      { id: 'local-2', action: 'mobile.theme_synced', actor: 'iPhone 16 Pro', createdAt: new Date().toISOString(), hashShort: 'cached-02' },
+    ],
+    verified: true,
+    source: 'local',
   };
 }

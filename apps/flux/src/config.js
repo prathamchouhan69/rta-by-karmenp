@@ -61,6 +61,19 @@ export function loadConfig(env = process.env) {
       cohere: Object.freeze({ base: env.COHERE_BASE_URL || 'https://api.cohere.ai/v1', key: env.COHERE_API_KEY || '' }),
       openai: Object.freeze({ base: env.OPENAI_BASE_URL || 'https://api.openai.com/v1', key: env.OPENAI_API_KEY || '' }),
       anthropic: Object.freeze({ base: env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1', key: env.ANTHROPIC_API_KEY || '' }),
+      xai: Object.freeze({ base: env.XAI_BASE_URL || 'https://api.x.ai/v1', key: env.XAI_API_KEY || '' }),
+      perplexity: Object.freeze({ base: env.PERPLEXITY_BASE_URL || 'https://api.perplexity.ai', key: env.PERPLEXITY_API_KEY || '' }),
+      fireworks: Object.freeze({ base: env.FIREWORKS_BASE_URL || 'https://api.fireworks.ai/inference/v1', key: env.FIREWORKS_API_KEY || '' }),
+      sambanova: Object.freeze({ base: env.SAMBANOVA_BASE_URL || 'https://api.sambanova.ai/v1', key: env.SAMBANOVA_API_KEY || '' }),
+      nvidia: Object.freeze({ base: env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1', key: env.NVIDIA_API_KEY || '' }),
+      huggingface: Object.freeze({ base: env.HF_BASE_URL || 'https://router.huggingface.co/v1', key: env.HF_TOKEN || '' }),
+      moonshot: Object.freeze({ base: env.MOONSHOT_BASE_URL || 'https://api.moonshot.ai/v1', key: env.MOONSHOT_API_KEY || '' }),
+      dashscope: Object.freeze({ base: env.DASHSCOPE_BASE_URL || 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', key: env.DASHSCOPE_API_KEY || '' }),
+      siliconflow: Object.freeze({ base: env.SILICONFLOW_BASE_URL || 'https://api.siliconflow.com/v1', key: env.SILICONFLOW_API_KEY || '' }),
+      novita: Object.freeze({ base: env.NOVITA_BASE_URL || 'https://api.novita.ai/v3/openai', key: env.NOVITA_API_KEY || '' }),
+      ai21: Object.freeze({ base: env.AI21_BASE_URL || 'https://api.ai21.com/studio/v1', key: env.AI21_API_KEY || '' }),
+      deepinfra: Object.freeze({ base: env.DEEPINFRA_BASE_URL || 'https://api.deepinfra.com/v1/openai', key: env.DEEPINFRA_API_KEY || '' }),
+      sarvam: Object.freeze({ base: env.SARVAM_BASE_URL || 'https://api.sarvam.ai/v1', key: env.SARVAM_API_KEY || '' }),
     }),
     costPolicy,
     freeDailyCap: env.FLUX_FREE_DAILY_CAP ? num(env.FLUX_FREE_DAILY_CAP, null) : null,
@@ -73,9 +86,11 @@ export function loadConfig(env = process.env) {
 
 // Safe to log or return from /health: says what is configured, never what the secrets are.
 export function describeConfig(c) {
+  const activeProviders = Object.values(c.providers).filter((p) => !!p.key || (p.base && !p.base.startsWith('https://openrouter.ai') && p === c.providers.omniroute)).length;
   return {
     zohoRead: c.zoho.readConfigured, zohoWrite: c.zoho.writeEnabled, zohoApi: c.zoho.apiBase,
     openrouter: !!c.providers.openrouter.key, omniroute: !!c.providers.omniroute.base,
+    providersConfigured: activeProviders,
     costPolicy: c.costPolicy, briefing: c.briefingEnabled, persistent: !!c.dataDir,
     browserRead: c.browserAllowedDomains.length > 0,
   };

@@ -322,12 +322,12 @@ export const TeamAndReadinessPanel: React.FC<{
             <KeyRound size={15} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
             <div>
               <div className="text-[12.5px] font-semibold text-[var(--k-t1)]">
-                Zoho Books OAuth Secrets Management
+                Zoho Codes &amp; AI Agent Keys
               </div>
               <div className="mt-0.5 k-caption">
                 {secretsStatus?.allRequiredLiveSet
-                  ? 'All live Zoho OAuth server secrets are active and isolated on the backend.'
-                  : 'Inspect masked server-side status for ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, and ZOHO_REFRESH_TOKEN.'}
+                  ? 'All 4 Zoho API codes are active on the server in live read-only mode.'
+                  : 'Only 4 Zoho codes are needed (plus optional AI agent keys). Everything else is auto-managed.'}
               </div>
             </div>
           </div>

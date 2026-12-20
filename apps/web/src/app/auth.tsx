@@ -33,6 +33,22 @@ function readDemo(): boolean {
   }
 }
 
+async function fetchVerifiedZohoOrg(): Promise<{ connected: boolean; organizationName: string | null }> {
+  try {
+    const res = await fetch('/api/business-os/secrets/status');
+    if (!res.ok) return { connected: false, organizationName: null };
+    const data = (await res.json()) as {
+      zohoConnection?: { connected?: boolean; organizationName?: string | null };
+    };
+    return {
+      connected: Boolean(data.zohoConnection?.connected),
+      organizationName: data.zohoConnection?.organizationName?.trim() || null,
+    };
+  } catch {
+    return { connected: false, organizationName: null };
+  }
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [status, setStatus] = useState<AuthStatus>('booting');
   const [mode, setMode] = useState<SourceMode>('demo');
@@ -67,11 +83,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const firebaseUser = await waitForFirebaseAuth().catch(() => null);
       if (cancelled) return;
       if (firebaseUser) {
-        setMode('practice');
+        const zoho = await fetchVerifiedZohoOrg();
+        if (cancelled) return;
+        const resolvedMode: SourceMode = zoho.connected ? 'live' : 'practice';
+        setMode(resolvedMode);
         setAuthMethod('google');
         setOrganization({
-          name: firebaseUser.displayName ? `${firebaseUser.displayName} · KARM` : 'Karm Enterprises',
-          mode: 'practice',
+          name: zoho.organizationName || (firebaseUser.displayName ? `${firebaseUser.displayName} · KARM` : 'Karm Enterprises'),
+          mode: resolvedMode,
         });
         setStatus('authenticated');
         return;
@@ -144,11 +163,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } catch {
         /* ignore */
       }
-      setMode('practice');
+      const zoho = await fetchVerifiedZohoOrg();
+      const resolvedMode: SourceMode = zoho.connected ? 'live' : 'practice';
+      setMode(resolvedMode);
       setAuthMethod('google');
       setOrganization({
-        name: user.displayName ? `${user.displayName} · KARM` : 'Karm Enterprises',
-        mode: 'practice',
+        name: zoho.organizationName || (user.displayName ? `${user.displayName} · KARM` : 'Karm Enterprises'),
+        mode: resolvedMode,
       });
       setStatus('authenticated');
     } catch (err) {

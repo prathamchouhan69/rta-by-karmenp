@@ -4,7 +4,7 @@ export class ProviderError extends Error {
 // One adapter for any OpenAI-compatible chat endpoint (OpenRouter and OmniRoute both are). Keys stay on the server.
 export class Gateway {
   constructor({ name, base, key = '', fetchFn = fetch, timeoutMs = 60000 }) { Object.assign(this, { name, base: String(base || '').replace(/\/$/, ''), key, fetchFn, timeoutMs }); }
-  get enabled() { return !!this.base && (this.name !== 'openrouter' || !!this.key); }
+  get enabled() { return !!this.base && (this.name === 'omniroute' || !!this.key); }
   async #call(path, init) {
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
     try { return await this.fetchFn(`${this.base}${path}`, { ...init, signal: ctl.signal, headers: { 'content-type': 'application/json', ...(this.key ? { Authorization: `Bearer ${this.key}` } : {}), ...(init.headers || {}) } }); }

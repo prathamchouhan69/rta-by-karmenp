@@ -1,16 +1,19 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Copy,
   KeyRound,
   Lock,
   RefreshCw,
-  Server,
+  Search,
   ShieldCheck,
-  AlertTriangle,
+  Sparkles,
   Wifi,
+  type LucideIcon,
 } from 'lucide-react';
 import { Button, Chip, Panel, SectionHead } from '../../ui';
+import { cx } from '../../format';
 
 export interface SecretVarStatus {
   key: string;
@@ -21,36 +24,64 @@ export interface SecretVarStatus {
   description?: string;
 }
 
-export interface SecretsStatusPayload {
-  ok?: boolean;
-  zohoMode: string;
-  zohoDc?: string;
-  allRequiredLiveSet: boolean;
+export interface SecretSectionStatus {
+  id: string;
+  title: string;
+  eyebrow: string;
+  description: string;
   variables: SecretVarStatus[];
-  checkedAt: string;
 }
 
-interface ZohoTestResult {
+export interface AutoManagedDefault {
+  label: string;
+  value: string;
+}
+
+export interface SecretsTotals {
+  totalKeys: number;
+  configuredKeys: number;
+  requiredMissing: number;
+  sensitiveKeys: number;
+  sensitiveConfigured: number;
+  aiProvidersConfigured: number;
+  zohoOauthConfigured: number;
+  zohoRequiredTotal?: number;
+  dbConfigured: boolean;
+}
+
+export interface ZohoTestResult {
   ok: boolean;
   connected: boolean;
   mode: string;
   dc: string;
   missingKeys?: string[];
+  errorCode?: string | null;
+  organizationMatched?: boolean;
+  organizationName?: string | null;
+  currencyCode?: string | null;
+  country?: string | null;
+  timeZone?: string | null;
   message: string;
   testedAt: string;
 }
 
-const CREDENTIAL_DESCRIPTIONS: Record<string, string> = {
-  ZOHO_CLIENT_ID: 'Zoho Self-Client or Server-based OAuth Client ID',
-  ZOHO_CLIENT_SECRET: 'Private OAuth Client Secret (server-only, never exposed to browser)',
-  ZOHO_REFRESH_TOKEN: 'Long-lived OAuth Refresh Token for server-side token exchange',
-  ZOHO_ORG_ID: 'Zoho Books Organization ID for your company ledger',
-  ZOHO_MODE: 'Set to "live" to sync real Zoho Books or "practice" for safe sandbox',
-  ZOHO_DC: 'Zoho data center region (in, com, eu, com.au, jp)',
-  ZOHO_WRITE_ENABLED: 'Keep "false" for read-only safety or "true" with human approval gates',
-};
+export interface SecretsStatusPayload {
+  ok?: boolean;
+  zohoMode: string;
+  zohoDc?: string;
+  allRequiredLiveSet: boolean;
+  zohoConnection?: ZohoTestResult;
+  variables: SecretVarStatus[];
+  sections?: SecretSectionStatus[];
+  autoManaged?: AutoManagedDefault[];
+  totals?: SecretsTotals;
+  checkedAt: string;
+}
 
-const PRIMARY_OAUTH_KEYS = ['ZOHO_CLIENT_ID', 'ZOHO_CLIENT_SECRET', 'ZOHO_REFRESH_TOKEN'] as const;
+const SECTION_ICONS: Record<string, LucideIcon> = {
+  zoho: KeyRound,
+  'ai-providers': Sparkles,
+};
 
 export const SecretsManagementPanel: React.FC<{
   notify: (message: string, tone?: 'success' | 'warning' | 'info') => void;
@@ -59,6 +90,8 @@ export const SecretsManagementPanel: React.FC<{
   const [loading, setLoading] = useState(true);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<ZohoTestResult | null>(null);
+  const [activeSectionId, setActiveSectionId] = useState<string>('all');
+  const [query, setQuery] = useState('');
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
@@ -79,31 +112,96 @@ export const SecretsManagementPanel: React.FC<{
     void loadStatus();
   }, [loadStatus]);
 
-  const copyEnvTemplate = async () => {
-    const template = [
-      'ZOHO_MODE=live',
-      'ZOHO_DC=in',
-      'ZOHO_ORG_ID=',
-      'ZOHO_CLIENT_ID=',
-      'ZOHO_CLIENT_SECRET=',
-      'ZOHO_REFRESH_TOKEN=',
-      'ZOHO_WRITE_ENABLED=false',
-    ].join('\n');
+  const sections = useMemo<SecretSectionStatus[]>(() => {
+    if (status?.sections && status.sections.length > 0) return status.sections;
+    if (status?.variables && status.variables.length > 0) {
+      return [
+        {
+          id: 'zoho',
+          title: 'Zoho Books API Codes',
+          eyebrow: 'Required Only · 4 Codes',
+          description: 'Paste only these 4 Zoho Books codes in Secrets. Live read-only mode turns on automatically.',
+          variables: status.variables,
+        },
+      ];
+    }
+    return [];
+  }, [status]);
+
+  const totals = useMemo<SecretsTotals>(() => {
+    if (status?.totals) return status.totals;
+    const allVars = sections.flatMap((s) => s.variables);
+    const zohoKeys = ['ZOHO_ORG_ID', 'ZOHO_CLIENT_ID', 'ZOHO_CLIENT_SECRET', 'ZOHO_REFRESH_TOKEN'];
+    return {
+      totalKeys: allVars.length,
+      configuredKeys: allVars.filter((v) => v.configured).length,
+      requiredMissing: allVars.filter((v) => v.required && !v.configured).length,
+      sensitiveKeys: allVars.filter((v) => v.sensitive).length,
+      sensitiveConfigured: allVars.filter((v) => v.sensitive && v.configured).length,
+      aiProvidersConfigured: 0,
+      zohoOauthConfigured: zohoKeys.filter((k) => allVars.some((v) => v.key === k && v.configured)).length,
+      zohoRequiredTotal: zohoKeys.length,
+      dbConfigured: false,
+    };
+  }, [status, sections]);
+
+  const autoManaged = useMemo<AutoManagedDefault[]>(() => {
+    if (status?.autoManaged && status.autoManaged.length > 0) return status.autoManaged;
+    return [
+      { label: 'Zoho Mode', value: status?.zohoMode === 'live' ? 'Auto-live (read-only safe)' : 'Practice until 4 codes set' },
+      { label: 'Zoho Region', value: `${status?.zohoDc ?? 'in'} (default: India)` },
+      { label: 'Auth & Signing Keys', value: 'Auto-generated on server' },
+      { label: 'Local Data Storage', value: 'Ready without external DB' },
+    ];
+  }, [status]);
+
+  const visibleSections = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sections
+      .filter((s) => activeSectionId === 'all' || s.id === activeSectionId)
+      .map((s) => {
+        if (!q) return s;
+        return {
+          ...s,
+          variables: s.variables.filter(
+            (v) =>
+              v.key.toLowerCase().includes(q) ||
+              (v.description ?? '').toLowerCase().includes(q) ||
+              s.title.toLowerCase().includes(q),
+          ),
+        };
+      })
+      .filter((s) => s.variables.length > 0);
+  }, [sections, activeSectionId, query]);
+
+  const copyText = async (text: string, label: string) => {
     try {
-      await navigator.clipboard.writeText(template);
-      notify('Copied Zoho env template (empty placeholders). Paste values into AI Studio Settings → Secrets.', 'success');
+      await navigator.clipboard.writeText(text);
+      notify(label, 'success');
     } catch {
-      notify('Copy the key names below into AI Studio Settings → Secrets.', 'info');
+      notify('Clipboard unavailable — copy the key names directly from the list.', 'info');
     }
   };
 
-  const copyKeyName = async (keyName: string) => {
-    try {
-      await navigator.clipboard.writeText(keyName);
-      notify(`Copied key name ${keyName}.`, 'info');
-    } catch {
-      notify(`Use key name: ${keyName}`, 'info');
+  const copyMinimalTemplate = () => {
+    const lines: string[] = [
+      '# ṚTA by KARM — Minimal Setup (4 Zoho codes + optional AI agent keys)',
+      '# Add values in AI Studio -> Settings -> Secrets or your server .env',
+      '',
+    ];
+    for (const sec of sections) {
+      lines.push(`# --- ${sec.title} ---`);
+      for (const v of sec.variables) {
+        lines.push(`${v.key}=`);
+      }
+      lines.push('');
     }
+    void copyText(lines.join('\n'), `Copied minimal .env template (${totals.totalKeys} keys, empty placeholders).`);
+  };
+
+  const copySectionTemplate = (sec: SecretSectionStatus) => {
+    const text = [`# ${sec.title}`, ...sec.variables.map((v) => `${v.key}=`)].join('\n');
+    void copyText(text, `Copied ${sec.title} template (${sec.variables.length} keys).`);
   };
 
   const runConnectionTest = async () => {
@@ -116,7 +214,8 @@ export const SecretsManagementPanel: React.FC<{
       });
       const data = (await res.json()) as ZohoTestResult;
       setTestResult(data);
-      notify(data.message, data.connected ? 'success' : 'info');
+      setStatus((prev) => (prev ? { ...prev, zohoConnection: data } : prev));
+      notify(data.message, data.connected ? 'success' : 'warning');
     } catch {
       notify('Could not reach the server to test Zoho OAuth readiness.', 'warning');
     } finally {
@@ -124,27 +223,33 @@ export const SecretsManagementPanel: React.FC<{
     }
   };
 
-  const primaryVars = (status?.variables ?? []).filter((v) =>
-    (PRIMARY_OAUTH_KEYS as readonly string[]).includes(v.key),
-  );
-  const configVars = (status?.variables ?? []).filter(
-    (v) => !(PRIMARY_OAUTH_KEYS as readonly string[]).includes(v.key),
-  );
+  const activeZoho = testResult ?? status?.zohoConnection ?? null;
+  const activeDc = activeZoho?.dc ?? status?.zohoDc ?? 'in';
+  const zohoRequiredTotal = totals.zohoRequiredTotal ?? 4;
 
-  const oauthConfiguredCount = primaryVars.filter((v) => v.configured).length;
+  const copyZohoExchangeCommand = () => {
+    const accountsHost = activeDc === 'ca' ? 'accounts.zohocloud.ca' : `accounts.zoho.${activeDc === 'au' ? 'com.au' : activeDc}`;
+    const cmd = [
+      `curl -X POST "https://${accountsHost}/oauth/v2/token" \\`,
+      `  -d "grant_type=authorization_code" \\`,
+      `  -d "client_id=<YOUR_ZOHO_CLIENT_ID>" \\`,
+      `  -d "client_secret=<YOUR_ZOHO_CLIENT_SECRET>" \\`,
+      `  -d "code=<YOUR_10_MIN_SELF_CLIENT_CODE>"`,
+    ].join('\n');
+    void copyText(cmd, 'Copied Zoho refresh_token exchange command (placeholders only).');
+  };
 
   return (
     <div className="space-y-4">
-      {/* Overview & Security Boundary */}
       <Panel className="p-5">
         <SectionHead
-          eyebrow="Secrets Management · Server-Side Vault"
-          title="Zoho Books OAuth credentials."
-          subtitle="Manage server-side OAuth credentials used by the backend proxy to synchronize invoices, bills, contacts, and items with Zoho Books."
+          eyebrow="Secrets Management · Minimal Setup"
+          title="Only Zoho codes & optional AI keys."
+          subtitle="You only need your 4 Zoho Books API codes to connect live books — plus any AI agent API keys you want to use. All other backend keys are handled automatically."
           action={
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={() => void copyEnvTemplate()}>
-                <Copy size={12} /> Copy .env template
+              <Button size="sm" onClick={copyMinimalTemplate} disabled={sections.length === 0}>
+                <Copy size={12} /> Copy minimal .env
               </Button>
               <Button size="sm" onClick={() => void loadStatus()} disabled={loading}>
                 <RefreshCw size={12} className={loading ? 'k-spin' : ''} /> Refresh status
@@ -153,139 +258,265 @@ export const SecretsManagementPanel: React.FC<{
           }
         />
 
-        <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
-            <div className="k-eyebrow">OAuth Secrets</div>
-            <div className="mt-1 k-num text-[18px] font-bold text-[var(--k-t1)]">
-              {oauthConfiguredCount} / {PRIMARY_OAUTH_KEYS.length}
+            <div className="k-eyebrow">Zoho Codes</div>
+            <div className="mt-1 k-num text-[18px] font-bold text-[var(--k-cyan)]">
+              {totals.zohoOauthConfigured} / {zohoRequiredTotal}
             </div>
-            <div className="mt-0.5 k-caption">Client ID, Secret &amp; Refresh Token</div>
+            <div className="mt-0.5 k-caption">Only keys required for live</div>
           </div>
           <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
-            <div className="k-eyebrow">Active Mode</div>
-            <div className="mt-1 k-num text-[18px] font-bold uppercase text-[var(--k-violet)]">
-              {status?.zohoMode ?? 'practice'}
+            <div className="k-eyebrow">Missing Required</div>
+            <div
+              className={cx(
+                'mt-1 k-num text-[18px] font-bold',
+                totals.requiredMissing > 0 ? 'text-[var(--k-amber)]' : 'text-[var(--k-positive)]',
+              )}
+            >
+              {totals.requiredMissing}
             </div>
             <div className="mt-0.5 k-caption">
-              {status?.allRequiredLiveSet ? 'Live OAuth ready' : 'Safe practice sandbox active'}
+              {totals.requiredMissing === 0 ? 'Zoho ready for live' : 'Add in Settings → Secrets'}
             </div>
           </div>
           <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
-            <div className="k-eyebrow">Storage Boundary</div>
-            <div className="mt-1 k-num text-[18px] font-bold text-[var(--k-cyan)]">Server Only</div>
-            <div className="mt-0.5 k-caption">Isolated in server process.env</div>
+            <div className="k-eyebrow">AI Agent Keys</div>
+            <div className="mt-1 k-num text-[18px] font-bold text-[var(--k-violet)]">
+              {totals.aiProvidersConfigured}
+            </div>
+            <div className="mt-0.5 k-caption">Optional · add any you have</div>
+          </div>
+          <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
+            <div className="k-eyebrow">Everything Else</div>
+            <div className="mt-1 k-num text-[18px] font-bold text-[var(--k-positive)]">Auto</div>
+            <div className="mt-0.5 k-caption">Mode: {status?.zohoMode ?? 'practice'} · DC: {status?.zohoDc ?? 'in'}</div>
           </div>
         </div>
 
-        {/* Masked Primary OAuth Credentials Status */}
-        <div className="mt-5">
-          <div className="mb-2.5 flex items-center justify-between gap-2">
-            <div className="k-eyebrow">Primary Zoho OAuth Credentials (Masked · Server-Only)</div>
-            <Chip tone={oauthConfiguredCount === 3 ? 'sage' : 'amber'} dot>
-              {oauthConfiguredCount === 3 ? 'All 3 secrets present' : 'Configure in Server Secrets'}
-            </Chip>
-          </div>
-
-          <div className="space-y-2.5">
-            {(primaryVars.length > 0
-              ? primaryVars
-              : PRIMARY_OAUTH_KEYS.map((key) => ({
-                  key,
-                  configured: false,
-                  summary: 'Checking…',
-                  required: true,
-                }))
-            ).map((item) => (
-              <div
-                key={item.key}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-4 py-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <KeyRound size={13} className="shrink-0 text-[var(--k-cyan)]" />
-                    <span className="k-mono text-[12.5px] font-semibold text-[var(--k-t1)]">
-                      {item.key}
-                    </span>
-                    <Chip tone={item.configured ? 'sage' : 'amber'} dot>
-                      {item.configured ? 'Configured' : 'Missing'}
-                    </Chip>
-                  </div>
-                  <div className="mt-1 k-caption">
-                    {CREDENTIAL_DESCRIPTIONS[item.key] ?? item.summary}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div
-                    aria-label={`${item.key} masked status`}
-                    className="flex items-center gap-1.5 rounded-lg border border-[var(--k-line)] bg-[var(--k-surface)] px-3 py-1.5 k-mono text-[11.5px] text-[var(--k-t2)]"
-                  >
-                    <Lock size={11} className="text-[var(--k-t3)]" />
-                    <span>{item.configured ? '••••••••••••••••••••' : 'Not set in env'}</span>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void copyKeyName(item.key)}
-                    aria-label={`Copy ${item.key}`}
-                  >
-                    <Copy size={12} /> Copy key
-                  </Button>
-                </div>
+        {activeZoho?.connected ? (
+          <div
+            role="status"
+            className="mt-4 flex items-start gap-2.5 rounded-xl border px-3.5 py-3"
+            style={{
+              borderColor: 'color-mix(in srgb, var(--k-positive) 35%, transparent)',
+              background: 'color-mix(in srgb, var(--k-positive) 10%, transparent)',
+            }}
+          >
+            <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[var(--k-positive)]" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[12.5px] font-semibold text-[var(--k-t1)]">
+                Connected live to {activeZoho.organizationName || 'your Zoho Books account'}
               </div>
-            ))}
+              <div className="mt-0.5 k-caption">
+                {activeZoho.currencyCode ? `${activeZoho.currencyCode} · ` : ''}
+                {activeZoho.country ? `${activeZoho.country} · ` : ''}
+                Region: {activeDc.toUpperCase()} · Read-only safe mode active.
+              </div>
+            </div>
+          </div>
+        ) : activeZoho && activeZoho.errorCode && activeZoho.errorCode !== 'missing_keys' ? (
+          <div
+            role="status"
+            className="mt-4 flex flex-col gap-2.5 rounded-xl border px-3.5 py-3 sm:flex-row sm:items-start sm:justify-between"
+            style={{
+              borderColor: 'color-mix(in srgb, var(--k-amber) 40%, transparent)',
+              background: 'color-mix(in srgb, var(--k-amber) 10%, transparent)',
+            }}
+          >
+            <div className="flex items-start gap-2.5 min-w-0 flex-1">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0 text-[var(--k-amber)]" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[12.5px] font-semibold text-[var(--k-t1)]">
+                  Zoho Books rejected credentials ({activeZoho.errorCode})
+                </div>
+                <div className="mt-0.5 k-caption">{activeZoho.message}</div>
+              </div>
+            </div>
+            {activeZoho.errorCode === 'invalid_code' ? (
+              <Button size="sm" onClick={copyZohoExchangeCommand} className="shrink-0">
+                <Copy size={12} /> Copy exchange command
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div
+          className="mt-4 flex items-start gap-2.5 rounded-xl border px-3.5 py-3"
+          style={{
+            borderColor: 'color-mix(in srgb, var(--k-cyan) 28%, transparent)',
+            background: 'color-mix(in srgb, var(--k-cyan) 9%, transparent)',
+          }}
+        >
+          <ShieldCheck size={15} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
+          <div className="min-w-0 text-[11.5px] leading-relaxed text-[var(--k-t2)]">
+            <span className="font-semibold text-[var(--k-t1)]">Server-only &amp; zero extra setup:</span>{' '}
+            Secret values are never entered in browser fields or returned to the client. Paste only your 4 Zoho codes (and optional AI keys) in{' '}
+            <span className="font-semibold text-[var(--k-t1)]">AI Studio → Settings → Secrets</span> or your server <span className="k-mono">.env</span>.
           </div>
         </div>
 
-        {/* Security Notice explaining why browser inputs are intentionally absent */}
-        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[var(--k-cyan)]/20 bg-[var(--k-cyan-soft)]/40 px-3.5 py-3">
-          <ShieldCheck size={15} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
-          <div className="text-[11.5px] leading-relaxed text-[var(--k-t2)]">
-            <span className="font-semibold text-[var(--k-t1)]">Browser input protection:</span>{' '}
-            Private OAuth client secrets and refresh tokens are never entered in browser form fields, stored in browser storage, or written to local files. Add these keys directly in{' '}
-            <span className="font-semibold text-[var(--k-t1)]">AI Studio → Settings → Secrets</span>{' '}
-            (or your server <span className="k-mono">.env</span>) so they stay strictly inside server-side{' '}
-            <span className="k-mono">process.env</span>.
+        <div className="mt-4 space-y-3 border-t border-[var(--k-line)] pt-4">
+          <div className="relative max-w-md">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--k-t3)]" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter key name (e.g. ZOHO, GEMINI, XAI, PERPLEXITY, SARVAM)…"
+              aria-label="Search secret key names"
+              className="k-input w-full !pl-9"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Secret key sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSectionId === 'all'}
+              onClick={() => setActiveSectionId('all')}
+              className={cx(
+                'rounded-xl border px-3 py-1.5 text-[12px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
+                activeSectionId === 'all'
+                  ? 'border-[var(--k-cyan)] text-[var(--k-t1)]'
+                  : 'border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t2)] hover:text-[var(--k-t1)]',
+              )}
+              style={activeSectionId === 'all' ? { background: 'color-mix(in srgb, var(--k-cyan) 14%, transparent)' } : undefined}
+            >
+              All ({totals.configuredKeys}/{totals.totalKeys})
+            </button>
+            {sections.map((sec) => {
+              const Icon = SECTION_ICONS[sec.id] ?? KeyRound;
+              const active = activeSectionId === sec.id;
+              const setCount = sec.variables.filter((v) => v.configured).length;
+              return (
+                <button
+                  key={sec.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveSectionId(sec.id)}
+                  className={cx(
+                    'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
+                    active
+                      ? 'border-[var(--k-cyan)] text-[var(--k-t1)]'
+                      : 'border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t2)] hover:text-[var(--k-t1)]',
+                  )}
+                  style={active ? { background: 'color-mix(in srgb, var(--k-cyan) 14%, transparent)' } : undefined}
+                >
+                  <Icon size={12} />
+                  <span>{sec.title}</span>
+                  <span className="k-mono text-[10.5px] opacity-75">
+                    {setCount}/{sec.variables.length}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </Panel>
 
-      {/* Organization & Connector Parameters */}
+      {visibleSections.map((sec) => {
+        const Icon = SECTION_ICONS[sec.id] ?? KeyRound;
+        const setCount = sec.variables.filter((v) => v.configured).length;
+        const reqMissing = sec.variables.filter((v) => v.required && !v.configured).length;
+        return (
+          <Panel key={sec.id} className="p-5">
+            <SectionHead
+              eyebrow={`${sec.eyebrow} · ${setCount}/${sec.variables.length} configured`}
+              title={sec.title}
+              subtitle={sec.description}
+              action={
+                <div className="flex flex-wrap items-center gap-2">
+                  <Chip tone={reqMissing > 0 ? 'amber' : setCount > 0 ? 'sage' : 'neutral'} dot>
+                    {reqMissing > 0 ? `${reqMissing} missing` : setCount > 0 ? 'Active' : 'Optional'}
+                  </Chip>
+                  <Button size="sm" onClick={() => copySectionTemplate(sec)}>
+                    <Copy size={12} /> Copy section
+                  </Button>
+                </div>
+              }
+            />
+
+            <div className="mt-4 space-y-2">
+              {sec.variables.map((item) => (
+                <div
+                  key={item.key}
+                  className="flex flex-col gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Icon size={13} className="shrink-0 text-[var(--k-cyan)]" />
+                      <span className="k-mono break-all text-[12.5px] font-semibold text-[var(--k-t1)]">
+                        {item.key}
+                      </span>
+                      <Chip tone={item.configured ? 'sage' : item.required ? 'amber' : 'neutral'} dot>
+                        {item.configured ? 'Configured' : item.required ? 'Needed' : 'Optional'}
+                      </Chip>
+                      {item.required ? <Chip tone="violet">Zoho Required</Chip> : null}
+                    </div>
+                    <div className="mt-1 k-caption">{item.description ?? item.summary}</div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                    <div
+                      aria-label={`${item.key} masked status`}
+                      className="flex items-center gap-1.5 rounded-lg border border-[var(--k-line)] bg-[var(--k-surface)] px-2.5 py-1.5 k-mono text-[11px] text-[var(--k-t2)]"
+                    >
+                      <Lock size={11} className="shrink-0 text-[var(--k-t3)]" />
+                      <span>
+                        {item.configured
+                          ? item.sensitive === false
+                            ? item.summary
+                            : '••••••••••••••••'
+                          : 'Not set in env'}
+                      </span>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void copyText(item.key, `Copied key name ${item.key}.`)}
+                      aria-label={`Copy ${item.key}`}
+                    >
+                      <Copy size={12} /> Copy key
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        );
+      })}
+
+      {!loading && visibleSections.length === 0 ? (
+        <Panel className="p-6 text-center">
+          <p className="text-[13px] k-muted">No secret keys matched &ldquo;{query}&rdquo;.</p>
+        </Panel>
+      ) : null}
+
       <Panel className="p-5">
         <SectionHead
-          eyebrow="Connector Parameters"
-          title="Organization, region, and write-safety controls."
-          subtitle="Non-secret runtime parameters that govern which Zoho Books organization and data center the backend connects to."
+          eyebrow="No Extra Keys Needed"
+          title="Handled automatically on the server."
+          subtitle="You do not need to configure databases, signing keys, vaults, or Zoho mode flags — safe defaults are applied automatically."
         />
-
-        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-          {configVars.map((item) => (
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {autoManaged.map((item) => (
             <div
-              key={item.key}
-              className="flex items-center justify-between gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-3"
+              key={item.label}
+              className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5"
             >
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <Server size={12} className="shrink-0 text-[var(--k-violet)]" />
-                  <span className="k-mono text-[12px] font-semibold text-[var(--k-t1)] truncate">
-                    {item.key}
-                  </span>
-                </div>
-                <div className="mt-0.5 k-caption">{item.summary}</div>
-              </div>
-              <Chip tone={item.configured ? 'sage' : 'amber'} dot>
-                {item.configured ? 'Configured' : 'Missing'}
-              </Chip>
+              <div className="k-eyebrow">{item.label}</div>
+              <div className="mt-0.5 text-[12px] font-semibold text-[var(--k-t1)]">{item.value}</div>
             </div>
           ))}
         </div>
       </Panel>
 
-      {/* Live Handshake Verification & Guided Setup */}
       <Panel className="p-5">
         <SectionHead
-          eyebrow="Verification & Setup"
-          title="Verify server-side Zoho OAuth handshake."
+          eyebrow="Verification & Handshake"
+          title="Test your 4 Zoho codes."
           subtitle="Runs strictly on the backend using your server environment variables. No secrets or access tokens are ever returned to the client."
           action={
             <Button
@@ -332,19 +563,19 @@ export const SecretsManagementPanel: React.FC<{
           <li className="flex items-start gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5">
             <span className="k-mono mt-0.5 font-bold text-[var(--k-cyan)]">01</span>
             <span>
-              Open <strong className="text-[var(--k-t1)]">AI Studio → Settings → Secrets</strong> (or your deployment environment manager) and add <span className="k-mono text-[var(--k-t1)]">ZOHO_CLIENT_ID</span>, <span className="k-mono text-[var(--k-t1)]">ZOHO_CLIENT_SECRET</span>, <span className="k-mono text-[var(--k-t1)]">ZOHO_REFRESH_TOKEN</span>, and <span className="k-mono text-[var(--k-t1)]">ZOHO_ORG_ID</span>.
+              Copy the 4 Zoho key names above (<span className="k-mono">ZOHO_ORG_ID</span>, <span className="k-mono">ZOHO_CLIENT_ID</span>, <span className="k-mono">ZOHO_CLIENT_SECRET</span>, <span className="k-mono">ZOHO_REFRESH_TOKEN</span>) and optionally any AI agent API key you have.
             </span>
           </li>
           <li className="flex items-start gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5">
             <span className="k-mono mt-0.5 font-bold text-[var(--k-cyan)]">02</span>
             <span>
-              Set <span className="k-mono text-[var(--k-t1)]">ZOHO_MODE=live</span> and <span className="k-mono text-[var(--k-t1)]">ZOHO_DC=in</span> (or your Zoho region), keeping <span className="k-mono text-[var(--k-t1)]">ZOHO_WRITE_ENABLED=false</span> until you are ready for human-approved ledger writes.
+              Paste the values inside <strong className="text-[var(--k-t1)]">AI Studio → Settings → Secrets</strong> (or your server <span className="k-mono">.env</span>). Live read-only mode turns on automatically — no other keys needed.
             </span>
           </li>
           <li className="flex items-start gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5">
             <span className="k-mono mt-0.5 font-bold text-[var(--k-cyan)]">03</span>
             <span>
-              Click <strong className="text-[var(--k-t1)]">Test Zoho connection</strong> above to confirm the server can exchange your refresh token cleanly before syncing live books.
+              Return here and click <strong className="text-[var(--k-t1)]">Refresh status</strong> and <strong className="text-[var(--k-t1)]">Test Zoho connection</strong> to verify live OAuth.
             </span>
           </li>
         </ol>

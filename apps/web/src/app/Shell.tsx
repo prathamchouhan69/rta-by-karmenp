@@ -719,12 +719,12 @@ const Topbar: React.FC<{
 
           <Button
             variant="ghost"
-            size="sm"
             onClick={() => void refresh()}
             disabled={loading}
-            className="hidden sm:inline-flex !border-[var(--k-line)]"
+            aria-label="Sync workspace"
+            className="hidden !min-h-[40px] !min-w-[40px] !px-2.5 !text-[12px] !rounded-[10px] justify-center sm:inline-flex !border-[var(--k-line)]"
           >
-            <RefreshCw size={13} className={loading ? 'k-spin' : ''} />
+            <RefreshCw size={14} className={loading ? 'k-spin' : ''} />
             <span className="hidden md:inline">Sync</span>
           </Button>
 

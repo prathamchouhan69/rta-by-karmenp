@@ -699,20 +699,55 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setLoading(true);
       const fbUser = getFirebaseUser();
       const operatorName = fbUser?.displayName?.trim() || 'Karmen';
+      let resolvedOrg = organization?.name || 'Karm Enterprises';
+      let resolvedSource: SourceMode = mode;
+      let zohoErrorNotice: string | null = null;
+
+      try {
+        const res = await fetch('/api/business-os/secrets/status');
+        if (res.ok) {
+          const data = (await res.json()) as {
+            zohoConnection?: {
+              connected?: boolean;
+              organizationName?: string | null;
+              errorCode?: string | null;
+              message?: string;
+            };
+          };
+          if (data.zohoConnection?.connected) {
+            resolvedSource = 'live';
+            if (data.zohoConnection.organizationName) {
+              resolvedOrg = data.zohoConnection.organizationName;
+            }
+          } else if (
+            data.zohoConnection?.errorCode &&
+            data.zohoConnection.errorCode !== 'missing_keys' &&
+            data.zohoConnection.errorCode !== 'practice_override'
+          ) {
+            zohoErrorNotice = data.zohoConnection.message || 'Check Zoho Books credentials in Settings → Secrets.';
+          }
+        }
+      } catch {
+        /* keep local defaults */
+      }
+
       const base: WorkspaceSnapshot = {
         ...structuredClone(DEMO_SNAPSHOT),
-        source: mode,
-        organization: organization?.name || 'Karm Enterprises',
+        source: resolvedSource,
+        organization: resolvedOrg,
         operator: operatorName,
         syncedAt: nowLabel(),
         references: REFERENCES,
       };
       const hydrated = await hydrateFromPostgres(base);
       setSnapshot(hydrated);
-      setLedgerConnected(false);
+      setLedgerConnected(resolvedSource === 'live');
       setLive(null);
       setError(null);
       setLoading(false);
+      if (zohoErrorNotice) {
+        notify(zohoErrorNotice, 'warning');
+      }
       return;
     }
 

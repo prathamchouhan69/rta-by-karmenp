@@ -30,3 +30,17 @@ Follow these steps in **Safari on iPhone** (iOS 17+ recommended) to install **�
 ## Verify Your iPhone Setup
 
 After launching from the Home Screen icon, open **Self-Test** (`/selftest`) from the menu to confirm standalone mode, safe-area insets, IndexedDB storage, WebGL2/fallback status, and Zoho proxy reachability. Tap **Share results** to copy or send the diagnostic summary.
+
+## Run on iPhone 16 Pro with Expo Go
+
+This repository also includes a full **Expo SDK 58** native companion in `apps/mobile/` synced 1:1 with the **Signal**, **Studio (Lavender)**, and **Classic (Gold)** themes.
+
+1. Install **Expo Go** from the App Store on your iPhone 16 Pro.
+2. On your computer, install mobile packages and start Expo:
+   ```bash
+   npm --prefix apps/mobile install --workspaces=false --package-lock=false
+   npm --prefix apps/mobile run tunnel
+   ```
+3. Scan the QR code with the iPhone Camera app to launch **ṚTA by KARM** inside Expo Go.
+4. In the app, go to **More → Server** and tap **Shared HTTPS** (or enter your LAN IP) → **Test Live Connection**.
+

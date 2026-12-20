@@ -143,22 +143,44 @@ function prepareServerRuntimeEnv(gatewayPort: number, fluxPort: number): NodeJS.
     }
   }
 
-  // Normalize ZOHO_MODE and fall back to practice mode when live mode is requested
-  // without complete Zoho OAuth credentials so the app server still boots cleanly.
-  const rawZohoMode = (process.env.ZOHO_MODE || 'mock').trim().toLowerCase();
-  const normalizedZohoMode = rawZohoMode === 'practice' ? 'mock' : rawZohoMode;
-  if (normalizedZohoMode === 'live') {
-    const requiredZoho = ['ZOHO_CLIENT_ID', 'ZOHO_CLIENT_SECRET', 'ZOHO_REFRESH_TOKEN', 'ZOHO_ORG_ID'] as const;
-    const missingZoho = requiredZoho.filter((name) => isPlaceholder(process.env[name]));
-    if (missingZoho.length > 0) {
-      process.env.ZOHO_MODE = 'mock';
-      logStructured('warn', 'zoho_live_fallback_to_practice', {
-        reason: 'Live Zoho mode requested without complete credentials; starting in practice mode',
-        missing: missingZoho,
+  // Default Zoho data center to India when omitted so users only need the 4 Zoho codes.
+  if (isPlaceholder(process.env.ZOHO_DC)) {
+    process.env.ZOHO_DC = 'in';
+  }
+  if (!process.env.ZOHO_WRITE_ENABLED?.trim()) {
+    process.env.ZOHO_WRITE_ENABLED = 'false';
+  }
+
+  // Mirror GEMINI_API_KEY <-> GOOGLE_AI_API_KEY when only one is supplied so Flux and
+  // the main server share the single key automatically without duplicate secret entries.
+  const hasGeminiKey = !isPlaceholder(process.env.GEMINI_API_KEY);
+  const hasGoogleAiKey = !isPlaceholder(process.env.GOOGLE_AI_API_KEY);
+  if (hasGeminiKey && !hasGoogleAiKey) {
+    process.env.GOOGLE_AI_API_KEY = process.env.GEMINI_API_KEY!.trim();
+  } else if (hasGoogleAiKey && !hasGeminiKey) {
+    process.env.GEMINI_API_KEY = process.env.GOOGLE_AI_API_KEY!.trim();
+  }
+
+  // Auto-enable live Zoho mode whenever all 4 Zoho API codes are set and ZOHO_MODE is
+  // not explicitly set to mock/practice. Fall back to practice mode if incomplete.
+  const requiredZoho = ['ZOHO_CLIENT_ID', 'ZOHO_CLIENT_SECRET', 'ZOHO_REFRESH_TOKEN', 'ZOHO_ORG_ID'] as const;
+  const missingZoho = requiredZoho.filter((name) => isPlaceholder(process.env[name]));
+  const rawZohoMode = (process.env.ZOHO_MODE || '').trim().toLowerCase();
+  const explicitPractice = rawZohoMode === 'mock' || rawZohoMode === 'practice';
+  if (!explicitPractice && missingZoho.length === 0) {
+    process.env.ZOHO_MODE = 'live';
+    if (!rawZohoMode) {
+      logStructured('info', 'zoho_auto_live_enabled', {
+        reason: 'All 4 Zoho codes detected; live read-only mode enabled automatically',
+        dc: process.env.ZOHO_DC,
       });
-    } else {
-      process.env.ZOHO_MODE = 'live';
     }
+  } else if (rawZohoMode === 'live' && missingZoho.length > 0) {
+    process.env.ZOHO_MODE = 'mock';
+    logStructured('warn', 'zoho_live_fallback_to_practice', {
+      reason: 'Live Zoho mode requested without complete credentials; starting in practice mode',
+      missing: missingZoho,
+    });
   } else {
     process.env.ZOHO_MODE = 'mock';
   }

@@ -1,34 +1,31 @@
-# ṚTA by KARM — Expo Go Companion for iPhone 16 Pro
+# ṚTA by KARM — Expo Go App for iPhone 16 Pro
 
-A standalone, Expo Go–compatible mobile companion built with **Expo SDK 58**, React Native, TypeScript, Safe Area / Dynamic Island insets, Haptics, Dark/Light system themes, native SVG BI charts, and offline AsyncStorage caching.
+A complete **Expo SDK 58** companion built for **iPhone 16 Pro** via **Expo Go**, featuring:
+
+- **Exact Web App Themes & Colors**: Live instant switching between **Signal** (dark `#050508` + cyan `#38E8FF` + violet `#A78BFA`), **Studio** (light lavender `#EEE8F5` + teal `#0E7490` + indigo `#5D3AFF`), **Classic** (obsidian `#0A0906` + gold `#E0B45C`), and **System** auto-switching.
+- **Today (Command Deck)**: Weighted pipeline KPIs, 90-day multi-scenario revenue forecast SVG chart, attainment rings, **interactive Today’s Plan checklist** (add, toggle, delete), pipeline funnel bars, and risk radar.
+- **Flux AI Command Hub**: Grounded Executive Q&A, **GSTIN Lookup**, **Fuel & Trip Margin Calculator**, **MSME Schemes**, **Daily Briefing**, and **Tamper-Evident Audit Trail** (wired to `/flux/v1/*` with offline fallbacks).
+- **Pipeline & Money**: Live deal search, stage filter chips, **New Deal** bottom sheet, Advance / Lost / Reopen actions, plus **Cash Balance, Monthly Billings SVG Chart, and Receivables Aging**.
+- **Meetings Studio**: Extract decisions, risks, actions, and a shareable follow-up email draft (via the native iOS Share sheet), approve straight into Today’s Plan, and browse saved meeting history.
+- **More / Settings**: One-tap **Shared HTTPS**, **Dev HTTPS**, and **LAN IP** backend presets, **Read-Only Zoho & AI Keys Status** (only 4 Zoho codes required + optional AI agent keys; zero secret values or inputs on phone), **4-digit Local Privacy PIN Lock** (`expo-secure-store`), Operations snapshot (Clients, Vendors, Fleet, Materials), and offline mutation sync queue.
 
 ## Run on iPhone 16 Pro via Expo Go
 
-1. Install the backend dependencies from the repository root:
-   ```bash
-   npm install
-   ```
-2. Install the mobile dependencies into their own workspace tree (the monorepo also contains a React 18 web app):
+1. Install **Expo Go** from the Apple App Store on your iPhone 16 Pro.
+2. On your computer (Mac/Windows/Linux with Node.js), open the project folder and install mobile dependencies:
    ```bash
    npm --prefix apps/mobile install --workspaces=false --package-lock=false
    ```
-3. Keep the computer and iPhone on the same Wi-Fi network. Start the KARM backend from the repository root:
-   ```bash
-   npm run dev
-   ```
-   For phone access, the backend must bind to the computer's LAN interface (`HOST=0.0.0.0` in the ignored root `.env`). Allow the development port through the computer firewall only on the private network.
-4. In a second terminal, start Expo using LAN mode:
-   ```bash
-   cd apps/mobile && npm start -- --lan
-   ```
-5. Install **Expo Go** from the App Store, then scan the terminal QR code with the Camera or Expo Go app.
-6. In **More → Backend Server URL**, enter `http://<computer-lan-ip>:3000` (not `localhost`; on the iPhone, `localhost` means the phone itself), save it, and tap **Test Live Connection & Readiness**.
+3. Start Expo Go dev server:
+   - **Same Wi-Fi**: `npm --prefix apps/mobile start -- --lan`
+   - **Different network / 5G**: `npm --prefix apps/mobile run tunnel`
+4. Open your iPhone **Camera** app and scan the QR code printed in the terminal to launch **ṚTA by KARM** inside Expo Go.
+5. Open **More → Server** inside the app:
+   - Choose **Shared HTTPS** (`https://ais-pre-crjfkasmrffqcnjb4jpryw-589181018738.asia-east1.run.app`) or **Dev HTTPS** to connect over Wi-Fi or 5G with zero LAN setup, **or** enter `http://<your-computer-lan-ip>:3000` if running the backend locally.
+   - Tap **Save Server URL** → **Test Live Connection**.
 
-This local setup uses Expo Go and your own computer, so there is no Expo hosting charge. The computer must remain on and both devices must stay on the same network. The mobile companion currently starts with local sample data and syncs its Business OS workspace; its screens do not yet read Zoho Books accounting records directly. To use live Zoho APIs, the backend must also have valid server-side Zoho OAuth settings and owner authentication configured in the ignored root `.env`. Never put Zoho credentials in the mobile app or a public Expo variable.
+## Honest Expo Go Boundaries
 
-## Expo Go Compatibility & Boundaries
-
-- **Zero custom native modules**: Uses only libraries bundled inside Expo Go (`expo-haptics`, `expo-secure-store`, `expo-status-bar`, `react-native-safe-area-context`, `react-native-screens`, `react-native-svg`, `@react-native-async-storage/async-storage`, `@expo/vector-icons`).
-- **Platform limitations handled cleanly**:
-  - Remote APNs push notifications and native WidgetKit Live Activities require an EAS Development Build; Expo Go uses in-app notification badges and a Dynamic Island Safe Area header instead.
-  - Silent OS background fetch is replaced with foreground `AppState` auto-sync plus an `AsyncStorage` offline mutation replay queue.
+- **Zero custom native modules**: Uses only libraries bundled in Expo Go SDK 58 (`expo-haptics`, `expo-secure-store`, `expo-status-bar`, `react-native-safe-area-context`, `react-native-screens`, `react-native-svg`, `@react-native-async-storage/async-storage`, `@expo/vector-icons`).
+- **Face ID / APNs Push / WidgetKit**: Require an EAS Development Build outside Expo Go. Expo Go uses a local `expo-secure-store` 4-digit PIN lock, in-app badges, Dynamic Island safe-area spacing, and foreground `AppState` auto-sync.
+- **Secrets**: Never enter Zoho or AI API keys inside the mobile app — configure them only in **AI Studio → Settings → Secrets** or your server `.env`.

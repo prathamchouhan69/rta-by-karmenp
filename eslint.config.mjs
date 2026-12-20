@@ -16,6 +16,7 @@ export default [
       '*.config.*',
       '*.md',
       'tests/fixtures/**',
+      'apps/mobile/src/**/*.test.ts',
       'apps/web/src/components/charts/**',
       'apps/web/src/components/dashboard/**',
       'apps/web/src/components/layout/**',

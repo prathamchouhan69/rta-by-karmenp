@@ -63,9 +63,9 @@ export const InstallCoach: React.FC<{ forceVisible?: boolean; className?: string
             type="button"
             onClick={() => setDismissedSession(true)}
             aria-label="Dismiss install guide"
-            className="rounded-lg p-1 text-[var(--k-t3)] hover:text-[var(--k-t1)]"
+            className="-mr-2 -mt-2 flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-[var(--k-t3)] transition-colors hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)]"
           >
-            <X size={14} />
+            <X size={16} />
           </button>
         ) : null}
       </div>
@@ -87,10 +87,10 @@ export const InstallCoach: React.FC<{ forceVisible?: boolean; className?: string
 
       {!forceVisible ? (
         <div className="mt-3 flex flex-wrap justify-end gap-2">
-          <Button size="sm" variant="ghost" onClick={handleDontShowAgain}>
+          <Button variant="ghost" onClick={handleDontShowAgain} className="!min-h-[44px] !px-3.5 !text-[12.5px]">
             Don&apos;t show again
           </Button>
-          <Button size="sm" onClick={() => setDismissedSession(true)}>
+          <Button onClick={() => setDismissedSession(true)} className="!min-h-[44px] !px-4 !text-[12.5px]">
             Not now
           </Button>
         </div>
