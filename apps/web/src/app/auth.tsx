@@ -5,7 +5,16 @@ import { googleSignIn, googleSignOut, waitForFirebaseAuth } from '../lib/firebas
 import { dbWorkspace } from '../lib/google-workspace';
 
 type AuthStatus = 'booting' | 'anonymous' | 'authenticated';
-export type AuthMethod = 'demo' | 'setup_code' | 'google' | null;
+export type AuthMethod = 'demo' | 'setup_code' | 'google' | 'zoho_keys' | null;
+
+export interface ZohoKeySignInInput {
+  organizationId: string;
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+  dc: 'in' | 'com' | 'eu' | 'au' | 'ca' | 'jp' | 'uk' | 'sa';
+  enableWrites?: boolean;
+}
 
 interface AuthContextValue {
   status: AuthStatus;
@@ -15,6 +24,8 @@ interface AuthContextValue {
   error: string | null;
   busy: boolean;
   login: (setupCode: string) => Promise<void>;
+  loginWithZohoKeys: (input: ZohoKeySignInInput) => Promise<{ organizationName: string; currencyCode?: string | null; dc: string }>;
+  disconnectZohoKeys: () => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   enterDemo: () => void;
   exitDemo: () => void;
@@ -154,6 +165,84 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const loginWithZohoKeys = useCallback(async (input: ZohoKeySignInInput) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/business-os/secrets/connect-zoho', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(input),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        connected?: boolean;
+        organizationName?: string | null;
+        currencyCode?: string | null;
+        dc?: string;
+        message?: string;
+        data?: { access_token?: string } | null;
+      } | null;
+
+      if (!response.ok || !payload?.ok || !payload.connected) {
+        throw new Error(payload?.message || 'Could not verify Zoho Books keys.');
+      }
+
+      if (payload.data?.access_token) {
+        writeToken(payload.data.access_token);
+      }
+
+      try {
+        localStorage.removeItem(DEMO_KEY);
+      } catch {
+        /* ignore */
+      }
+
+      const orgName = payload.organizationName?.trim() || 'Zoho Books Organization';
+      setMode('live');
+      setAuthMethod('zoho_keys');
+      setOrganization({ name: orgName, mode: 'live' });
+      setStatus('authenticated');
+      return {
+        organizationName: orgName,
+        currencyCode: payload.currencyCode ?? null,
+        dc: payload.dc || input.dc,
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not verify Zoho Books keys.';
+      setError(message);
+      throw err;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const disconnectZohoKeys = useCallback(async () => {
+    const token = api.readToken();
+    const res = await fetch('/api/business-os/secrets/disconnect-zoho', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      credentials: 'include',
+    });
+    const payload = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!res.ok || !payload?.ok) {
+      throw new Error(payload?.error || 'Could not clear in-app Zoho keys.');
+    }
+    setMode('practice');
+    if (authMethod === 'zoho_keys') {
+      setAuthMethod(null);
+      setOrganization(null);
+      writeToken(null);
+      setStatus('anonymous');
+    } else if (organization) {
+      setOrganization({ ...organization, mode: 'practice' });
+    }
+  }, [authMethod, organization]);
+
   const loginWithGoogle = useCallback(async () => {
     setBusy(true);
     setError(null);
@@ -243,13 +332,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       error,
       busy,
       login,
+      loginWithZohoKeys,
+      disconnectZohoKeys,
       loginWithGoogle,
       enterDemo,
       exitDemo,
       signOut,
       clearError,
     }),
-    [status, mode, authMethod, organization, error, busy, login, loginWithGoogle, enterDemo, exitDemo, signOut, clearError],
+    [status, mode, authMethod, organization, error, busy, login, loginWithZohoKeys, disconnectZohoKeys, loginWithGoogle, enterDemo, exitDemo, signOut, clearError],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

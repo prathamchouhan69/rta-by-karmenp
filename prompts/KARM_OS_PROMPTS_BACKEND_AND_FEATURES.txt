@@ -1,4 +1,4 @@
-# KARM OS = RTA by KARM — BACKEND AND FEATURES RULEBOOK
+# KARM OS = ṚTA by KARM — BACKEND AND FEATURES RULEBOOK
 
 This is the single source of truth for all compliance audits. Every check in the audit maps to a rule here.
 

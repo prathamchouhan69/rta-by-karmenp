@@ -22,7 +22,6 @@ import {
   Amount,
   Button,
   Chip,
-  KpiCard,
   PageHeader,
   Panel,
   Progress,
@@ -33,8 +32,16 @@ import {
   toneVar,
 } from '../ui';
 import { CashFlowArea, DottedArcDonut } from '../charts';
-import { FinancialSummaryRow } from '../components/dashboard/FinancialSummaryRow';
-import { RearrangeableCardGrid } from '../components/RearrangeableCardGrid';
+import { HomeHeaderTabs, homeTabToRoute, type HomeViewTab } from '../components/dashboard/HomeHeaderTabs';
+import {
+  buildReceivablesAgingBuckets,
+  buildSequencedMoves,
+  buildWorkflowMatrix,
+  classifyInvoiceAgeingBucket,
+  filterCashflowByRange,
+  type ReceivablesWindow,
+} from '../components/dashboard/homeTelemetry';
+import type { RevenueRange } from '../components/dashboard/financialSummary';
 import { dayGreeting, dueLabel, inrCompact, longDate } from '../format';
 import { hasOpenBalance } from '../../lib/workspace-helpers';
 import type { Tone } from '../types';
@@ -48,21 +55,11 @@ const TONE_ICON: Record<Tone, LucideIcon> = {
   neutral: FileText,
 };
 
-function invoiceAgeingBucket(dueDate: string, refMs: number): string {
-  const parsed = new Date(dueDate).getTime();
-  if (Number.isNaN(parsed)) return '0–30 days';
-  const daysPastDue = Math.floor((refMs - parsed) / 86_400_000);
-  if (daysPastDue <= 30) return '0–30 days';
-  if (daysPastDue <= 60) return '31–60 days';
-  if (daysPastDue <= 90) return '61–90 days';
-  return '90+ days';
-}
-
 export const CommandDeckScreen: React.FC = () => {
   const { snapshot, source, refresh, loading, notify } = useWorkspace();
   const { navigate } = useRouter();
-  const [cashflowRange, setCashflowRange] = useState<'all' | '6m' | '3m'>('all');
-  const [receivablesRange, setReceivablesRange] = useState<'all' | '90d' | '30d'>('all');
+  const [cashflowRange, setCashflowRange] = useState<RevenueRange>('YTD');
+  const [receivablesRange, setReceivablesRange] = useState<ReceivablesWindow>('all');
   const [selectedBucket, setSelectedBucket] = useState<string | null>(null);
 
   const overdue = useMemo(
@@ -80,42 +77,36 @@ export const CommandDeckScreen: React.FC = () => {
       ),
     [snapshot.invoices],
   );
-  const visibleCashflow = useMemo(() => {
-    if (cashflowRange === '3m') return snapshot.cashflow.slice(-3);
-    if (cashflowRange === '6m') return snapshot.cashflow.slice(-6);
-    return snapshot.cashflow;
-  }, [cashflowRange, snapshot.cashflow]);
-  const receivablesData = useMemo(() => {
-    if (receivablesRange === 'all') return snapshot.receivables;
-    const maxDays = receivablesRange === '30d' ? 30 : 90;
-    const refMs = Date.now();
-    const bucketColors = new Map(snapshot.receivables.map((r) => [r.name, r.color]));
-    const bucketNames = ['0–30 days', '31–60 days', '61–90 days', '90+ days'];
-    const filtered = openInvoices.filter((inv) => {
-      const parsed = new Date(inv.dueDate).getTime();
-      if (Number.isNaN(parsed)) return true;
-      const days = Math.abs(Math.floor((refMs - parsed) / 86_400_000));
-      return days <= maxDays;
-    });
-    return bucketNames.map((name, i) => ({
-      name,
-      value: filtered.filter((inv) => invoiceAgeingBucket(inv.dueDate, refMs) === name).length,
-      color: bucketColors.get(name) ?? ['#22d3ee', '#a78bfa', '#fbbf68', '#fb7185'][i] ?? '#22d3ee',
-    }));
-  }, [openInvoices, receivablesRange, snapshot.receivables]);
+  const visibleCashflow = useMemo(
+    () => filterCashflowByRange(snapshot.cashflow, cashflowRange),
+    [cashflowRange, snapshot.cashflow],
+  );
+  const agingSummary = useMemo(
+    () => buildReceivablesAgingBuckets(snapshot, receivablesRange),
+    [snapshot, receivablesRange],
+  );
+  const receivablesData = agingSummary.buckets;
   const bucketFilteredInvoices = useMemo(() => {
     if (!selectedBucket) return overdue;
     const refMs = Date.now();
-    return openInvoices.filter((inv) => invoiceAgeingBucket(inv.dueDate, refMs) === selectedBucket);
+    return openInvoices.filter((inv) => classifyInvoiceAgeingBucket(inv.dueDate, refMs) === selectedBucket);
   }, [openInvoices, overdue, selectedBucket]);
   const insight = snapshot.insights[0];
   const overdueValue = overdue.reduce((sum, invoice) => sum + Number.parseFloat(invoice.balance || '0'), 0);
   const latestCashflow = visibleCashflow[visibleCashflow.length - 1];
   const cashKpi = snapshot.kpis.find((kpi) => kpi.id === 'cash');
   const receivablesKpi = snapshot.kpis.find((kpi) => kpi.id === 'receivables');
-  const focusInvoice = overdue[0];
   const activeDispatches = snapshot.dispatches.filter((dispatch) => dispatch.status !== 'delivered');
   const criticalGates = snapshot.gates.filter((gate) => gate.severity === 'critical');
+  const sequencedMoves = useMemo(() => buildSequencedMoves(snapshot), [snapshot]);
+  const urgentCount = useMemo(
+    () => buildWorkflowMatrix(snapshot).filter((row) => row.tone === 'rose').length,
+    [snapshot],
+  );
+  const handleSelectHomeTab = (tab: HomeViewTab) => {
+    const dest = homeTabToRoute(tab);
+    navigate(dest.key, dest.sub ? { sub: dest.sub } : undefined);
+  };
 
   const attention = useMemo(() => {
     const items: Array<{
@@ -177,35 +168,14 @@ export const CommandDeckScreen: React.FC = () => {
             <Button onClick={() => void refresh()} disabled={loading}>
               <RefreshCw size={14} className={loading ? 'k-spin' : ''} /> Sync workspace
             </Button>
-            <Button variant="primary" onClick={() => navigate('flux')}>
-              <Sparkles size={14} /> Ask Flux
+            <Button variant="primary" onClick={() => navigate('flux', { sub: 'copilot' })}>
+              <Sparkles size={14} /> Daily Copilot
             </Button>
           </>
         }
       />
 
-      <RearrangeableCardGrid
-        storageKey="rta_now_kpi_order_v1"
-        heading="Now · priority metrics"
-        timeContext={`Synced ${snapshot.syncedAt} · INR`}
-        gridClassName="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
-        items={snapshot.kpis}
-        renderCard={(kpi, index) => (
-          <KpiCard
-            kpi={kpi}
-            index={index}
-            onClick={() =>
-              navigate(kpi.id === 'gst' ? 'gates' : kpi.id === 'revenue' ? 'projects' : 'money')
-            }
-          />
-        )}
-      />
-
-      <FinancialSummaryRow
-        snapshot={snapshot}
-        source={source}
-        onNavigate={(screen) => navigate(screen)}
-      />
+      <HomeHeaderTabs active="today" onSelect={handleSelectHomeTab} actionCount={urgentCount} />
 
       {/* Signal + attention */}
       <div className="grid gap-3 xl:grid-cols-[1.62fr_1fr]">
@@ -232,25 +202,27 @@ export const CommandDeckScreen: React.FC = () => {
                   </span>
                 </div>
                 <h2 className="k-editorial-quote mt-4 max-w-[560px] text-[23px] leading-[1.26] text-[var(--k-t1)] md:text-[28px]">
-                  “{insight?.question ?? 'What needs my attention before 11am?'}”
+                  “{insight?.question ?? 'What requires attention from the loaded records?'}”
                 </h2>
                 <p className="mt-3 max-w-[580px] text-[13.5px] leading-[1.72] k-muted">
                   {insight?.answer ??
-                    'Two statutory gates and one late invoice shape the next two hours. Start with the e-way bills, then call Apex Infra before their accounts desk closes.'}
+                    (criticalGates.length > 0 || overdue.length > 0
+                      ? `${criticalGates.length} critical statutory gate${criticalGates.length === 1 ? '' : 's'} and ${overdue.length} overdue invoice${overdue.length === 1 ? '' : 's'} are currently open.`
+                      : 'No urgent exceptions were flagged in the currently synced workspace records.')}
                 </p>
 
-                <div className="mt-4 flex flex-wrap gap-1.5">
-                  {(insight?.evidence ?? ['2 open e-way bills', 'Apex Infra · overdue', 'Dispatch log']).map(
-                    (item) => (
+                {(insight?.evidence?.length ?? 0) > 0 ? (
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {insight!.evidence.map((item) => (
                       <span
                         key={item}
                         className="rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] px-2.5 py-1 text-[11px] font-medium k-faint"
                       >
                         {item}
                       </span>
-                    ),
-                  )}
-                </div>
+                    ))}
+                  </div>
+                ) : null}
 
                 <div className="mt-5 flex flex-wrap items-center gap-2">
                   <Button variant="primary" size="sm" onClick={() => navigate('gates')}>
@@ -319,49 +291,36 @@ export const CommandDeckScreen: React.FC = () => {
             }
           />
           <div className="mt-4 flex-1 space-y-2">
-            {[
-              {
-                step: '01',
-                title: 'Extend the two expiring e-way bills',
-                detail: 'EWB-2026-11-4471 and the Metro consignment',
-                tone: 'rose' as Tone,
-                action: () => navigate('gates'),
-                icon: ShieldCheck,
-              },
-              {
-                step: '02',
-                title: focusInvoice ? `Follow up ${focusInvoice.customer}` : 'Review open receivables',
-                detail: focusInvoice
-                  ? `${inrCompact(focusInvoice.balance)} · ${dueLabel(focusInvoice.dueDate)}`
-                  : 'No overdue invoices in the current Zoho ledger',
-                tone: 'amber' as Tone,
-                action: () => navigate('money', { sub: 'invoices' }),
-                icon: Wallet,
-              },
-              {
-                step: '03',
-                title: 'Release the Kolar crusher drawing',
-                detail: 'Line 2 foundation is 9 days behind',
-                tone: 'violet' as Tone,
-                action: () => navigate('projects', { id: 'kolar' }),
-                icon: HardHat,
-              },
-            ].map((item) => (
-              <button
-                key={item.step}
-                onClick={item.action}
-                className="group flex w-full items-start gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-left transition-all hover:border-[var(--k-line-strong)] hover:bg-[var(--k-raised)]"
-              >
-                <span className="k-mono mt-0.5 text-[11px] font-semibold" style={{ color: toneVar(item.tone) }}>
-                  {item.step}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-semibold leading-snug tracking-[-0.008em] text-[var(--k-t1)]">{item.title}</span>
-                  <span className="mt-1 block k-caption">{item.detail}</span>
-                </span>
-                <item.icon size={14} className="mt-1 shrink-0" style={{ color: toneVar(item.tone) }} />
-              </button>
-            ))}
+            {sequencedMoves.length > 0 ? (
+              sequencedMoves.map((item) => {
+                const Icon = item.route === 'gates' ? ShieldCheck : item.route === 'money' ? Wallet : HardHat;
+                return (
+                  <button
+                    key={item.step}
+                    onClick={() => {
+                      const opts: { sub?: string; id?: string } = {};
+                      if (item.sub) opts.sub = item.sub;
+                      if (item.id) opts.id = item.id;
+                      navigate(item.route, Object.keys(opts).length > 0 ? opts : undefined);
+                    }}
+                    className="group flex w-full items-start gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-left transition-all hover:border-[var(--k-line-strong)] hover:bg-[var(--k-raised)]"
+                  >
+                    <span className="k-mono mt-0.5 text-[11px] font-semibold" style={{ color: toneVar(item.tone) }}>
+                      {item.step}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-semibold leading-snug tracking-[-0.008em] text-[var(--k-t1)]">{item.title}</span>
+                      <span className="mt-1 block k-caption">{item.detail}</span>
+                    </span>
+                    <Icon size={14} className="mt-1 shrink-0" style={{ color: toneVar(item.tone) }} />
+                  </button>
+                );
+              })
+            ) : (
+              <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--k-line)] px-4 py-8 text-center text-[12.5px] k-faint">
+                All statutory gates, invoices, and sites are clear in the loaded dataset.
+              </div>
+            )}
           </div>
           <div className="mt-4 flex items-center justify-between border-t border-[var(--k-line)] pt-3">
             <div className="flex items-center gap-2">
@@ -401,11 +360,11 @@ export const CommandDeckScreen: React.FC = () => {
                   size="sm"
                   aria-label="Liquidity timeframe"
                   value={cashflowRange}
-                  onChange={(e) => setCashflowRange(e.target.value as 'all' | '6m' | '3m')}
+                  onChange={(e) => setCashflowRange(e.target.value as RevenueRange)}
                   options={[
-                    { label: 'All months', value: 'all' },
-                    { label: 'Last 6 months', value: '6m' },
-                    { label: 'Last 3 months', value: '3m' },
+                    { label: 'YTD (All)', value: 'YTD' },
+                    { label: 'Last 3 months (3M)', value: '3M' },
+                    { label: 'Latest month (1M)', value: '1M' },
                   ]}
                 />
                 <button
@@ -469,26 +428,25 @@ export const CommandDeckScreen: React.FC = () => {
           <div className="mt-4">
             <DottedArcDonut
               data={receivablesData}
-              total={
-                receivablesRange === 'all'
-                  ? inrCompact(snapshot.receivables.reduce((sum, item) => sum + item.value, 0))
-                  : `${receivablesData.reduce((sum, item) => sum + item.value, 0)} inv`
-              }
+              total={inrCompact(agingSummary.totalInr)}
               caption={
                 receivablesRange === 'all'
-                  ? `${openInvoices.length} open invoices`
-                  : `Due window (${receivablesRange})`
+                  ? `${agingSummary.invoiceCount} open invoice${agingSummary.invoiceCount === 1 ? '' : 's'}`
+                  : `Due ≤ ${receivablesRange} · ${agingSummary.invoiceCount} inv`
               }
               selectedSegment={selectedBucket}
               onSelectSegment={setSelectedBucket}
-              valueFormatter={(v) => (receivablesRange === 'all' ? inrCompact(v) : `${v} inv`)}
+              valueFormatter={(v) => inrCompact(v)}
               timeRanges={[
                 { id: 'all', label: 'All' },
                 { id: '90d', label: '90d' },
                 { id: '30d', label: '30d' },
               ]}
               activeRange={receivablesRange}
-              onRangeChange={(id) => setReceivablesRange(id as 'all' | '90d' | '30d')}
+              onRangeChange={(id) => {
+                setReceivablesRange(id as ReceivablesWindow);
+                setSelectedBucket(null);
+              }}
             />
           </div>
           <div className="mt-4 flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5">
@@ -594,7 +552,7 @@ export const CommandDeckScreen: React.FC = () => {
                     : 'No overdue invoices to remind.',
                   'info',
                 );
-                navigate('flux');
+                navigate('flux', { sub: 'copilot' });
               }}
               className="flex items-center gap-1 text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-amber)] hover:underline"
             >

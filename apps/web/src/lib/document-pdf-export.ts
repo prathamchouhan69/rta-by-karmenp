@@ -53,7 +53,7 @@ export function exportDocumentAsSelectableA4Pdf(containerEl: HTMLElement | null,
   styleEl.textContent = `
     @page { size: A4 portrait; margin: 0; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    html, body { margin: 0; padding: 0; background: #ffffff; font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif; }
+    html, body { margin: 0; padding: 0; background: #ffffff; font-family: 'Plus Jakarta Sans', 'Noto Sans', 'Noto Sans Devanagari', 'Segoe UI', Arial, sans-serif; }
     .karm-a4-page { width: 210mm !important; min-height: 297mm !important; box-shadow: none !important; margin: 0 !important; }
   `;
   frameDoc.head.appendChild(styleEl);

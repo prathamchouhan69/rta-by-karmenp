@@ -1,5 +1,5 @@
 #!/bin/bash
-# RTA by KARM - Automated Backup Script
+# ṚTA by KARM - Automated Backup Script
 # Runs via cron: 0 2 * * * /opt/rta-karm/scripts/backup.sh
 
 set -euo pipefail
@@ -31,7 +31,7 @@ notify() {
     if [[ -n "$NOTIFY_WEBHOOK" ]]; then
         curl -s -X POST "$NOTIFY_WEBHOOK" \
             -H "Content-Type: application/json" \
-            -d "{\"text\":\"[RTA Backup] $level: $message\"}" > /dev/null || true
+            -d "{\"text\":\"[ṚTA Backup] $level: $message\"}" > /dev/null || true
     fi
 }
 

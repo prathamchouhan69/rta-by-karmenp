@@ -13,6 +13,8 @@ interface FinancialSummaryRowProps {
   source: SourceMode;
   onNavigate: (screen: 'money' | 'charts') => void;
   defaultRange?: RevenueRange;
+  range?: RevenueRange;
+  onRangeChange?: (next: RevenueRange) => void;
 }
 
 const RANGE_OPTIONS: Array<{ id: RevenueRange; label: string; title: string }> = [
@@ -32,8 +34,15 @@ export const FinancialSummaryRow: React.FC<FinancialSummaryRowProps> = ({
   source,
   onNavigate,
   defaultRange = '1M',
+  range: controlledRange,
+  onRangeChange,
 }) => {
-  const [range, setRange] = useState<RevenueRange>(defaultRange);
+  const [internalRange, setInternalRange] = useState<RevenueRange>(defaultRange);
+  const range = controlledRange ?? internalRange;
+  const setRange = (next: RevenueRange) => {
+    if (onRangeChange) onRangeChange(next);
+    if (controlledRange === undefined) setInternalRange(next);
+  };
 
   const summary = useMemo(
     () => buildFinancialSummary(snapshot, range),

@@ -5,13 +5,19 @@ import {
   type ExtractedMeetingIntelligence,
   type ForecastPoint,
 } from './bi-engine.ts';
-import { extractJsonObjectFromText, runUnifiedAiCompletion } from './ai-router.ts';
+import {
+  AI_PROVIDER_SPECS,
+  extractJsonObjectFromText,
+  getProviderKey,
+  runUnifiedAiCompletion,
+} from './ai-router.ts';
 
 const GEMINI_MODEL = 'gemini-4-hydrogen';
+const GEMINI_SPEC = AI_PROVIDER_SPECS.find((p) => p.id === 'gemini');
 
 function createGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey || apiKey.startsWith('replace-')) return null;
+  const apiKey = GEMINI_SPEC ? getProviderKey(GEMINI_SPEC) : null;
+  if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
     httpOptions: {

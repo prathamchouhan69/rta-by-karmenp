@@ -109,7 +109,12 @@ function parseAllowedOrigins(): Set<string> {
   return origins;
 }
 
-const isPlaceholder = (value?: string) => !value || value.trim().length === 0 || value.startsWith('replace-');
+const isPlaceholder = (value?: string, envKey?: string) => {
+  const trimmed = value?.trim();
+  if (!trimmed || trimmed.startsWith('replace-')) return true;
+  if (envKey && (trimmed === `MY_${envKey}` || trimmed.startsWith(`MY_${envKey}_`))) return true;
+  return false;
+};
 
 function ensureWritableDir(preferredDir: string, fallbackDir: string): string {
   for (const candidate of [preferredDir, fallbackDir]) {
@@ -144,14 +149,14 @@ function prepareServerRuntimeEnv(gatewayPort: number, fluxPort: number): NodeJS.
   }
 
   // Default Zoho data center to India when omitted so users only need the 4 Zoho codes.
-  if (isPlaceholder(process.env.ZOHO_DC)) {
+  if (isPlaceholder(process.env.ZOHO_DC, 'ZOHO_DC')) {
     process.env.ZOHO_DC = 'in';
   }
 
   // Mirror GEMINI_API_KEY <-> GOOGLE_AI_API_KEY when only one is supplied so Flux and
   // the main server share the single key automatically without duplicate secret entries.
-  const hasGeminiKey = !isPlaceholder(process.env.GEMINI_API_KEY);
-  const hasGoogleAiKey = !isPlaceholder(process.env.GOOGLE_AI_API_KEY);
+  const hasGeminiKey = !isPlaceholder(process.env.GEMINI_API_KEY, 'GEMINI_API_KEY');
+  const hasGoogleAiKey = !isPlaceholder(process.env.GOOGLE_AI_API_KEY, 'GOOGLE_AI_API_KEY');
   if (hasGeminiKey && !hasGoogleAiKey) {
     process.env.GOOGLE_AI_API_KEY = process.env.GEMINI_API_KEY!.trim();
   } else if (hasGoogleAiKey && !hasGeminiKey) {
@@ -797,7 +802,31 @@ async function main() {
       });
     }
   });
-  app.use('/api/business-os', createBusinessOsRouter());
+  app.use(
+    '/api/business-os',
+    createBusinessOsRouter({
+      onZohoConfigChanged: async () => {
+        const proxyModule = await import('./apps/proxy/src/server.mjs');
+        proxyModule.syncRuntimeZohoConfig(process.env);
+      },
+      openGatewaySession: async () => {
+        const setupCode = process.env.SETUP_CODE || '';
+        if (!setupCode) {
+          return { status: 503, setCookies: [], payload: null };
+        }
+        const upstreamRes = await fetch(`http://${GATEWAY_HOST}:${gatewayPort}/api/v1/auth/session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ setup_code: setupCode }),
+        });
+        const setCookie = upstreamRes.headers.getSetCookie?.() ?? [];
+        const singleCookie = upstreamRes.headers.get('set-cookie');
+        const setCookies = setCookie.length > 0 ? setCookie : singleCookie ? [singleCookie] : [];
+        const payload = await upstreamRes.json().catch(() => null);
+        return { status: upstreamRes.status, setCookies, payload };
+      },
+    }),
+  );
   app.use('/api/ai-suite', createAiSuiteRouter());
   app.use('/api', gatewayHandler);
   app.use('/flux', gatewayHandler);

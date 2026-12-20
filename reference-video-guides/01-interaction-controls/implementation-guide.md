@@ -12,7 +12,7 @@ lime.
 
 ## Implementation guide
 
-- Apply only the control patterns that fit an existing RTA by KARM screen.
+- Apply only the control patterns that fit an existing ṚTA by KARM screen.
 - Give each control clear idle, pressed, selected, disabled, and focus states
   where applicable.
 - Use brief, restrained motion as feedback for a user action or state change;

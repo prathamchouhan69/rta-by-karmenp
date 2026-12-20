@@ -57,11 +57,11 @@ void main() {
   float field = mix(n1, n2, 0.45);
 
   vec3 darkBase = vec3(0.02, 0.02, 0.032);
-  vec3 cyanGlow = vec3(0.04, 0.28, 0.36);
-  vec3 violetGlow = vec3(0.16, 0.10, 0.30);
+  vec3 cyanGlow = vec3(0.0, 0.36, 0.44);
+  vec3 violetGlow = vec3(0.24, 0.14, 0.42);
 
   vec3 lightBase = vec3(0.933, 0.910, 0.961);
-  vec3 lightViolet = vec3(0.84, 0.80, 0.97);
+  vec3 lightViolet = vec3(0.86, 0.80, 0.96);
   vec3 lightCyan = vec3(0.84, 0.93, 0.96);
 
   float d1 = exp(-length(p - vec2(-0.35 + sin(t) * 0.08, 0.22)) * 2.1);
@@ -243,8 +243,8 @@ export const AmbientCanvas: React.FC<{
         className={`pointer-events-none fixed inset-0 z-0 overflow-hidden ${className}`}
         style={{
           background: isLightTheme
-            ? 'radial-gradient(ellipse 70% 50% at 22% 18%, rgba(109, 74, 255, 0.08), transparent 62%), radial-gradient(ellipse 65% 48% at 78% 78%, rgba(14, 116, 144, 0.08), transparent 62%)'
-            : 'radial-gradient(ellipse 70% 50% at 20% 15%, rgba(56, 232, 255, 0.065), transparent 60%), radial-gradient(ellipse 65% 48% at 82% 82%, rgba(167, 139, 250, 0.065), transparent 62%)',
+            ? 'radial-gradient(ellipse 70% 50% at 22% 18%, rgba(93, 58, 255, 0.075), transparent 62%), radial-gradient(ellipse 65% 48% at 78% 78%, rgba(14, 116, 144, 0.065), transparent 62%)'
+            : 'radial-gradient(ellipse 75% 55% at 22% 14%, rgba(56, 232, 255, 0.11), transparent 62%), radial-gradient(ellipse 65% 50% at 80% 82%, rgba(167, 139, 250, 0.12), transparent 64%)',
         }}
       />
     );

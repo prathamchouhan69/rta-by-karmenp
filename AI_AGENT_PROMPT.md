@@ -1,7 +1,7 @@
-# AI Agent Prompt: RTA by KARM - Production Hardening & Remote Access
+# AI Agent Prompt: ṚTA by KARM - Production Hardening & Remote Access
 
 ## Objective
-Transform the current local-only RTA by KARM app into a production-ready, globally accessible application that meets Apple App Store testing standards.
+Transform the current local-only ṚTA by KARM app into a production-ready, globally accessible application that meets Apple App Store testing standards.
 
 ---
 

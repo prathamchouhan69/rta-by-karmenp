@@ -29,6 +29,7 @@ import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { NumberingAndTemplateSettingsPanel } from '../components/documents/NumberingAndTemplateSettingsPanel';
 import { TeamAndReadinessPanel } from '../components/settings/TeamAndReadinessPanel';
 import { SecretsManagementPanel } from '../components/settings/SecretsManagementPanel';
+import { ZohoCredentialsModal } from '../components/settings/ZohoCredentialsModal';
 import { useDocumentSystem } from '../../lib/useDocumentSystem';
 import { PWAInstallButton } from '../../components/InstallPrompt';
 import { getAccessToken, getFirebaseUser, googleSignIn, googleSignOut, initGoogleAuth } from '../../lib/firebase';
@@ -59,7 +60,7 @@ export const SettingsScreen: React.FC = () => {
     requestNotificationPermission,
     sendLocalNotification,
   } = useApp();
-  const { mode, organization, signOut, exitDemo } = useAuth();
+  const { mode, authMethod, organization, signOut, exitDemo } = useAuth();
   const { source, refresh, loading, ledgerConnected, live, snapshot, notify } = useWorkspace();
   const docSystem = useDocumentSystem();
   const { navigate } = useRouter();
@@ -75,6 +76,7 @@ export const SettingsScreen: React.FC = () => {
   const [googleConnected, setGoogleConnected] = useState<boolean>(() => Boolean(getAccessToken()));
   const [googleUser, setGoogleUser] = useState<User | null>(() => getFirebaseUser());
   const [signOutModalOpen, setSignOutModalOpen] = useState(false);
+  const [zohoModalOpen, setZohoModalOpen] = useState(false);
   const [versionTaps, setVersionTaps] = useState(0);
   const studio = themeMode === 'studio' || themeMode === 'day';
 
@@ -130,18 +132,18 @@ export const SettingsScreen: React.FC = () => {
     {
       id: 'signal' as const,
       name: 'Signal',
-      tagline: 'Obsidian · night operations',
-      detail: 'The control-room skin. Deep obsidian, crisp cyan and violet signal accents, built for early shifts and late reconciliations.',
+      tagline: 'Midnight console · cyan & violet',
+      detail: 'The original night console. Deep midnight surfaces with electric cyan and soft violet accents built for clarity after dark.',
       icon: Signal,
       swatches: ['#050508', '#38e8ff', '#a78bfa', '#f2f2f7'],
     },
     {
       id: 'studio' as const,
       name: 'Studio',
-      tagline: 'Lavender · serif thinking',
-      detail: 'The studio skin. Warmer surfaces, editorial serif headings and a slower reading rhythm.',
+      tagline: 'Daylight lavender · teal & indigo',
+      detail: 'The original daylight skin. Soft lavender surfaces, teal primary actions, indigo accents, and crisp deep-plum ink.',
       icon: Palette,
-      swatches: ['#eee8f5', '#6d4aff', '#f6e7c8', '#221a2e'],
+      swatches: ['#eee8f5', '#0e7490', '#5d3aff', '#1a1424'],
     },
   ];
 
@@ -238,22 +240,22 @@ export const SettingsScreen: React.FC = () => {
                         <div
                           className="relative mb-3 h-[74px] overflow-hidden rounded-xl border"
                           style={{
-                            background: option.id === 'signal' ? '#070c16' : '#f3edf9',
-                            borderColor: option.id === 'signal' ? 'rgba(34,211,238,0.16)' : 'rgba(51,30,82,0.1)',
+                            background: option.id === 'signal' ? '#090910' : '#f4eef9',
+                            borderColor: option.id === 'signal' ? 'rgba(255,255,255,0.1)' : 'rgba(51,30,82,0.12)',
                           }}
                         >
                           <div
                             className="absolute inset-y-0 left-0 w-[26%] border-r"
                             style={{
-                              background: option.id === 'signal' ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.55)',
-                              borderColor: option.id === 'signal' ? 'rgba(255,255,255,0.07)' : 'rgba(51,30,82,0.08)',
+                              background: option.id === 'signal' ? 'rgba(5,5,8,0.8)' : '#fbf8fe',
+                              borderColor: option.id === 'signal' ? 'rgba(255,255,255,0.08)' : 'rgba(51,30,82,0.09)',
                             }}
                           />
-                          <div className="absolute left-[33%] top-3 h-2 w-[30%] rounded-full" style={{ background: option.id === 'signal' ? 'rgba(255,255,255,0.15)' : 'rgba(51,30,82,0.16)' }} />
-                          <div className="absolute left-[33%] top-7 h-1.5 w-[22%] rounded-full" style={{ background: option.id === 'signal' ? 'rgba(255,255,255,0.08)' : 'rgba(51,30,82,0.09)' }} />
+                          <div className="absolute left-[33%] top-3 h-2 w-[30%] rounded-full" style={{ background: option.id === 'signal' ? 'rgba(242,242,247,0.22)' : 'rgba(26,20,36,0.18)' }} />
+                          <div className="absolute left-[33%] top-7 h-1.5 w-[22%] rounded-full" style={{ background: option.id === 'signal' ? 'rgba(180,178,196,0.25)' : 'rgba(26,20,36,0.1)' }} />
                           <div
                             className="absolute bottom-3 left-[33%] right-3 top-[46px] rounded-md"
-                            style={{ background: option.id === 'signal' ? 'rgba(34,211,238,0.14)' : 'rgba(109,74,255,0.12)' }}
+                            style={{ background: option.id === 'signal' ? 'rgba(56,232,255,0.12)' : 'rgba(93,58,255,0.09)' }}
                           />
                           <div className="absolute bottom-3 left-[33%] right-3 flex items-center gap-1">
                             {[38, 58, 44, 70, 52, 82].map((value, index) => (
@@ -262,14 +264,14 @@ export const SettingsScreen: React.FC = () => {
                                 className="flex-1 rounded-sm"
                                 style={{
                                   height: `${value * 0.25}px`,
-                                  background: option.id === 'signal' ? (index === 5 ? '#22d3ee' : 'rgba(167,139,250,0.55)') : (index === 5 ? '#6d4aff' : 'rgba(109,74,255,0.35)'),
+                                  background: option.id === 'signal' ? (index === 5 ? '#38e8ff' : 'rgba(167,139,250,0.58)') : (index === 5 ? '#0e7490' : 'rgba(93,58,255,0.42)'),
                                 }}
                               />
                             ))}
                           </div>
                           <div
                             className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full"
-                            style={{ background: option.swatches[1], color: option.id === 'signal' ? '#041014' : '#fff', fontSize: 9 }}
+                            style={{ background: option.swatches[1], color: option.id === 'signal' ? '#050508' : '#fbf8fe', fontSize: 9 }}
                           >
                             <option.icon size={11} />
                           </div>
@@ -517,7 +519,18 @@ export const SettingsScreen: React.FC = () => {
                         <div className="text-[11px] font-semibold text-[var(--k-t1)]">{row.name}</div>
                         <div className="mt-0.5 k-caption">{row.role}</div>
                       </div>
-                      <Chip tone={row.tone}>{row.status}</Chip>
+                      <div className="flex items-center gap-2">
+                        <Chip tone={row.tone}>{row.status}</Chip>
+                        {row.name === 'Zoho Books' ? (
+                          <Button
+                            size="sm"
+                            variant={ledgerConnected ? 'default' : 'primary'}
+                            onClick={() => setZohoModalOpen(true)}
+                          >
+                            <KeyRound size={12} /> {ledgerConnected ? 'Update keys' : 'Configure'}
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -681,7 +694,7 @@ export const SettingsScreen: React.FC = () => {
                   </div>
                   <div className="flex items-start gap-2">
                     <Palette size={11} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
-                    <span>Types: Syne, Bricolage Grotesque, Fraunces, Plus Jakarta Sans, Noto Sans Devanagari and JetBrains Mono.</span>
+                    <span>Types: Unbounded, Syne, Bricolage Grotesque, Instrument Serif, Fraunces, Plus Jakarta Sans, Noto Sans, Noto Sans Devanagari and JetBrains Mono.</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <SlidersHorizontal size={11} className="mt-0.5 shrink-0 text-[var(--k-amber)]" />
@@ -799,6 +812,15 @@ export const SettingsScreen: React.FC = () => {
           </div>
         </div>
       </Modal>
+
+      <ZohoCredentialsModal
+        open={zohoModalOpen}
+        onClose={() => setZohoModalOpen(false)}
+        notify={notify}
+        connected={ledgerConnected}
+        runtimeConnected={authMethod === 'zoho_keys'}
+        organizationName={organization?.name ?? null}
+      />
     </div>
   );
 };

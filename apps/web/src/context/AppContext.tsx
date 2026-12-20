@@ -110,7 +110,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? '#eee8f5'
           : themeMode === 'classic'
             ? '#0a0906'
-            : '#07070b';
+            : '#050508';
       metaTheme.setAttribute('content', nextColor);
     }
   }, [themeMode]);

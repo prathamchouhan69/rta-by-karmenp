@@ -53,7 +53,7 @@ export const PageHeader: React.FC<{
           <span className="k-eyebrow">{eyebrow}</span>
         </div>
       ) : null}
-      <h1 className="k-page-title k-display text-[clamp(1.95rem,3.4vw,2.75rem)] leading-[1.04] text-[var(--k-t1)]">
+      <h1 className="k-page-title k-display text-[clamp(2rem,3.6vw,2.95rem)] leading-[1.04] text-[var(--k-t1)]">
         {title}
       </h1>
       {description ? (
@@ -326,9 +326,9 @@ export const KpiCard: React.FC<{ kpi: Kpi; index?: number; onClick?: () => void 
       />
       <div className="relative z-10 w-full">
         <div className="flex items-start justify-between gap-2">
-          <span className="k-label text-[12px]">{kpi.label}</span>
+          <span className="k-label text-[12.5px] font-medium">{kpi.label}</span>
           <span
-            className="k-mono shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.1em]"
+            className="k-mono shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.1em]"
             style={{ color, background: TONE_SOFT[kpi.tone] }}
           >
             {kpi.id === 'gst' ? 'due' : kpi.id === 'receivables' ? 'watch' : 'live'}
@@ -502,7 +502,7 @@ export const StatusDot: React.FC<{
     >
       <span className={cx('k-dot', pulse && 'k-dot-pulse')} aria-hidden="true" />
       {showLabel ? (
-        <span className="k-mono text-[10px] font-semibold uppercase tracking-[0.08em]">
+        <span className="k-mono text-[11px] font-semibold uppercase tracking-[0.08em]">
           {resolvedLabel}
         </span>
       ) : null}
@@ -563,7 +563,7 @@ export const Tabs: React.FC<{
         ) : null}
         <span className="relative">{item.label}</span>
         {typeof item.count === 'number' ? (
-          <span className="relative k-mono text-[10.5px] opacity-75">{item.count}</span>
+          <span className="relative k-mono text-[11px] opacity-75">{item.count}</span>
         ) : null}
       </button>
     ))}
@@ -633,7 +633,7 @@ export const Modal: React.FC<{
 export const Toast: React.FC<{ message: string; tone: 'success' | 'warning' | 'info' }> = ({ message, tone }) => (
   <div className="pointer-events-none fixed top-[112px] left-1/2 z-[160] -translate-x-1/2 lg:top-auto lg:bottom-6 lg:left-auto lg:right-[324px] lg:translate-x-0">
     <div
-      className="k-glass k-fade flex max-w-[92vw] items-center gap-2.5 rounded-full px-4 py-2.5 text-[13px] font-medium tracking-[-0.005em] shadow-xl"
+      className="k-glass k-fade flex max-w-[92vw] items-center gap-2.5 rounded-full px-4 py-2.5 text-[13px] font-medium tracking-[-0.004em] shadow-xl"
       style={{
         borderColor:
           tone === 'success'

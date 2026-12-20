@@ -97,6 +97,16 @@ interface QueuedOpMutation {
   actor: string;
 }
 
+function broadcastOpsQueueCount(count: number) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem('karm_ops_queue_count_v1', String(count));
+    window.dispatchEvent(new CustomEvent('karm-ops-queue-changed', { detail: { count } }));
+  } catch {
+    /* ignore */
+  }
+}
+
 function enqueueOfflineOp(mutation: QueuedOpMutation) {
   try {
     const raw = localStorage.getItem(OFFLINE_OPS_QUEUE_KEY);
@@ -106,6 +116,7 @@ function enqueueOfflineOp(mutation: QueuedOpMutation) {
       mutation,
     ];
     localStorage.setItem(OFFLINE_OPS_QUEUE_KEY, JSON.stringify(deduped));
+    broadcastOpsQueueCount(deduped.length);
   } catch {
     /* ignore */
   }
@@ -131,6 +142,7 @@ async function flushOfflineOpQueue(): Promise<number> {
       }
     }
     localStorage.setItem(OFFLINE_OPS_QUEUE_KEY, JSON.stringify(remaining));
+    broadcastOpsQueueCount(remaining.length);
     return list.length - remaining.length;
   } catch {
     return 0;

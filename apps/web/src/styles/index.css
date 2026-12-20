@@ -4,7 +4,8 @@
 
 /* ==========================================================================
    ṚTA by KARM · OPERATOR CONSOLE
-   A living business operating system. Signal (dark) and Studio (lavender) themes.
+   A living business operating system. Signal (Midnight cyan & violet),
+   Studio (Daylight lavender), and Classic (Obsidian & gold) themes.
    ========================================================================== */
 
 :root,
@@ -13,11 +14,11 @@
   --k-bg: #050508;
   --k-bg-2: #090910;
   --k-bg-3: #0e0f18;
-  --k-panel: rgba(14, 15, 24, 0.78);
+  --k-panel: rgba(14, 15, 24, 0.84);
   --k-panel-solid: #0e0f18;
   --k-raised: #141522;
   --k-raised-2: #1b1c2d;
-  --k-inset: rgba(5, 6, 12, 0.56);
+  --k-inset: rgba(8, 9, 16, 0.72);
   --k-line: rgba(255, 255, 255, 0.085);
   --k-line-strong: rgba(255, 255, 255, 0.16);
   --k-t1: #f2f2f7;
@@ -31,39 +32,40 @@
   --k-violet-deep: #7c3aed;
   --k-violet-soft: rgba(167, 139, 250, 0.12);
   --k-cream: #f3ead9;
-  --k-cream-soft: rgba(243, 234, 217, 0.09);
+  --k-cream-soft: rgba(243, 234, 217, 0.08);
   --k-amber: #fbbf68;
   --k-amber-soft: rgba(251, 191, 104, 0.11);
   --k-rose: #fb7185;
   --k-rose-soft: rgba(251, 113, 133, 0.11);
   --k-positive: #34d399;
   --k-positive-soft: rgba(52, 211, 153, 0.11);
-  --k-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-  --k-shadow-soft: 0 8px 28px rgba(0, 0, 0, 0.38);
-  --k-glow: 0 0 28px rgba(56, 232, 255, 0.18);
+  --k-shadow: 0 24px 60px rgba(0, 0, 0, 0.64);
+  --k-shadow-soft: 0 8px 28px rgba(0, 0, 0, 0.42);
+  --k-glow: 0 0 28px rgba(56, 232, 255, 0.22);
   --k-grid: rgba(255, 255, 255, 0.032);
-  --k-noise: 0.03;
-  --k-sidebar: rgba(8, 8, 14, 0.88);
-  --k-overlay: rgba(5, 5, 9, 0.78);
+  --k-noise: 0.025;
+  --k-sidebar: rgba(8, 8, 14, 0.94);
+  --k-overlay: rgba(5, 5, 8, 0.8);
   color-scheme: dark;
   /* Typography System — ṚTA by KARM */
-  --font-brand: 'Syne', 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-editorial: 'Fraunces', 'Noto Sans', Georgia, serif;
+  --font-brand: 'Unbounded', 'Noto Sans', 'Syne', 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Noto Sans', 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: 'Instrument Serif', 'Fraunces', 'Noto Sans', Georgia, serif;
+  --font-editorial-body: 'Fraunces', 'Noto Sans', Georgia, serif;
   --font-interface: 'Plus Jakarta Sans', 'Noto Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
-  --font-numeric: 'JetBrains Mono', 'Noto Sans', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-numeric: 'JetBrains Mono', 'Noto Sans', 'Noto Sans Devanagari', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 [data-theme='studio'],
 [data-theme='day'] {
   --k-bg: #eee8f5;
   --k-bg-2: #f4eef9;
-  --k-bg-3: #faf7fd;
-  --k-panel: rgba(255, 255, 255, 0.68);
+  --k-bg-3: #fbf8fe;
+  --k-panel: rgba(251, 248, 254, 0.92);
   --k-panel-solid: #fbf8fe;
   --k-raised: #f2eafa;
-  --k-raised-2: #eadeF8;
-  --k-inset: rgba(80, 52, 120, 0.055);
+  --k-raised-2: #eadef8;
+  --k-inset: rgba(80, 52, 120, 0.065);
   --k-line: rgba(51, 30, 82, 0.12);
   --k-line-strong: rgba(51, 30, 82, 0.24);
   --k-t1: #1a1424;
@@ -74,54 +76,67 @@
   --k-cyan-deep: #155e75;
   --k-cyan-soft: rgba(14, 116, 144, 0.1);
   --k-violet: #5d3aff;
-  --k-violet-deep: #3c1d95;
-  --k-violet-soft: rgba(109, 74, 255, 0.1);
+  --k-violet-deep: #4c28d9;
+  --k-violet-soft: rgba(93, 58, 255, 0.1);
   --k-cream: #fff6e7;
-  --k-cream-soft: rgba(255, 246, 231, 0.7);
+  --k-cream-soft: rgba(255, 246, 231, 0.78);
   --k-amber: #a44309;
   --k-amber-soft: rgba(180, 83, 9, 0.1);
   --k-rose: #ae123c;
   --k-rose-soft: rgba(190, 18, 60, 0.09);
   --k-positive: #0369a1;
   --k-positive-soft: rgba(3, 105, 161, 0.09);
-  --k-shadow: 0 24px 60px rgba(67, 40, 108, 0.14);
-  --k-shadow-soft: 0 8px 24px rgba(67, 40, 108, 0.1);
-  --k-glow: 0 0 28px rgba(109, 74, 255, 0.16);
-  --k-grid: rgba(51, 30, 82, 0.045);
-  --k-noise: 0.02;
-  --k-sidebar: rgba(248, 243, 253, 0.86);
-  --k-overlay: rgba(238, 232, 245, 0.75);
+  --k-shadow: 0 20px 48px rgba(51, 30, 82, 0.11);
+  --k-shadow-soft: 0 6px 20px rgba(51, 30, 82, 0.06);
+  --k-glow: 0 0 28px rgba(93, 58, 255, 0.14);
+  --k-grid: rgba(51, 30, 82, 0.036);
+  --k-noise: 0.015;
+  --k-sidebar: rgba(248, 243, 253, 0.94);
+  --k-overlay: rgba(238, 232, 245, 0.82);
   color-scheme: light;
   /* Typography System — ṚTA by KARM */
-  --font-brand: 'Syne', 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-editorial: 'Fraunces', 'Noto Sans', Georgia, serif;
+  --font-brand: 'Unbounded', 'Noto Sans', 'Syne', 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Noto Sans', 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: 'Instrument Serif', 'Fraunces', 'Noto Sans', Georgia, serif;
+  --font-editorial-body: 'Fraunces', 'Noto Sans', Georgia, serif;
   --font-interface: 'Plus Jakarta Sans', 'Noto Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
-  --font-numeric: 'JetBrains Mono', 'Noto Sans', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-numeric: 'JetBrains Mono', 'Noto Sans', 'Noto Sans Devanagari', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 [data-theme='classic'] {
   --k-bg: #0a0906;
   --k-bg-2: #100e09;
-  --k-bg-3: #15120c;
-  --k-panel: rgba(24, 20, 13, 0.8);
+  --k-bg-3: #17130d;
+  --k-panel: rgba(23, 19, 13, 0.86);
   --k-panel-solid: #17130d;
   --k-raised: #1e1911;
+  --k-raised-2: #272116;
+  --k-inset: #0f0c08;
   --k-line: rgba(212, 168, 67, 0.14);
   --k-line-strong: rgba(212, 168, 67, 0.28);
   --k-t1: #f7f1e3;
   --k-t2: #d4c7ae;
   --k-t3: #a89a78;
+  --k-t4: #7a6e53;
   --k-cyan: #e0b45c;
+  --k-cyan-deep: #b88e38;
+  --k-cyan-soft: rgba(224, 180, 92, 0.14);
   --k-violet: #c7a6ff;
+  --k-violet-deep: #9f7aea;
+  --k-violet-soft: rgba(199, 166, 255, 0.13);
   --k-cream: #f7ecd6;
+  --k-positive: #34d399;
+  --k-rose: #fb7185;
+  --k-sidebar: rgba(12, 10, 7, 0.94);
+  --k-overlay: rgba(10, 9, 6, 0.82);
   color-scheme: dark;
   /* Typography System — ṚTA by KARM */
-  --font-brand: 'Syne', 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-editorial: 'Fraunces', 'Noto Sans', Georgia, serif;
+  --font-brand: 'Unbounded', 'Noto Sans', 'Syne', 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Noto Sans', 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: 'Instrument Serif', 'Fraunces', 'Noto Sans', Georgia, serif;
+  --font-editorial-body: 'Fraunces', 'Noto Sans', Georgia, serif;
   --font-interface: 'Plus Jakarta Sans', 'Noto Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
-  --font-numeric: 'JetBrains Mono', 'Noto Sans', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-numeric: 'JetBrains Mono', 'Noto Sans', 'Noto Sans Devanagari', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 * {
@@ -132,20 +147,24 @@ html {
   min-height: 100%;
   background: var(--k-bg);
   scroll-padding-top: 112px;
+  font-size: 100%;
+  font-synthesis-weight: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(56, 232, 255, 0.08), transparent 60%),
+    radial-gradient(ellipse 80% 50% at 50% -10%, color-mix(in srgb, var(--k-cyan) 10%, transparent), transparent 60%),
     var(--k-bg);
   color: var(--k-t1);
   font-family: var(--font-interface);
   font-size: 0.9375rem;
   line-height: 1.62;
-  letter-spacing: 0.004em;
-  word-spacing: 0.055em;
+  letter-spacing: 0.002em;
+  word-spacing: 0.03em;
   font-feature-settings: 'cv02' 1, 'cv03' 1, 'cv04' 1, 'ss01' 1;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -196,7 +215,7 @@ body::after {
 
 ::selection {
   background: var(--k-cyan);
-  color: #050508;
+  color: #ffffff;
 }
 
 button,
@@ -236,38 +255,39 @@ a {
 /* Typography ------------------------------------------------------------- */
 .k-brand {
   font-family: var(--font-brand);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.045em;
-  line-height: 0.98;
-  font-feature-settings: 'ss01' 1;
+  line-height: 1.02;
+  font-feature-settings: 'ss01' 1, 'kern' 1;
 }
 .k-brand-by {
   font-family: var(--font-editorial);
-  font-optical-sizing: auto;
   font-style: italic;
-  font-weight: 500;
-  font-size: 1.06em;
-  letter-spacing: -0.005em;
+  font-weight: 400;
+  font-size: 1.32em;
+  letter-spacing: 0.015em;
+  vertical-align: -0.02em;
 }
 .k-serif {
   font-family: var(--font-editorial);
-  font-optical-sizing: auto;
+  font-weight: 400;
+  letter-spacing: -0.006em;
 }
 .k-editorial-quote {
-  font-family: var(--font-editorial);
+  font-family: var(--font-editorial-body);
   font-optical-sizing: auto;
   font-style: italic;
   font-weight: 400;
-  line-height: 1.38;
-  letter-spacing: -0.015em;
+  line-height: 1.36;
+  letter-spacing: -0.016em;
   text-wrap: pretty;
 }
 .k-display {
   font-family: var(--font-display);
   font-optical-sizing: auto;
   font-weight: 800;
-  letter-spacing: -0.038em;
-  line-height: 1.02;
+  letter-spacing: -0.042em;
+  line-height: 0.98;
   text-wrap: balance;
 }
 .k-mono {
@@ -313,8 +333,8 @@ a {
   font-family: var(--font-display);
   font-optical-sizing: auto;
   font-weight: 700;
-  letter-spacing: -0.026em;
-  line-height: 1.18;
+  letter-spacing: -0.028em;
+  line-height: 1.15;
   text-wrap: balance;
   color: var(--k-t1);
 }
@@ -322,42 +342,43 @@ a {
   font-family: var(--font-display);
   font-optical-sizing: auto;
   font-weight: 800;
-  letter-spacing: -0.036em;
-  line-height: 1.04;
+  letter-spacing: -0.04em;
+  line-height: 1.01;
   text-wrap: balance;
   transition: letter-spacing 200ms ease;
 }
 .k-page-title em {
   font-family: var(--font-editorial);
-  font-optical-sizing: auto;
   font-style: italic;
-  font-weight: 500;
-  letter-spacing: -0.018em;
+  font-weight: 400;
+  font-size: 1.12em;
+  line-height: 0.92;
+  letter-spacing: -0.005em;
 }
 [data-theme='studio'] .k-page-title,
 [data-theme='day'] .k-page-title {
   font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: -0.036em;
-  line-height: 1.04;
+  letter-spacing: -0.04em;
+  line-height: 1.01;
 }
 [data-theme='studio'] .k-page-title em,
 [data-theme='day'] .k-page-title em {
-  color: var(--k-violet);
+  color: var(--k-cyan);
 }
 .k-num {
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: 'tnum' 1, 'lnum' 1, 'zero' 1, 'cv05' 1;
-  letter-spacing: -0.032em;
+  letter-spacing: -0.034em;
 }
 .k-state-title {
   font-family: var(--font-editorial);
-  font-optical-sizing: auto;
   font-style: italic;
-  font-weight: 500;
-  letter-spacing: -0.014em;
-  line-height: 1.25;
+  font-weight: 400;
+  font-size: 1.12em;
+  letter-spacing: 0em;
+  line-height: 1.22;
   color: var(--k-t1);
 }
 .k-state-success {
@@ -457,8 +478,8 @@ a {
   -webkit-backdrop-filter: blur(24px);
 }
 .k-dark-panel {
-  background: #08080d;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #090910;
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 /* Chips and status ------------------------------------------------------- */
@@ -473,7 +494,7 @@ a {
   background: var(--k-inset);
   color: var(--k-t2);
   font-family: var(--font-numeric);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.25;
   letter-spacing: 0.085em;
@@ -535,6 +556,90 @@ a {
   }
 }
 
+/* Live workflow telemetry nodes & smooth row transitions ----------------- */
+.k-node-beacon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: 10px;
+  flex: none;
+}
+.k-node-beacon::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: 0 0 8px color-mix(in srgb, currentColor 65%, transparent);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+.k-node-beacon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  opacity: 0;
+  transform: scale(0.7);
+  pointer-events: none;
+}
+.k-node-beacon-critical::after {
+  animation: k-beacon-ring 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.k-node-beacon-warning::after {
+  animation: k-beacon-ring 2.7s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.k-node-beacon-live::after {
+  animation: k-beacon-ring 3.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.k-node-beacon-sync::after {
+  animation: k-beacon-ring 1.15s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+@keyframes k-beacon-ring {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.65);
+  }
+  70% {
+    opacity: 0.14;
+    transform: scale(1.75);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2);
+  }
+}
+
+.k-telemetry-row {
+  transition:
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms ease;
+  animation: k-telemetry-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.k-telemetry-row:hover,
+.k-telemetry-row:focus-visible {
+  background-color: var(--k-raised);
+  box-shadow: inset 2px 0 0 var(--k-row-accent, var(--k-cyan));
+  outline: none;
+}
+.k-telemetry-row:hover .k-node-beacon::before,
+.k-telemetry-row:focus-visible .k-node-beacon::before {
+  transform: scale(1.25);
+}
+@keyframes k-telemetry-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* Buttons ---------------------------------------------------------------- */
 .k-btn {
   display: inline-flex;
@@ -549,7 +654,7 @@ a {
   color: var(--k-t1);
   font-family: var(--font-interface);
   font-size: 0.84375rem;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0em;
   word-spacing: 0.05em;
@@ -614,33 +719,33 @@ a {
 .k-btn-primary {
   background: linear-gradient(135deg, var(--k-cyan), var(--k-cyan-deep));
   border-color: transparent;
-  color: #041014;
+  color: #050508;
   font-weight: 700;
   letter-spacing: -0.004em;
-  box-shadow: 0 4px 24px color-mix(in srgb, var(--k-cyan) 35%, transparent);
+  box-shadow: 0 4px 22px color-mix(in srgb, var(--k-cyan) 32%, transparent);
 }
 .k-btn-primary:hover:not(:disabled) {
   background: linear-gradient(135deg, color-mix(in srgb, var(--k-cyan) 88%, white), var(--k-cyan));
-  box-shadow: 0 8px 32px color-mix(in srgb, var(--k-cyan) 48%, transparent);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--k-cyan) 44%, transparent);
 }
 [data-theme='studio'] .k-btn-primary,
 [data-theme='day'] .k-btn-primary {
-  background: linear-gradient(135deg, var(--k-violet), var(--k-violet-deep));
-  color: #fff;
+  background: linear-gradient(135deg, var(--k-cyan), var(--k-cyan-deep));
+  color: #fbf8fe;
 }
 [data-theme='studio'] .k-btn-primary:hover:not(:disabled),
 [data-theme='day'] .k-btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--k-violet) 88%, white), var(--k-violet));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--k-cyan) 90%, black), var(--k-cyan-deep));
 }
 .k-btn-violet {
   background: linear-gradient(135deg, var(--k-violet), var(--k-violet-deep));
   border-color: transparent;
-  color: #120a22;
-  font-weight: 750;
+  color: #050508;
+  font-weight: 700;
 }
 [data-theme='studio'] .k-btn-violet,
 [data-theme='day'] .k-btn-violet {
-  color: #fff;
+  color: #fbf8fe;
 }
 .k-btn-ghost {
   background: transparent;
@@ -867,7 +972,7 @@ a {
   cursor: not-allowed;
 }
 .k-checkbox-check {
-  color: #041014;
+  color: #050508;
   width: 12px;
   height: 12px;
   stroke-width: 2.8;
@@ -876,7 +981,7 @@ a {
 }
 [data-theme='studio'] .k-checkbox-check,
 [data-theme='day'] .k-checkbox-check {
-  color: #ffffff;
+  color: #fbf8fe;
 }
 .k-checkbox input:checked + .k-checkbox-box .k-checkbox-check {
   transform: scale(1);
@@ -955,7 +1060,7 @@ a {
   border: 1px solid transparent;
   color: var(--k-t2);
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
   letter-spacing: 0em;
   word-spacing: 0.04em;
   line-height: 1.3;
@@ -977,6 +1082,7 @@ a {
 }
 .k-nav-item-active {
   color: var(--k-t1);
+  font-family: var(--font-display);
   font-weight: 700;
   background: linear-gradient(100deg, var(--k-cyan-soft), transparent 88%);
   border-color: color-mix(in srgb, var(--k-cyan) 22%, transparent);
@@ -995,13 +1101,13 @@ a {
 }
 [data-theme='studio'] .k-nav-item-active,
 [data-theme='day'] .k-nav-item-active {
-  background: linear-gradient(100deg, var(--k-violet-soft), transparent 88%);
-  border-color: color-mix(in srgb, var(--k-violet) 22%, transparent);
+  background: linear-gradient(100deg, var(--k-cyan-soft), transparent 88%);
+  border-color: color-mix(in srgb, var(--k-cyan) 22%, transparent);
 }
 [data-theme='studio'] .k-nav-item-active::before,
 [data-theme='day'] .k-nav-item-active::before {
-  background: var(--k-violet);
-  box-shadow: 0 0 12px var(--k-violet);
+  background: var(--k-cyan);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--k-cyan) 50%, transparent);
 }
 
 /* Tables ----------------------------------------------------------------- */
@@ -1016,7 +1122,7 @@ a {
   padding: 9px 14px;
   text-align: left;
   font-family: var(--font-numeric);
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--k-t3);
@@ -1083,10 +1189,11 @@ a {
 }
 .k-serif-italic {
   font-family: var(--font-editorial);
-  font-optical-sizing: auto;
   font-style: italic;
-  font-weight: 500;
-  letter-spacing: -0.015em;
+  font-weight: 400;
+  font-size: 1.12em;
+  line-height: 0.94;
+  letter-spacing: -0.004em;
 }
 .k-rule {
   display: flex;
@@ -1094,7 +1201,7 @@ a {
   gap: 12px;
   color: var(--k-t3);
   font-family: var(--font-numeric);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1149,6 +1256,7 @@ a {
 .font-brand { font-family: var(--font-brand); }
 .font-display { font-family: var(--font-display); }
 .font-editorial { font-family: var(--font-editorial); }
+.font-editorial-body { font-family: var(--font-editorial-body); }
 .font-interface { font-family: var(--font-interface); }
 .font-numeric { font-family: var(--font-numeric); font-variant-numeric: tabular-nums lining-nums; }
 
@@ -1595,8 +1703,8 @@ a {
   100% { transform: rotateX(360deg) rotateY(360deg) rotateZ(360deg); }
 }
 @keyframes k-island-breathe {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.22), 0 6px 20px rgba(0, 0, 0, 0.45); }
-  50% { box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.48), 0 8px 26px rgba(34, 211, 238, 0.2); }
+  0%, 100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-cyan) 24%, transparent), 0 6px 20px rgba(0, 0, 0, 0.45); }
+  50% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-cyan) 48%, transparent), 0 8px 26px color-mix(in srgb, var(--k-cyan) 20%, transparent); }
 }
 .k-orbit-x { animation: k-orbit-x 4.2s linear infinite; }
 .k-orbit-y { animation: k-orbit-y 5.4s linear infinite; }
@@ -1607,6 +1715,11 @@ a {
 .reduce-motion .k-marquee,
 .reduce-motion .k-pulse,
 .reduce-motion .k-dot-pulse,
+.reduce-motion .k-node-beacon-critical::after,
+.reduce-motion .k-node-beacon-warning::after,
+.reduce-motion .k-node-beacon-live::after,
+.reduce-motion .k-node-beacon-sync::after,
+.reduce-motion .k-telemetry-row,
 .reduce-motion .k-reveal,
 .reduce-motion .k-orbit-x,
 .reduce-motion .k-orbit-y,
@@ -1624,7 +1737,9 @@ a {
 .reduce-motion .k-checkbox-check,
 .reduce-motion .k-radio-dot,
 .reduce-motion .k-radio-dot::after,
-.reduce-motion .k-select {
+.reduce-motion .k-select,
+.reduce-motion .k-telemetry-row,
+.reduce-motion .k-node-beacon::before {
   transition-duration: 0.001ms !important;
 }
 .reduce-motion .k-btn:not(:disabled):hover .k-btn-face:not(.k-btn-face-alt),
@@ -1739,7 +1854,7 @@ a {
   cursor: pointer;
   font-family: var(--font-interface);
   font-size: 13.5px;
-  font-weight: 650;
+  font-weight: 600;
   height: 44px;
   letter-spacing: -0.008em;
   outline: none;

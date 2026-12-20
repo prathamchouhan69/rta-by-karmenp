@@ -59,14 +59,14 @@ const QUICK_QA_PROMPTS = [
   'How are we pacing against our monthly revenue target?',
 ];
 
-const FUNNEL_COLORS = ['#64748b', '#38bdf8', '#22d3ee', '#a78bfa', '#fbbf68'];
+const FUNNEL_COLORS = ['#64748b', '#0ea5e9', '#22d3ee', '#a78bfa', '#34d399'];
 
 const HEATMAP_STYLES: Record<0 | 1 | 2 | 3 | 4, string> = {
   0: 'bg-[var(--k-inset)] border-[var(--k-line)]',
   1: 'bg-cyan-500/20 border-cyan-500/25',
-  2: 'bg-cyan-500/40 border-cyan-500/45',
-  3: 'bg-cyan-400/65 border-cyan-400/70',
-  4: 'bg-cyan-300 border-cyan-300',
+  2: 'bg-cyan-500/40 border-cyan-400/40',
+  3: 'bg-cyan-400/65 border-cyan-300/60',
+  4: 'bg-cyan-300 border-cyan-200',
 };
 
 function formatLakhs(value: number): string {
@@ -448,7 +448,7 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
                     <stop offset="95%" stopColor="#a78bfa" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.16)" />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" />
                 <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                 <YAxis
                   tickFormatter={(v) => formatLakhs(Number(v))}
@@ -458,7 +458,7 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
                   width={62}
                 />
                 <Area type="monotone" dataKey="inflowInr" name="Inflow" stroke="#22d3ee" strokeWidth={2} fill="url(#biInflowGrad)" isAnimationActive={false} />
-                <Area type="monotone" dataKey="outflowInr" name="Outflow" stroke="#f59e0b" strokeWidth={1.5} fill="transparent" isAnimationActive={false} />
+                <Area type="monotone" dataKey="outflowInr" name="Outflow" stroke="#fbbf68" strokeWidth={1.5} fill="transparent" isAnimationActive={false} />
                 <Area type="monotone" dataKey="netInr" name="Net Margin" stroke="#a78bfa" strokeWidth={2} fill="url(#biNetGrad)" isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
@@ -503,7 +503,7 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
                 />
                 <Line type="monotone" dataKey="conservativeInr" name="Conservative" stroke="#94a3b8" strokeDasharray="4 4" strokeWidth={1.6} dot={false} isAnimationActive={false} />
                 <Line type="monotone" dataKey="baseInr" name="Base" stroke="#22d3ee" strokeWidth={scenario === 'base' ? 3 : 1.8} dot={{ r: 3 }} isAnimationActive={false} />
-                <Line type="monotone" dataKey="upsideInr" name="Upside" stroke="#fbbf68" strokeWidth={scenario === 'upside' ? 3 : 1.8} dot={false} isAnimationActive={false} />
+                <Line type="monotone" dataKey="upsideInr" name="Upside" stroke="#34d399" strokeWidth={scenario === 'upside' ? 3 : 1.8} dot={false} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -654,11 +654,11 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
                 <defs>
                   <linearGradient id="biOutReplyGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.95} />
-                    <stop offset="100%" stopColor="#22d3ee" stopOpacity={0.35} />
+                    <stop offset="100%" stopColor="#0891b2" stopOpacity={0.4} />
                   </linearGradient>
                   <linearGradient id="biOutMeetingGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#a78bfa" stopOpacity={0.95} />
-                    <stop offset="100%" stopColor="#a78bfa" stopOpacity={0.35} />
+                    <stop offset="100%" stopColor="#7c3aed" stopOpacity={0.4} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" vertical={false} />

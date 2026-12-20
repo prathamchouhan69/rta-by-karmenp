@@ -9,7 +9,7 @@ using it in the app.
 The clips are trimmed and cropped to show the referenced design or interaction;
 browser chrome, desktop panels, and taskbars are excluded. The guide records
 approved direction, not a claim that a feature has already been implemented.
-Keep the existing RTA by KARM design and colors; treat these as focused
+Keep the existing ṚTA by KARM design and colors; treat these as focused
 upgrades, not a replacement design.
 
 | Video | Folder | Your approved direction |
@@ -40,5 +40,5 @@ upgrades, not a replacement design.
 - Do not invent screens, metrics, severity categories, or business data to force
   a reference into the app. Use clearly marked mock data only when explicitly
   useful for a demo.
-- Preserve the previous RTA by KARM design. Apply these directions as targeted
+- Preserve the previous ṚTA by KARM design. Apply these directions as targeted
   enhancements only on matching existing surfaces.

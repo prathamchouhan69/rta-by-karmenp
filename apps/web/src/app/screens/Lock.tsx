@@ -34,8 +34,8 @@ export const LockScreen: React.FC = () => {
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--k-cyan)]/30 bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]">
           <Lock size={24} />
         </div>
-        <h1 className="mt-4 text-[20px] font-bold tracking-tight text-[var(--k-t1)]">
-          ṚTA by KARM · Operator Lock
+        <h1 className="mt-4 k-title text-[21px] text-[var(--k-t1)]">
+          <span className="k-brand text-[0.88em]">ṚTA <span className="k-brand-by">by</span> KARM</span> · Operator Lock
         </h1>
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--k-t3)]">
           Quick screen privacy for accounting &amp; Zoho Books sessions. Hardware Face ID requires Safari WebAuthn passkeys or a native iOS wrapper.

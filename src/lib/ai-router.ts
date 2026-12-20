@@ -31,7 +31,7 @@ export interface AiCompletionResult {
   model: string;
   latencyMs: number;
   fallbackUsed: boolean;
-  attempted: Array<{ provider: string; ok: boolean; status?: number; reason?: string }>;
+  attempted: Array<{ provider: string; ok: boolean; status?: number; reason?: string; keySlot?: number }>;
 }
 
 export const AI_PROVIDER_SPECS: readonly AiProviderSpec[] = [
@@ -275,10 +275,53 @@ const ROUTING_FILE = resolve(process.cwd(), 'data', 'ai-routing.json');
 
 const DEFAULT_ORDER = AI_PROVIDER_SPECS.map((p) => p.id);
 
+export function isPlaceholderEnvValue(raw: string | undefined, envKey: string): boolean {
+  const trimmed = raw?.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('replace-')) return true;
+  if (trimmed === `MY_${envKey}` || trimmed.startsWith(`MY_${envKey}_`)) return true;
+  return false;
+}
+
+export function getProviderKeys(spec: AiProviderSpec): string[] {
+  const keys: string[] = [];
+  const seen = new Set<string>();
+
+  const pushIfValid = (raw: string | undefined, envKey: string) => {
+    const trimmed = raw?.trim();
+    if (!trimmed || isPlaceholderEnvValue(trimmed, envKey)) return;
+    if (seen.has(trimmed)) return;
+    seen.add(trimmed);
+    keys.push(trimmed);
+  };
+
+  pushIfValid(process.env[spec.envKey], spec.envKey);
+
+  // Support numbered rotation slots (e.g. GEMINI_API_KEY_2 .. GEMINI_API_KEY_10)
+  for (let i = 2; i <= 10; i += 1) {
+    const slotEnv = `${spec.envKey}_${i}`;
+    pushIfValid(process.env[slotEnv], slotEnv);
+  }
+
+  // Support comma/newline/whitespace-separated key list (e.g. GEMINI_API_KEYS)
+  const listEnv = `${spec.envKey}S`;
+  const rawList = process.env[listEnv];
+  if (rawList) {
+    for (const part of rawList.split(/[,\s]+/)) {
+      pushIfValid(part, spec.envKey);
+    }
+  }
+
+  // Mirror GOOGLE_AI_API_KEY for Gemini without duplicating values
+  if (spec.id === 'gemini') {
+    pushIfValid(process.env.GOOGLE_AI_API_KEY, 'GOOGLE_AI_API_KEY');
+  }
+
+  return keys;
+}
+
 export function getProviderKey(spec: AiProviderSpec): string | null {
-  const raw = process.env[spec.envKey]?.trim();
-  if (!raw || raw.startsWith('replace-') || raw === `MY_${spec.envKey}`) return null;
-  return raw;
+  return getProviderKeys(spec)[0] ?? null;
 }
 
 export function loadAiRoutingConfig(): AiRoutingConfig {
@@ -377,18 +420,22 @@ export function getPublicRoutingSnapshot() {
   const providers = config.priorityOrder
     .map((id) => byId.get(id))
     .filter((p): p is AiProviderSpec => Boolean(p))
-    .map((p, idx) => ({
-      id: p.id,
-      name: p.name,
-      envKey: p.envKey,
-      configured: Boolean(getProviderKey(p)),
-      enabled: !disabled.has(p.id),
-      priorityRank: idx + 1,
-      costTier: p.costTier,
-      strengths: p.strengths,
-      defaultModel: p.defaultModel,
-      consoleUrl: p.consoleUrl,
-    }));
+    .map((p, idx) => {
+      const keyCount = getProviderKeys(p).length;
+      return {
+        id: p.id,
+        name: p.name,
+        envKey: p.envKey,
+        configured: keyCount > 0,
+        keyCount,
+        enabled: !disabled.has(p.id),
+        priorityRank: idx + 1,
+        costTier: p.costTier,
+        strengths: p.strengths,
+        defaultModel: p.defaultModel,
+        consoleUrl: p.consoleUrl,
+      };
+    });
 
   return {
     ok: true,
@@ -591,23 +638,34 @@ export async function runUnifiedAiCompletion(params: {
 
   for (let i = 0; i < candidates.length; i += 1) {
     const spec = candidates[i]!;
-    const key = getProviderKey(spec);
-    if (!key) continue;
-    const t0 = Date.now();
-    const res = await callSingleProvider(spec, key, params);
-    if (res.ok) {
-      attempted.push({ provider: spec.id, ok: true });
-      return {
-        text: res.text,
+    const keys = getProviderKeys(spec);
+    if (keys.length === 0) continue;
+
+    for (let keyIdx = 0; keyIdx < keys.length; keyIdx += 1) {
+      const key = keys[keyIdx]!;
+      const t0 = Date.now();
+      const res = await callSingleProvider(spec, key, params);
+      const slotMeta = keys.length > 1 ? { keySlot: keyIdx + 1 } : {};
+      if (res.ok) {
+        attempted.push({ provider: spec.id, ok: true, ...slotMeta });
+        return {
+          text: res.text,
+          provider: spec.id,
+          providerName: spec.name,
+          model: res.model,
+          latencyMs: Date.now() - t0,
+          fallbackUsed: i > 0 || keyIdx > 0,
+          attempted,
+        };
+      }
+      attempted.push({
         provider: spec.id,
-        providerName: spec.name,
-        model: res.model,
-        latencyMs: Date.now() - t0,
-        fallbackUsed: i > 0,
-        attempted,
-      };
+        ok: false,
+        status: res.status,
+        reason: res.reason,
+        ...slotMeta,
+      });
     }
-    attempted.push({ provider: spec.id, ok: false, status: res.status, reason: res.reason });
   }
 
   return null;
@@ -623,6 +681,33 @@ export interface AiProviderProbeResult {
   latencyMs: number;
   message: string;
   checkedAt: string;
+  keyCount?: number;
+  workingKeys?: number;
+}
+
+async function probeKeyAgainstSpec(
+  s: AiProviderSpec,
+  apiKey: string,
+): Promise<{ status: AiProviderProbeResult['status']; httpStatus: number; latencyMs: number }> {
+  const t0 = Date.now();
+  try {
+    const response = await fetch(s.probeUrl, {
+      method: 'GET',
+      headers: s.probeHeaders(apiKey),
+      signal: AbortSignal.timeout(5000),
+    });
+    const latencyMs = Date.now() - t0;
+    if (response.ok) return { status: 'ok', httpStatus: response.status, latencyMs };
+    if (response.status === 401 || response.status === 403) {
+      return { status: 'rejected', httpStatus: response.status, latencyMs };
+    }
+    if (response.status === 402 || response.status === 429) {
+      return { status: 'limited', httpStatus: response.status, latencyMs };
+    }
+    return { status: 'error', httpStatus: response.status, latencyMs };
+  } catch {
+    return { status: 'unreachable', httpStatus: 0, latencyMs: Date.now() - t0 };
+  }
 }
 
 export async function probeSingleAiProvider(providerIdOrKey: string): Promise<AiProviderProbeResult | null> {
@@ -630,9 +715,9 @@ export async function probeSingleAiProvider(providerIdOrKey: string): Promise<Ai
     (p) => p.id === providerIdOrKey || p.envKey === providerIdOrKey,
   );
   if (!s) return null;
-  const val = getProviderKey(s);
+  const keys = getProviderKeys(s);
   const checkedAt = new Date().toISOString();
-  if (!val) {
+  if (keys.length === 0) {
     return {
       key: s.envKey,
       id: s.id,
@@ -641,81 +726,128 @@ export async function probeSingleAiProvider(providerIdOrKey: string): Promise<Ai
       status: 'missing',
       httpStatus: 0,
       latencyMs: 0,
+      keyCount: 0,
+      workingKeys: 0,
       message: `Not configured in AI Studio → Settings → Secrets (${s.envKey})`,
       checkedAt,
     };
   }
-  const t0 = Date.now();
-  try {
-    const response = await fetch(s.probeUrl, {
-      method: 'GET',
-      headers: s.probeHeaders(val),
-      signal: AbortSignal.timeout(5000),
-    });
-    const latencyMs = Date.now() - t0;
-    if (response.ok) {
-      return {
-        key: s.envKey,
-        id: s.id,
-        name: s.name,
-        costTier: s.costTier,
-        status: 'ok',
-        httpStatus: response.status,
-        latencyMs,
-        message: `Live key responding (${latencyMs} ms)`,
-        checkedAt,
-      };
-    }
-    if (response.status === 401 || response.status === 403) {
-      return {
-        key: s.envKey,
-        id: s.id,
-        name: s.name,
-        costTier: s.costTier,
-        status: 'rejected',
-        httpStatus: response.status,
-        latencyMs,
-        message: `Key rejected (HTTP ${response.status}) — rotate in AI Studio → Settings → Secrets`,
-        checkedAt,
-      };
-    }
-    if (response.status === 402 || response.status === 429) {
-      return {
-        key: s.envKey,
-        id: s.id,
-        name: s.name,
-        costTier: s.costTier,
-        status: 'limited',
-        httpStatus: response.status,
-        latencyMs,
-        message: `Accepted, rate-limited or out of credits (HTTP ${response.status})`,
-        checkedAt,
-      };
-    }
+
+  const probes = await Promise.all(keys.map((k) => probeKeyAgainstSpec(s, k)));
+  const working = probes.filter((p) => p.status === 'ok');
+  const limited = probes.filter((p) => p.status === 'limited');
+  const rejected = probes.filter((p) => p.status === 'rejected');
+  const errors = probes.filter((p) => p.status === 'error');
+  const latencyMs = Math.min(...probes.map((p) => p.latencyMs));
+
+  if (keys.length === 1) {
+    const single = probes[0]!;
+    const msg =
+      single.status === 'ok'
+        ? `Live key responding (${single.latencyMs} ms)`
+        : single.status === 'rejected'
+          ? `Key rejected (HTTP ${single.httpStatus}) — rotate in AI Studio → Settings → Secrets`
+          : single.status === 'limited'
+            ? `Accepted, rate-limited or out of credits (HTTP ${single.httpStatus})`
+            : single.status === 'error'
+              ? `Provider returned HTTP ${single.httpStatus}`
+              : 'Request timed out or endpoint unreachable';
+    return {
+      key: s.envKey,
+      id: s.id,
+      name: s.name,
+      costTier: s.costTier,
+      status: single.status,
+      httpStatus: single.httpStatus,
+      latencyMs: single.latencyMs,
+      keyCount: 1,
+      workingKeys: working.length,
+      message: msg,
+      checkedAt,
+    };
+  }
+
+  if (working.length > 0) {
+    const detailParts: string[] = [];
+    if (limited.length > 0) detailParts.push(`${limited.length} rate-limited`);
+    if (rejected.length > 0) detailParts.push(`${rejected.length} rejected`);
+    const suffix = detailParts.length > 0 ? ` · ${detailParts.join(', ')}` : '';
+    return {
+      key: s.envKey,
+      id: s.id,
+      name: s.name,
+      costTier: s.costTier,
+      status: 'ok',
+      httpStatus: working[0]!.httpStatus,
+      latencyMs: Math.min(...working.map((p) => p.latencyMs)),
+      keyCount: keys.length,
+      workingKeys: working.length,
+      message: `${working.length}/${keys.length} live keys responding (${Math.min(...working.map((p) => p.latencyMs))} ms)${suffix}`,
+      checkedAt,
+    };
+  }
+
+  if (limited.length > 0) {
+    return {
+      key: s.envKey,
+      id: s.id,
+      name: s.name,
+      costTier: s.costTier,
+      status: 'limited',
+      httpStatus: limited[0]!.httpStatus,
+      latencyMs,
+      keyCount: keys.length,
+      workingKeys: 0,
+      message: `0/${keys.length} live keys ready (${limited.length} rate-limited, ${rejected.length} rejected)`,
+      checkedAt,
+    };
+  }
+
+  if (rejected.length > 0) {
+    return {
+      key: s.envKey,
+      id: s.id,
+      name: s.name,
+      costTier: s.costTier,
+      status: 'rejected',
+      httpStatus: rejected[0]!.httpStatus,
+      latencyMs,
+      keyCount: keys.length,
+      workingKeys: 0,
+      message: `${rejected.length}/${keys.length} keys rejected (HTTP ${rejected[0]!.httpStatus}) — rotate in AI Studio → Settings → Secrets`,
+      checkedAt,
+    };
+  }
+
+  if (errors.length > 0) {
     return {
       key: s.envKey,
       id: s.id,
       name: s.name,
       costTier: s.costTier,
       status: 'error',
-      httpStatus: response.status,
+      httpStatus: errors[0]!.httpStatus,
       latencyMs,
-      message: `Provider returned HTTP ${response.status}`,
-      checkedAt,
-    };
-  } catch {
-    return {
-      key: s.envKey,
-      id: s.id,
-      name: s.name,
-      costTier: s.costTier,
-      status: 'unreachable',
-      httpStatus: 0,
-      latencyMs: Date.now() - t0,
-      message: 'Request timed out or endpoint unreachable',
+      keyCount: keys.length,
+      workingKeys: 0,
+      message: `All ${keys.length} keys returned errors (HTTP ${errors[0]!.httpStatus})`,
       checkedAt,
     };
   }
+
+  return {
+    key: s.envKey,
+    id: s.id,
+    name: s.name,
+    costTier: s.costTier,
+    status: 'unreachable',
+    httpStatus: 0,
+    latencyMs,
+    keyCount: keys.length,
+    workingKeys: 0,
+    message: `All ${keys.length} key probes timed out or endpoint unreachable`,
+    checkedAt,
+  };
 }
 
 export async function probeAllConfiguredAiProviders() {

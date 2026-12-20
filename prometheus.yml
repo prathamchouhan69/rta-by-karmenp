@@ -1,4 +1,4 @@
-# RTA by KARM - Prometheus Monitoring Configuration
+# ṚTA by KARM - Prometheus Monitoring Configuration
 # Place at /etc/prometheus/prometheus.yml
 
 global:
@@ -36,7 +36,7 @@ scrape_configs:
         labels:
           instance: 'rta-karm-containers'
 
-  # RTA Flux Backend
+  # ṚTA Flux Backend
   - job_name: 'rta-flux'
     metrics_path: /metrics
     static_configs:
@@ -47,7 +47,7 @@ scrape_configs:
     metrics_path: /metrics
     scrape_interval: 15s
 
-  # RTA Gateway
+  # ṚTA Gateway
   - job_name: 'rta-gateway'
     metrics_path: /metrics
     static_configs:

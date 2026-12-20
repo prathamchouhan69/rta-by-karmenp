@@ -472,7 +472,7 @@ export const KarmDocumentRenderer: React.FC<Props> = ({
     minHeight: '297mm',
     backgroundColor: '#FFFFFF',
     color: KARM_COLOR_TOKENS.deepNavy.hex,
-    fontFamily: "'Plus Jakarta Sans', 'Inter', 'Segoe UI', Arial, sans-serif",
+    fontFamily: "'Plus Jakarta Sans', 'Noto Sans', 'Noto Sans Devanagari', 'Segoe UI', Arial, sans-serif",
     padding: '10mm 11mm 8mm 11mm',
     position: 'relative',
     display: 'flex',

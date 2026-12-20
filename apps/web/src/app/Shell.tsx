@@ -36,8 +36,8 @@ import { useApp } from '../context/AppContext';
 import { GlobalQuickAction } from './components/GlobalQuickAction';
 import { DynamicIsland } from '../components/layout/DynamicIsland';
 import { OfflineIndicator, PWAInstallButton } from '../components/InstallPrompt';
-import { useNetworkStatus } from '../hooks/useNetworkStatus';
-import { clampAppBadgeCount, shouldShowHeaderOfflineStatus } from '../lib/pwa-helpers';
+import { SyncStatusBadge } from './components/SyncStatusBadge';
+import { clampAppBadgeCount } from '../lib/pwa-helpers';
 
 const ROUTE_ICONS: Record<string, LucideIcon> = {
   today: LayoutDashboard,
@@ -631,8 +631,6 @@ const Topbar: React.FC<{
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const clock = useIstClock();
-  const { isOnline } = useNetworkStatus();
-  const showOfflineIndicator = shouldShowHeaderOfflineStatus(isOnline);
   const isLightTheme = themeMode === 'studio' || themeMode === 'day';
   const alerts = snapshot.gates.filter((gate) => gate.severity === 'critical').length + snapshot.invoices.filter((invoice) => invoice.status === 'overdue').length;
   const operatorFullName = snapshot.operator === 'Karmen' ? 'Karmen Parmar' : snapshot.operator;
@@ -687,20 +685,7 @@ const Topbar: React.FC<{
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          {showOfflineIndicator ? (
-            <span
-              role="status"
-              aria-live="polite"
-              data-testid="shell-offline-indicator"
-              title="Browser is offline"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-2 py-1 text-[var(--k-amber)]"
-            >
-              <span className="k-dot" aria-hidden="true" />
-              <span className="k-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--k-t2)]">
-                offline
-              </span>
-            </span>
-          ) : null}
+          <SyncStatusBadge />
 
           <button
             onClick={onSearch}

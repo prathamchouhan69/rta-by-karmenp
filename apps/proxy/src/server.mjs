@@ -2342,7 +2342,25 @@ async function closeStorage() {
   await store.close?.();
 }
 
-export { app, closeStorage };
+function syncRuntimeZohoConfig(env = process.env) {
+  const rawMode = (env.ZOHO_MODE || 'mock').trim().toLowerCase();
+  const mode = rawMode === 'live' ? 'live' : 'mock';
+  config.env = env;
+  if (mode === 'live') {
+    validateZohoConfig(env);
+    config.mode = 'live';
+    config.zoho = new ZohoBooksClient(env);
+  } else {
+    config.mode = 'mock';
+    config.zoho = null;
+  }
+  return {
+    mode: config.mode,
+    writeEnabled: env.ZOHO_WRITE_ENABLED === 'true',
+  };
+}
+
+export { app, closeStorage, syncRuntimeZohoConfig };
 
 if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   if (config.mode === 'live') validateZohoConfig(process.env);

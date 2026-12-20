@@ -41,12 +41,17 @@ import {
   runMeetingIntelligenceExtraction,
 } from '../lib/ai-intelligence.ts';
 import {
+  AI_PROVIDER_SPECS,
+  getProviderKeys,
   getPublicRoutingSnapshot,
+  isPlaceholderEnvValue,
   probeAllConfiguredAiProviders,
   probeSingleAiProvider,
   runUnifiedAiCompletion,
   saveAiRoutingConfig,
 } from '../lib/ai-router.ts';
+
+const GEMINI_SPEC = AI_PROVIDER_SPECS.find((p) => p.id === 'gemini')!;
 
 const dealSchema = z.object({
   id: z.string().min(1).max(120),
@@ -190,16 +195,23 @@ const syncPayloadSchema = z.object({
     .optional(),
 });
 
-export function createBusinessOsRouter(): express.Router {
+export interface BusinessOsRouterOptions {
+  onZohoConfigChanged?: () => Promise<void> | void;
+  openGatewaySession?: () => Promise<{
+    status: number;
+    setCookies: string[];
+    payload: unknown;
+  }>;
+}
+
+export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): express.Router {
   const router = express.Router();
   router.use(express.json({ limit: '1mb' }));
 
   // Mobile & web discovery endpoint
   router.get('/status', async (_req: Request, res: Response) => {
     const dbConfigured = isPostgresConfigured();
-    const aiConfigured = Boolean(
-      process.env.GEMINI_API_KEY?.trim() && !process.env.GEMINI_API_KEY.startsWith('replace-'),
-    );
+    const aiConfigured = getProviderKeys(GEMINI_SPEC).length > 0;
     res.json({
       ok: true,
       postgresConfigured: dbConfigured,
@@ -698,24 +710,192 @@ export function createBusinessOsRouter(): express.Router {
   const ZOHO_PROBE_TTL_MS = 60_000;
   let lastZohoProbe: ZohoProbeResult | null = null;
   let lastZohoProbeAt = 0;
+  let runtimeZohoConnected = false;
+  const connectAttemptBuckets = new Map<string, { count: number; resetAt: number }>();
 
-  const isEnvSet = (key: string) => {
-    const val = process.env[key]?.trim();
-    return Boolean(val && !val.startsWith('replace-'));
+  const isEnvSet = (key: string) => !isPlaceholderEnvValue(process.env[key], key);
+
+  const checkConnectRateLimit = (req: Request): boolean => {
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+      .split(',')[0]!
+      .trim();
+    const now = Date.now();
+    const current = connectAttemptBuckets.get(ip);
+    if (!current || current.resetAt <= now) {
+      connectAttemptBuckets.set(ip, { count: 1, resetAt: now + 60_000 });
+      return true;
+    }
+    if (current.count >= 10) return false;
+    current.count += 1;
+    if (connectAttemptBuckets.size > 1000) {
+      for (const [k, v] of connectAttemptBuckets) {
+        if (v.resetAt <= now) connectAttemptBuckets.delete(k);
+      }
+    }
+    return true;
   };
 
   const describeZohoOauthError = (errCode: string, dc: string): string => {
     switch (errCode) {
       case 'invalid_code':
-        return `Zoho (${dc}) rejected ZOHO_REFRESH_TOKEN with "invalid_code". This usually means a short-lived Self-Client authorization code was pasted instead of an exchanged permanent refresh token (or the token expired). Exchange your code once for a refresh_token using grant_type=authorization_code, update ZOHO_REFRESH_TOKEN in Settings → Secrets, and test again.`;
+        return `Zoho (${dc}) rejected ZOHO_REFRESH_TOKEN with "invalid_code". This usually means a short-lived Self-Client authorization code was pasted instead of an exchanged permanent refresh token (or the token expired). Exchange your code once for a refresh_token using grant_type=authorization_code, and try again.`;
       case 'invalid_client':
-        return `Zoho (${dc}) returned "invalid_client". Verify ZOHO_CLIENT_ID matches your Zoho API Console client and that ZOHO_DC (${dc}) matches your Zoho account region.`;
+        return `Zoho (${dc}) returned "invalid_client". Verify your Client ID matches your Zoho API Console client and that your Region (${dc}) matches your Zoho account.`;
       case 'invalid_client_secret':
-        return `Zoho (${dc}) returned "invalid_client_secret". Verify ZOHO_CLIENT_SECRET matches the client secret in your Zoho API Console.`;
+        return `Zoho (${dc}) returned "invalid_client_secret". Verify your Client Secret matches the client secret in your Zoho API Console.`;
       case 'access_denied':
         return `Zoho (${dc}) denied access ("access_denied"). Regenerate your Zoho Books Self-Client grant with ZohoBooks.fullaccess.READ scope.`;
       default:
-        return `Zoho OAuth rejected the credentials (${errCode}) on accounts.zoho.${dc}. Verify your 4 Zoho codes in AI Studio → Settings → Secrets.`;
+        return `Zoho OAuth rejected the credentials (${errCode}) on accounts.zoho.${dc}. Double-check all 4 Zoho codes and region.`;
+    }
+  };
+
+  const verifyZohoCredentials = async (creds: {
+    organizationId: string;
+    clientId: string;
+    clientSecret: string;
+    refreshToken: string;
+    dc: string;
+    mode?: 'live' | 'practice';
+  }): Promise<ZohoProbeResult> => {
+    const rawDc = (creds.dc || 'in').trim().toLowerCase();
+    const dc = Object.prototype.hasOwnProperty.call(ZOHO_REGIONS, rawDc) ? rawDc : 'in';
+    const region = ZOHO_REGIONS[dc]!;
+    const mode = creds.mode ?? 'live';
+    const tokenUrl = `https://${region.accounts}/oauth/v2/token`;
+    try {
+      const body = new URLSearchParams({
+        refresh_token: creds.refreshToken.trim(),
+        client_id: creds.clientId.trim(),
+        client_secret: creds.clientSecret.trim(),
+        grant_type: 'refresh_token',
+      });
+
+      const response = await fetch(tokenUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+        signal: AbortSignal.timeout(7000),
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as { access_token?: string; error?: string };
+      if (!response.ok || !payload.access_token) {
+        const errCode = payload.error || `http_${response.status}`;
+        return {
+          ok: true,
+          connected: false,
+          mode,
+          dc,
+          missingKeys: [],
+          errorCode: errCode,
+          organizationMatched: false,
+          organizationName: null,
+          currencyCode: null,
+          country: null,
+          timeZone: null,
+          message: describeZohoOauthError(errCode, dc),
+          testedAt: new Date().toISOString(),
+        };
+      }
+
+      // Access token stays strictly local in memory; fetch non-sensitive organization metadata only.
+      const orgId = creds.organizationId.trim();
+      const orgUrl = `https://${region.api}/books/v3/organizations`;
+      let orgRes: globalThis.Response | null = null;
+      try {
+        orgRes = await fetch(orgUrl, {
+          method: 'GET',
+          headers: { Authorization: `Zoho-oauthtoken ${payload.access_token}` },
+          signal: AbortSignal.timeout(7000),
+        });
+      } catch {
+        orgRes = null;
+      }
+
+      if (!orgRes) {
+        return {
+          ok: true,
+          connected: true,
+          mode,
+          dc,
+          missingKeys: [],
+          errorCode: null,
+          organizationMatched: false,
+          organizationName: null,
+          currencyCode: null,
+          country: null,
+          timeZone: null,
+          message: `Zoho OAuth token exchange succeeded on ${region.accounts}, but organization lookup timed out.`,
+          testedAt: new Date().toISOString(),
+        };
+      }
+
+      const orgPayload = (await orgRes.json().catch(() => ({}))) as {
+        code?: number;
+        message?: string;
+        organizations?: Array<{
+          organization_id?: string | number;
+          name?: string;
+          currency_code?: string;
+          country?: string;
+          time_zone?: string;
+        }>;
+      };
+
+      const orgList = Array.isArray(orgPayload.organizations) ? orgPayload.organizations : [];
+      const matched = orgList.find((o) => String(o?.organization_id ?? '') === orgId);
+
+      if (!matched) {
+        return {
+          ok: true,
+          connected: false,
+          mode,
+          dc,
+          missingKeys: [],
+          errorCode: orgRes.ok ? 'org_mismatch' : `books_http_${orgRes.status}`,
+          organizationMatched: false,
+          organizationName: null,
+          currencyCode: null,
+          country: null,
+          timeZone: null,
+          message: orgRes.ok
+            ? `OAuth succeeded, but Organization ID "${orgId}" did not match any of the ${orgList.length} organization(s) returned by Zoho Books. Verify your Organization ID in Zoho Books → Settings → Organization.`
+            : `OAuth succeeded, but Zoho Books rejected the organization read (${orgPayload.message || `HTTP ${orgRes.status}`}). Ensure your refresh token includes ZohoBooks.fullaccess.READ or ZohoBooks.fullaccess.all scope.`,
+          testedAt: new Date().toISOString(),
+        };
+      }
+
+      return {
+        ok: true,
+        connected: true,
+        mode,
+        dc,
+        missingKeys: [],
+        errorCode: null,
+        organizationMatched: true,
+        organizationName: matched.name?.trim() || 'Zoho Books Organization',
+        currencyCode: matched.currency_code?.trim() || null,
+        country: matched.country?.trim() || null,
+        timeZone: matched.time_zone?.trim() || null,
+        message: `Connected live to Zoho Books organization "${matched.name?.trim() || orgId}" (${matched.currency_code || 'INR'} · ${dc.toUpperCase()}).`,
+        testedAt: new Date().toISOString(),
+      };
+    } catch {
+      return {
+        ok: true,
+        connected: false,
+        mode,
+        dc,
+        missingKeys: [],
+        errorCode: 'network_error',
+        organizationMatched: false,
+        organizationName: null,
+        currencyCode: null,
+        country: null,
+        timeZone: null,
+        message: `Could not reach ${region.accounts} within timeout. Check server network access and region (${dc}).`,
+        testedAt: new Date().toISOString(),
+      };
     }
   };
 
@@ -724,7 +904,6 @@ export function createBusinessOsRouter(): express.Router {
     const explicitPractice = rawMode === 'mock' || rawMode === 'practice';
     const rawDc = (process.env.ZOHO_DC?.trim() || 'in').toLowerCase();
     const dc = Object.prototype.hasOwnProperty.call(ZOHO_REGIONS, rawDc) ? rawDc : 'in';
-    const region = ZOHO_REGIONS[dc]!;
     const requiredKeys = ['ZOHO_ORG_ID', 'ZOHO_CLIENT_ID', 'ZOHO_CLIENT_SECRET', 'ZOHO_REFRESH_TOKEN'];
     const missingKeys = requiredKeys.filter((k) => !isEnvSet(k));
     const mode: 'live' | 'practice' = rawMode === 'live' || (!explicitPractice && missingKeys.length === 0) ? 'live' : 'practice';
@@ -742,7 +921,7 @@ export function createBusinessOsRouter(): express.Router {
         currencyCode: null,
         country: null,
         timeZone: null,
-        message: `Add ${missingKeys.join(', ')} in server Secrets to connect live Zoho Books. No other keys are needed.`,
+        message: `Add ${missingKeys.join(', ')} or sign in with your Zoho keys to connect live Zoho Books.`,
         testedAt: new Date().toISOString(),
       };
     }
@@ -769,157 +948,20 @@ export function createBusinessOsRouter(): express.Router {
       return lastZohoProbe;
     }
 
-    const tokenUrl = `https://${region.accounts}/oauth/v2/token`;
-    try {
-      const body = new URLSearchParams({
-        refresh_token: process.env.ZOHO_REFRESH_TOKEN!.trim(),
-        client_id: process.env.ZOHO_CLIENT_ID!.trim(),
-        client_secret: process.env.ZOHO_CLIENT_SECRET!.trim(),
-        grant_type: 'refresh_token',
-      });
-
-      const response = await fetch(tokenUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: body.toString(),
-        signal: AbortSignal.timeout(6000),
-      });
-
-      const payload = (await response.json().catch(() => ({}))) as { access_token?: string; error?: string };
-      if (!response.ok || !payload.access_token) {
-        const errCode = payload.error || `http_${response.status}`;
-        const failed: ZohoProbeResult = {
-          ok: true,
-          connected: false,
-          mode,
-          dc,
-          missingKeys: [],
-          errorCode: errCode,
-          organizationMatched: false,
-          organizationName: null,
-          currencyCode: null,
-          country: null,
-          timeZone: null,
-          message: describeZohoOauthError(errCode, dc),
-          testedAt: new Date().toISOString(),
-        };
-        lastZohoProbe = failed;
-        lastZohoProbeAt = Date.now();
-        return failed;
-      }
-
-      // Access token stays strictly local in memory; fetch non-sensitive organization metadata only.
-      const orgId = process.env.ZOHO_ORG_ID!.trim();
-      const orgUrl = `https://${region.api}/books/v3/organizations`;
-      let orgRes: globalThis.Response | null = null;
-      try {
-        orgRes = await fetch(orgUrl, {
-          method: 'GET',
-          headers: { Authorization: `Zoho-oauthtoken ${payload.access_token}` },
-          signal: AbortSignal.timeout(6000),
-        });
-      } catch {
-        orgRes = null;
-      }
-
-      if (!orgRes) {
-        const partial: ZohoProbeResult = {
-          ok: true,
-          connected: true,
-          mode,
-          dc,
-          missingKeys: [],
-          errorCode: null,
-          organizationMatched: false,
-          organizationName: null,
-          currencyCode: null,
-          country: null,
-          timeZone: null,
-          message: `Zoho OAuth token exchange succeeded on ${region.accounts}, but organization lookup timed out.`,
-          testedAt: new Date().toISOString(),
-        };
-        lastZohoProbe = partial;
-        lastZohoProbeAt = Date.now();
-        return partial;
-      }
-
-      const orgPayload = (await orgRes.json().catch(() => ({}))) as {
-        code?: number;
-        message?: string;
-        organizations?: Array<{
-          organization_id?: string | number;
-          name?: string;
-          currency_code?: string;
-          country?: string;
-          time_zone?: string;
-        }>;
-      };
-
-      const orgList = Array.isArray(orgPayload.organizations) ? orgPayload.organizations : [];
-      const matched = orgList.find((o) => String(o?.organization_id ?? '') === orgId);
-
-      if (!matched) {
-        const mismatch: ZohoProbeResult = {
-          ok: true,
-          connected: false,
-          mode,
-          dc,
-          missingKeys: [],
-          errorCode: orgRes.ok ? 'org_mismatch' : `books_http_${orgRes.status}`,
-          organizationMatched: false,
-          organizationName: null,
-          currencyCode: null,
-          country: null,
-          timeZone: null,
-          message: orgRes.ok
-            ? `OAuth succeeded, but ZOHO_ORG_ID did not match any of the ${orgList.length} organization(s) returned by Zoho Books. Verify your Organization ID in Zoho Books → Settings → Organization.`
-            : `OAuth succeeded, but Zoho Books rejected the organization read (${orgPayload.message || `HTTP ${orgRes.status}`}). Ensure your refresh token includes ZohoBooks.fullaccess.READ or ZohoBooks.fullaccess.all scope.`,
-          testedAt: new Date().toISOString(),
-        };
-        lastZohoProbe = mismatch;
-        lastZohoProbeAt = Date.now();
-        return mismatch;
-      }
-
-      const verified: ZohoProbeResult = {
-        ok: true,
-        connected: true,
-        mode,
-        dc,
-        missingKeys: [],
-        errorCode: null,
-        organizationMatched: true,
-        organizationName: matched.name?.trim() || 'Zoho Books Organization',
-        currencyCode: matched.currency_code?.trim() || null,
-        country: matched.country?.trim() || null,
-        timeZone: matched.time_zone?.trim() || null,
-        message: `Connected live to Zoho Books organization "${matched.name?.trim() || orgId}" (${matched.currency_code || 'INR'} · ${dc.toUpperCase()}).`,
-        testedAt: new Date().toISOString(),
-      };
-      lastZohoProbe = verified;
-      lastZohoProbeAt = Date.now();
-      return verified;
-    } catch {
-      const unreachable: ZohoProbeResult = {
-        ok: true,
-        connected: false,
-        mode,
-        dc,
-        missingKeys: [],
-        errorCode: 'network_error',
-        organizationMatched: false,
-        organizationName: null,
-        currencyCode: null,
-        country: null,
-        timeZone: null,
-        message: `Could not reach ${region.accounts} within timeout. Check server network access and ZOHO_DC.`,
-        testedAt: new Date().toISOString(),
-      };
-      lastZohoProbe = unreachable;
-      lastZohoProbeAt = Date.now();
-      return unreachable;
-    }
+    const result = await verifyZohoCredentials({
+      organizationId: process.env.ZOHO_ORG_ID!.trim(),
+      clientId: process.env.ZOHO_CLIENT_ID!.trim(),
+      clientSecret: process.env.ZOHO_CLIENT_SECRET!.trim(),
+      refreshToken: process.env.ZOHO_REFRESH_TOKEN!.trim(),
+      dc,
+      mode,
+    });
+    lastZohoProbe = result;
+    lastZohoProbeAt = Date.now();
+    return result;
   };
+
+
 
   // -------------------------------------------------------------------------
   // Live Production Readiness Diagnostics (/readiness)
@@ -947,7 +989,9 @@ export function createBusinessOsRouter(): express.Router {
     }
 
     const firebaseReady = existsSync(resolve(process.cwd(), 'firebase-applet-config.json'));
-    const aiKeyPresent = isEnvSet('GEMINI_API_KEY') || isEnvSet('GOOGLE_AI_API_KEY');
+    const geminiKeyCount = getProviderKeys(GEMINI_SPEC).length;
+    const routingSnapshot = getPublicRoutingSnapshot();
+    const aiKeyPresent = geminiKeyCount > 0 || routingSnapshot.enabledLiveCount > 0;
     const mapsKeyPresent = Boolean(
       (process.env.VITE_GOOGLE_MAPS_API_KEY || process.env.GOOGLE_MAPS_API_KEY)?.trim(),
     );
@@ -982,7 +1026,11 @@ export function createBusinessOsRouter(): express.Router {
         status: aiKeyPresent ? 'ready' : 'configured',
         weight: 18,
         detail: aiKeyPresent
-          ? 'Gemini server proxy active (shared with Flux) with deterministic fallback'
+          ? geminiKeyCount > 1
+            ? `Gemini server proxy active (${geminiKeyCount} keys in failover rotation) with deterministic fallback`
+            : geminiKeyCount === 1
+              ? 'Gemini server proxy active (shared with Flux) with deterministic fallback'
+              : `${routingSnapshot.enabledLiveCount} live AI provider(s) active with deterministic fallback`
           : 'Deterministic BI & meeting extractor active; add any AI agent key in Secrets for live LLM prose',
       },
       {
@@ -1111,9 +1159,23 @@ export function createBusinessOsRouter(): express.Router {
         description:
           'Add one or more AI agent API keys to unlock live Flux multi-agent routing, search, and reasoning. Zero keys still runs safe deterministic fallback mode.',
         variables: [
-          makeVar('GEMINI_API_KEY', {
-            description: 'Google Gemini API key — also powers Flux Google AI automatically',
-          }),
+          (() => {
+            const geminiCount = getProviderKeys(GEMINI_SPEC).length;
+            return {
+              key: 'GEMINI_API_KEY',
+              configured: geminiCount > 0,
+              required: false,
+              sensitive: true,
+              description:
+                'Google Gemini API key (supports failover via GEMINI_API_KEY_2..4 or comma-separated GEMINI_API_KEYS)',
+              summary:
+                geminiCount > 1
+                  ? `${geminiCount} keys set (auto-failover)`
+                  : geminiCount === 1
+                    ? 'Set in server env'
+                    : 'Not set (optional)',
+            };
+          })(),
           makeVar('OPENAI_API_KEY', { description: 'OpenAI API key (GPT & o-series agents)' }),
           makeVar('ANTHROPIC_API_KEY', { description: 'Anthropic API key (Claude agents)' }),
           makeVar('XAI_API_KEY', { description: 'xAI API key (Grok agents · api.x.ai)' }),
@@ -1162,8 +1224,9 @@ export function createBusinessOsRouter(): express.Router {
     const allVars = sections.flatMap((s) => s.variables);
     const zohoRequiredKeys = ['ZOHO_ORG_ID', 'ZOHO_CLIENT_ID', 'ZOHO_CLIENT_SECRET', 'ZOHO_REFRESH_TOKEN'];
     const zohoRequiredConfigured = zohoRequiredKeys.filter((k) => isEnvSet(k)).length;
-    const aiKeyNames = sections.find((s) => s.id === 'ai-providers')!.variables.map((v) => v.key);
-    const aiProvidersConfigured = aiKeyNames.filter((k) => isEnvSet(k)).length;
+    const aiProvidersConfigured = sections
+      .find((s) => s.id === 'ai-providers')!
+      .variables.filter((v) => v.configured).length;
 
     const variables = sections.find((s) => s.id === 'zoho')!.variables;
     const allRequiredLiveSet = zohoMode === 'live' && allFourZohoPresent;
@@ -1172,6 +1235,7 @@ export function createBusinessOsRouter(): express.Router {
       ok: true,
       zohoMode,
       zohoDc,
+      runtimeZohoConnected,
       allRequiredLiveSet,
       zohoConnection,
       variables,
@@ -1196,6 +1260,159 @@ export function createBusinessOsRouter(): express.Router {
   router.post('/secrets/test-zoho', async (_req: Request, res: Response) => {
     const result = await probeZohoBooksConnection(true);
     res.json(result);
+  });
+
+  const zohoConnectSchema = z.object({
+    organizationId: z.string().trim().min(3).max(64),
+    clientId: z.string().trim().min(8).max(200),
+    clientSecret: z.string().trim().min(8).max(300),
+    refreshToken: z.string().trim().min(12).max(512),
+    dc: z.enum(['in', 'com', 'eu', 'au', 'ca', 'jp', 'uk', 'sa']).default('in'),
+    enableWrites: z.boolean().optional().default(false),
+  });
+
+  // In-app Zoho Books sign-in: verifies credentials directly with Zoho, activates them in server memory only,
+  // refreshes the live proxy client, and mints a short-lived workspace session cookie/token.
+  router.post('/secrets/connect-zoho', async (req: Request, res: Response) => {
+    if (!checkConnectRateLimit(req)) {
+      res.status(429).json({
+        ok: false,
+        connected: false,
+        errorCode: 'rate_limited',
+        message: 'Too many Zoho verification attempts. Wait a minute and try again.',
+      });
+      return;
+    }
+
+    const parsed = zohoConnectSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({
+        ok: false,
+        connected: false,
+        errorCode: 'invalid_input',
+        message: 'Enter a valid Zoho Organization ID, Client ID, Client Secret, and Refresh Token.',
+      });
+      return;
+    }
+
+    const { organizationId, clientId, clientSecret, refreshToken, dc, enableWrites } = parsed.data;
+    const verification = await verifyZohoCredentials({
+      organizationId,
+      clientId,
+      clientSecret,
+      refreshToken,
+      dc,
+      mode: 'live',
+    });
+
+    if (!verification.connected || !verification.organizationMatched) {
+      res.status(400).json({
+        ok: false,
+        ...verification,
+      });
+      return;
+    }
+
+    // Store strictly in server process memory — never persisted to plaintext files or echoed back.
+    process.env.ZOHO_ORG_ID = organizationId;
+    process.env.ZOHO_CLIENT_ID = clientId;
+    process.env.ZOHO_CLIENT_SECRET = clientSecret;
+    process.env.ZOHO_REFRESH_TOKEN = refreshToken;
+    process.env.ZOHO_DC = dc;
+    process.env.ZOHO_MODE = 'live';
+    process.env.ZOHO_WRITE_ENABLED = enableWrites ? 'true' : 'false';
+    runtimeZohoConnected = true;
+    lastZohoProbe = verification;
+    lastZohoProbeAt = Date.now();
+
+    try {
+      await options.onZohoConfigChanged?.();
+    } catch {
+      res.status(500).json({
+        ok: false,
+        connected: false,
+        errorCode: 'runtime_sync_failed',
+        message: 'Zoho credentials verified, but the live proxy could not reload. Please retry.',
+      });
+      return;
+    }
+
+    let sessionData: unknown = null;
+    if (options.openGatewaySession) {
+      try {
+        const sessionRes = await options.openGatewaySession();
+        if (sessionRes.setCookies.length > 0) {
+          res.setHeader('Set-Cookie', sessionRes.setCookies);
+        }
+        const payload = sessionRes.payload as { data?: unknown } | null;
+        if (sessionRes.status >= 200 && sessionRes.status < 300 && payload?.data) {
+          sessionData = payload.data;
+        }
+      } catch {
+        /* Still allow runtime connection state to remain valid */
+      }
+    }
+
+    res.json({
+      ok: true,
+      connected: true,
+      mode: 'live',
+      runtimeConnected: true,
+      writeEnabled: Boolean(enableWrites),
+      dc: verification.dc,
+      organizationMatched: true,
+      organizationName: verification.organizationName,
+      currencyCode: verification.currencyCode,
+      country: verification.country,
+      timeZone: verification.timeZone,
+      message: verification.message,
+      testedAt: verification.testedAt,
+      data: sessionData,
+    });
+  });
+
+  // Disconnect runtime-entered Zoho credentials and return server proxy to practice mode.
+  router.post('/secrets/disconnect-zoho', async (req: Request, res: Response) => {
+    const originHeader = String(req.headers.origin || '').trim();
+    const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '').trim();
+    const hasBearer = String(req.headers.authorization || '').startsWith('Bearer ');
+    if (originHeader && hostHeader) {
+      try {
+        const originHost = new URL(originHeader).host;
+        if (originHost !== hostHeader && !hasBearer) {
+          res.status(403).json({ ok: false, error: 'Cross-origin request rejected.' });
+          return;
+        }
+      } catch {
+        if (!hasBearer) {
+          res.status(403).json({ ok: false, error: 'Invalid Origin header.' });
+          return;
+        }
+      }
+    }
+
+    if (!runtimeZohoConnected && !hasBearer) {
+      res.status(400).json({ ok: false, error: 'No in-app Zoho key session is currently active.' });
+      return;
+    }
+
+    delete process.env.ZOHO_ORG_ID;
+    delete process.env.ZOHO_CLIENT_ID;
+    delete process.env.ZOHO_CLIENT_SECRET;
+    delete process.env.ZOHO_REFRESH_TOKEN;
+    process.env.ZOHO_MODE = 'mock';
+    process.env.ZOHO_WRITE_ENABLED = 'false';
+    runtimeZohoConnected = false;
+    lastZohoProbe = null;
+    lastZohoProbeAt = 0;
+
+    try {
+      await options.onZohoConfigChanged?.();
+    } catch {
+      /* keep cleared state */
+    }
+
+    res.json({ ok: true, connected: false, mode: 'practice', message: 'In-app Zoho keys cleared from server memory.' });
   });
 
   // Safe server-side AI provider key probes (zero-cost /models auth check; never returns secrets)

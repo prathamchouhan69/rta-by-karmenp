@@ -36,7 +36,7 @@ Staff use API clients and integrations to review and work with customer/vendor r
 
 ## Brand Commitments
 
-The product name is KARM OS / RTA by KARM.
+The product name is KARM OS / ṚTA by KARM.
 
 ## Evidence on Hand
 

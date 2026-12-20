@@ -4,7 +4,6 @@ import {
   ArrowUp,
   BrainCircuit,
   Camera,
-  ChevronDown,
   Database,
   Eraser,
   ExternalLink,
@@ -21,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../auth';
 import { api } from '../api';
+import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
 import {
   Avatar,
@@ -30,7 +30,6 @@ import {
   Panel,
   ScoreDial,
   SectionHead,
-  Tabs,
   toneVar,
 } from '../ui';
 import { cx, timeStamp } from '../format';
@@ -46,6 +45,7 @@ import { AdvisoryBoardPanel } from '../components/flux/AdvisoryBoardPanel';
 import { FluxOpsToolsPanel } from '../components/flux/FluxOpsToolsPanel';
 import { BriefingAuditPanel } from '../components/flux/BriefingAuditPanel';
 import { DailyBusinessCopilotPanel } from '../components/flux/DailyBusinessCopilotPanel';
+import { FluxMiniRail, buildFluxRailGroups } from '../components/flux/FluxMiniRail';
 import { KarmParticleLoader } from '../../motion/KarmParticleLoader';
 import {
   calculateLandedCost,
@@ -100,13 +100,38 @@ const SOURCING_SUB_TABS: SourcingSubTab[] = ['search', 'enquiries', 'database', 
 
 export const FluxScreen: React.FC = () => {
   const { authMethod } = useAuth();
+  const { route, setSub } = useRouter();
   const { snapshot, live, messages, asking, askFlux, clearConversation, source, notify } = useWorkspace();
 
   const isServerBacked = authMethod === 'setup_code' || (authMethod === 'google' && Boolean(api.readToken()));
 
-  const [activeTab, setActiveTab] = useState<FluxTab>('copilot');
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const resolveRouteSub = (sub: string | null): FluxTab => {
+    const valid: FluxTab[] = [
+      'copilot', 'chat', 'board', 'ops-tools', 'briefing-audit', 'ai-lab', 'maps-search',
+      'overview', 'bi', 'plans', 'sales', 'research', 'outreach', 'meetings', 'reviews',
+      'search', 'enquiries', 'database', 'suppliers', 'dashboard',
+    ];
+    if (sub === 'sourcing') return 'search';
+    if (sub && valid.includes(sub as FluxTab)) return sub as FluxTab;
+    return 'copilot';
+  };
+
+  const [activeTab, setActiveTabState] = useState<FluxTab>(() => resolveRouteSub(route.sub));
   const [lastSourcingTab, setLastSourcingTab] = useState<SourcingSubTab>('search');
+  const setActiveTab = useCallback(
+    (next: FluxTab) => {
+      setActiveTabState(next);
+      setSub(next === 'copilot' ? null : next);
+    },
+    [setSub],
+  );
+
+  useEffect(() => {
+    if (route.key === 'flux' || route.key === 'agent') {
+      const target = resolveRouteSub(route.sub);
+      setActiveTabState(target);
+    }
+  }, [route.key, route.sub]);
   const [draft, setDraft] = useState('');
   const [chatPhoto, setChatPhoto] = useState<{
     imageBase64: string;
@@ -920,31 +945,8 @@ export const FluxScreen: React.FC = () => {
 
   const isCommandTab = COMMAND_CENTER_SECTIONS.includes(activeTab as CommandCenterSection);
   const isSourcingTab = SOURCING_SUB_TABS.includes(activeTab as SourcingSubTab);
-  const topActiveId = isSourcingTab ? 'sourcing' : activeTab;
-
-  const primaryTabItems = [
-    { id: 'copilot', label: 'Daily Copilot' },
-    { id: 'chat', label: 'Flux Chat' },
-    { id: 'sourcing', label: 'Sourcing', count: overview.enquiries.length },
-    { id: 'overview', label: 'Command Centre' },
-  ];
-
-  const moreToolItems: Array<{ id: FluxTab; label: string; badge?: string }> = [
-    { id: 'bi', label: 'BI & Forecast' },
-    { id: 'plans', label: 'Plans' },
-    { id: 'sales', label: 'Sales' },
-    { id: 'research', label: 'Research' },
-    { id: 'outreach', label: 'Outreach Studio' },
-    { id: 'meetings', label: 'Meetings & AI' },
-    { id: 'reviews', label: 'Reviews & Memory' },
-    { id: 'board', label: 'Advisory Board', badge: '12' },
-    { id: 'ops-tools', label: 'GST & Fuel Ops Tools' },
-    { id: 'briefing-audit', label: 'Briefing & Audit' },
-    { id: 'ai-lab', label: 'AI Research Lab' },
-    { id: 'maps-search', label: 'Maps & Search' },
-  ];
-
-  const activeMoreItem = moreToolItems.find((item) => item.id === activeTab) ?? null;
+  const railActiveId = isSourcingTab ? 'sourcing' : isCommandTab && activeTab !== 'outreach' ? 'overview' : activeTab;
+  const railGroups = buildFluxRailGroups(overview.enquiries.length);
 
   const sourcingSubItems = [
     { id: 'search', label: 'Product & Image Search' },
@@ -953,6 +955,14 @@ export const FluxScreen: React.FC = () => {
     { id: 'suppliers', label: 'Suppliers & Docs', count: overview.suppliers.length },
     { id: 'dashboard', label: 'Sourcing Dashboard', count: overview.metrics.followUpsDue },
   ];
+
+  const handleRailSelect = (id: string) => {
+    if (id === 'sourcing') {
+      setActiveTab(lastSourcingTab);
+    } else {
+      setActiveTab(id as FluxTab);
+    }
+  };
 
   return (
     <div className="space-y-5 xl:space-y-6">
@@ -963,7 +973,7 @@ export const FluxScreen: React.FC = () => {
             Plan deeply. Execute daily. <em>Adapt automatically.</em>
           </>
         }
-        description="Your daily Zoho copilot, bill scanner, GST follow-up drafter, live chat, and India material sourcing — with 12 advanced tools tucked cleanly under More."
+        description="Daily Zoho copilot, bill scanner, GST reminders, 12-role Advisory Board, sourcing, ops calculators, and audit trail — organized in one calm rail."
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             {isSourcingTab ? (
@@ -988,78 +998,9 @@ export const FluxScreen: React.FC = () => {
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 max-w-full overflow-x-auto">
-          <Tabs
-            items={primaryTabItems}
-            active={activeMoreItem ? '' : topActiveId}
-            onChange={(id) => {
-              setMoreMenuOpen(false);
-              if (id === 'sourcing') {
-                setActiveTab(lastSourcingTab);
-              } else {
-                setActiveTab(id as FluxTab);
-              }
-            }}
-          />
-        </div>
-        <div
-          className="relative"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setMoreMenuOpen(false);
-          }}
-        >
-          <Button
-            size="sm"
-            variant={activeMoreItem ? 'primary' : 'default'}
-            onClick={() => setMoreMenuOpen((open) => !open)}
-            aria-expanded={moreMenuOpen}
-            aria-haspopup="menu"
-          >
-            {activeMoreItem ? activeMoreItem.label : 'More Tools'}
-            <ChevronDown size={13} className={moreMenuOpen ? 'rotate-180 transition-transform' : 'transition-transform'} />
-          </Button>
-          {moreMenuOpen ? (
-            <>
-              <div
-                aria-hidden="true"
-                className="fixed inset-0 z-30"
-                onClick={() => setMoreMenuOpen(false)}
-              />
-              <div
-                role="menu"
-                className="absolute left-0 sm:left-auto sm:right-0 top-full z-40 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] p-1.5 shadow-2xl"
-              >
-                {moreToolItems.map((item) => (
-                  <button
-                    key={item.id}
-                    role="menuitem"
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(item.id);
-                      setMoreMenuOpen(false);
-                    }}
-                    className={cx(
-                      'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[12.5px] transition-colors',
-                      activeTab === item.id
-                        ? 'bg-[var(--k-cyan)]/15 text-[var(--k-cyan)] font-semibold'
-                        : 'text-[var(--k-t2)] hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)]',
-                    )}
-                  >
-                    <span>{item.label}</span>
-                    {item.badge ? (
-                      <span className="k-mono text-[10px] rounded-md border border-[var(--k-line)] px-1.5 py-0.5 text-[var(--k-t3)]">
-                        {item.badge}
-                      </span>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : null}
-        </div>
-      </div>
-
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[216px_1fr] xl:items-start">
+        <FluxMiniRail groups={railGroups} activeId={railActiveId} onSelect={handleRailSelect} />
+        <div className="min-w-0 space-y-4">
       {isSourcingTab ? (
         <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--k-line)] pb-2.5">
           {sourcingSubItems.map((sub) => (
@@ -1557,6 +1498,8 @@ export const FluxScreen: React.FC = () => {
           }}
         />
       ) : null}
+        </div>
+      </div>
     </div>
   );
 };

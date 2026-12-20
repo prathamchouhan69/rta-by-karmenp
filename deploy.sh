@@ -1,5 +1,5 @@
 #!/bin/bash
-# RTA by KARM - Production Deployment Script
+# ṚTA by KARM - Production Deployment Script
 # Usage: ./deploy.sh [docker|pm2] [build|start|stop|restart|logs]
 
 set -euo pipefail
@@ -118,7 +118,7 @@ deploy_pm2() {
 }
 
 # Main
-log_info "RTA by KARM - Production Deploy"
+log_info "ṚTA by KARM - Production Deploy"
 log_info "Mode: $DEPLOY_MODE | Action: $ACTION"
 
 check_env_files

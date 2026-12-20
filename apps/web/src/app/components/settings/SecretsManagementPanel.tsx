@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { Button, Chip, Panel, SectionHead } from '../../ui';
 import { cx } from '../../format';
+import { useAuth } from '../../auth';
+import { ZohoCredentialsModal } from './ZohoCredentialsModal';
 
 export interface SecretVarStatus {
   key: string;
@@ -72,6 +74,7 @@ export interface SecretsStatusPayload {
   ok?: boolean;
   zohoMode: string;
   zohoDc?: string;
+  runtimeZohoConnected?: boolean;
   allRequiredLiveSet: boolean;
   zohoConnection?: ZohoTestResult;
   variables: SecretVarStatus[];
@@ -89,11 +92,14 @@ const SECTION_ICONS: Record<string, LucideIcon> = {
 export const SecretsManagementPanel: React.FC<{
   notify: (message: string, tone?: 'success' | 'warning' | 'info') => void;
 }> = ({ notify }) => {
+  const { disconnectZohoKeys } = useAuth();
   const [status, setStatus] = useState<SecretsStatusPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<ZohoTestResult | null>(null);
   const [testingAi, setTestingAi] = useState(false);
+  const [zohoModalOpen, setZohoModalOpen] = useState(false);
+  const [disconnectingZoho, setDisconnectingZoho] = useState(false);
   const [pingingIds, setPingingIds] = useState<Record<string, boolean>>({});
   const [providerHealthById, setProviderHealthById] = useState<
     Record<
@@ -275,6 +281,20 @@ export const SecretsManagementPanel: React.FC<{
       notify('Could not reach the server to test Zoho OAuth readiness.', 'warning');
     } finally {
       setTesting(false);
+    }
+  };
+
+  const handleDisconnectZohoKeys = async () => {
+    setDisconnectingZoho(true);
+    try {
+      await disconnectZohoKeys();
+      setTestResult(null);
+      notify('In-app Zoho keys cleared from server memory.', 'info');
+      await loadStatus();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not clear in-app Zoho keys.', 'warning');
+    } finally {
+      setDisconnectingZoho(false);
     }
   };
 
@@ -537,18 +557,39 @@ export const SecretsManagementPanel: React.FC<{
           </div>
         ) : null}
 
-        <div
-          className="mt-4 flex items-start gap-2.5 rounded-xl border px-3.5 py-3"
-          style={{
-            borderColor: 'color-mix(in srgb, var(--k-cyan) 28%, transparent)',
-            background: 'color-mix(in srgb, var(--k-cyan) 9%, transparent)',
-          }}
-        >
-          <ShieldCheck size={15} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
-          <div className="min-w-0 text-[11.5px] leading-relaxed text-[var(--k-t2)]">
-            <span className="font-semibold text-[var(--k-t1)]">Server-only &amp; zero extra setup:</span>{' '}
-            Secret values are never entered in browser fields or returned to the client. Paste only your 4 Zoho codes (and optional AI keys) in{' '}
-            <span className="font-semibold text-[var(--k-t1)]">AI Studio → Settings → Secrets</span> or your server <span className="k-mono">.env</span>.
+        <div className="mt-4 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <ShieldCheck size={16} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
+              <div className="min-w-0">
+                <div className="text-[12.5px] font-semibold text-[var(--k-t1)]">
+                  Connect Zoho Books inside the app
+                </div>
+                <div className="mt-0.5 text-[11.5px] leading-relaxed text-[var(--k-t3)]">
+                  Paste your 4 Zoho Books codes below to sign in live without editing server env files. Held in server memory only—never saved in browser storage or returned back.
+                </div>
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {status?.runtimeZohoConnected ? (
+                <Button
+                  size="sm"
+                  onClick={() => void handleDisconnectZohoKeys()}
+                  disabled={disconnectingZoho}
+                >
+                  {disconnectingZoho ? 'Clearing…' : 'Disconnect keys'}
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
+                variant="primary"
+                data-testid="open-zoho-credentials-modal"
+                onClick={() => setZohoModalOpen(true)}
+              >
+                <KeyRound size={12} />
+                {activeZoho?.connected ? 'Update Zoho keys' : 'Configure Zoho keys'}
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -947,6 +988,26 @@ export const SecretsManagementPanel: React.FC<{
           </li>
         </ol>
       </Panel>
+
+      <ZohoCredentialsModal
+        open={zohoModalOpen}
+        onClose={() => setZohoModalOpen(false)}
+        notify={notify}
+        connected={Boolean(activeZoho?.connected)}
+        runtimeConnected={Boolean(status?.runtimeZohoConnected)}
+        organizationName={activeZoho?.organizationName ?? null}
+        currencyCode={activeZoho?.currencyCode ?? null}
+        country={activeZoho?.country ?? null}
+        defaultDc={activeDc}
+        onConnected={async () => {
+          setTestResult(null);
+          await loadStatus();
+        }}
+        onDisconnected={async () => {
+          setTestResult(null);
+          await loadStatus();
+        }}
+      />
     </div>
   );
 };

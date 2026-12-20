@@ -80,7 +80,7 @@ test('health automations: hydration, medicine and sleep reminders', () => {
 
 test('meeting assistant: extracts actions, decisions and dates', () => {
   const r = structureMeeting({
-    text: '2026-11-04\n- Action: order steel by Friday\n- Decision: use supplier B\nAttendees: Rta, Karm',
+    text: '2026-11-04\n- Action: order steel by Friday\n- Decision: use supplier B\nAttendees: Ṛta, Karm',
     title: 'Weekly ops',
     owner: 'rta',
     due: '2026-11-10',

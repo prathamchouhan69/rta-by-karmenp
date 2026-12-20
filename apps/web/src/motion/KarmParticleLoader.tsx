@@ -22,9 +22,9 @@ interface OrbitalParticle {
 }
 
 const TONE_PALETTE: Record<'cyan' | 'violet' | 'amber', readonly [string, string, string, string]> = {
-  cyan: ['#22d3ee', '#fbbf68', '#818cf8', '#a78bfa'],
-  violet: ['#a78bfa', '#22d3ee', '#fbbf68', '#c4b5fd'],
-  amber: ['#fbbf68', '#f59e0b', '#22d3ee', '#a78bfa'],
+  cyan: ['#38e8ff', '#00b8d4', '#a78bfa', '#f2f2f7'],
+  violet: ['#a78bfa', '#7c3aed', '#38e8ff', '#d8b4fe'],
+  amber: ['#fbbf68', '#38e8ff', '#a78bfa', '#f3ead9'],
 };
 
 function karmKnotPoint(ribbon: number, angle: number, r: number, tNorm: number): { x: number; y: number; z: number } {
@@ -119,13 +119,13 @@ export const KarmParticleLoader: React.FC<KarmParticleLoaderProps> = ({
       const coreGlow = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, size * 0.48);
       if (tone === 'amber') {
         coreGlow.addColorStop(0, 'rgba(251, 191, 104, 0.28)');
-        coreGlow.addColorStop(0.55, 'rgba(34, 211, 238, 0.08)');
+        coreGlow.addColorStop(0.55, 'rgba(56, 232, 255, 0.1)');
       } else if (tone === 'violet') {
-        coreGlow.addColorStop(0, 'rgba(167, 139, 250, 0.28)');
-        coreGlow.addColorStop(0.55, 'rgba(251, 191, 104, 0.08)');
+        coreGlow.addColorStop(0, 'rgba(167, 139, 250, 0.3)');
+        coreGlow.addColorStop(0.55, 'rgba(56, 232, 255, 0.1)');
       } else {
-        coreGlow.addColorStop(0, 'rgba(34, 211, 238, 0.28)');
-        coreGlow.addColorStop(0.55, 'rgba(251, 191, 104, 0.08)');
+        coreGlow.addColorStop(0, 'rgba(56, 232, 255, 0.3)');
+        coreGlow.addColorStop(0.55, 'rgba(167, 139, 250, 0.12)');
       }
       coreGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = coreGlow;

@@ -1,7 +1,7 @@
 # Production Deployment & Remote Access Guide
 
 ## Architecture Overview
-RTA by KARM runs as a unified Express + Vite/static frontend server (`server.ts`) bound to `0.0.0.0:3000`, backed by the KARM Gateway (`127.0.0.1:8787`), Flux Intelligence Engine (`127.0.0.1:8788`), and PostgreSQL (`src/db`).
+ṚTA by KARM runs as a unified Express + Vite/static frontend server (`server.ts`) bound to `0.0.0.0:3000`, backed by the KARM Gateway (`127.0.0.1:8787`), Flux Intelligence Engine (`127.0.0.1:8788`), and PostgreSQL (`src/db`).
 
 - Health endpoints:
   - `GET /healthz` — fast application liveness probe with uptime.

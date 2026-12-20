@@ -1,4 +1,4 @@
-# Multi-stage hardened production container for RTA by KARM
+# Multi-stage hardened production container for ṚTA by KARM
 FROM node:22-alpine AS builder
 
 WORKDIR /app

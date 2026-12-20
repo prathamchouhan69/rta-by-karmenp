@@ -1,4 +1,4 @@
-name: RTA by KARM - CI/CD Pipeline
+name: ṚTA by KARM - CI/CD Pipeline
 
 on:
   push:
@@ -386,7 +386,7 @@ jobs:
         if: failure()
         run: |
           echo "Pipeline failed! Sending notification..."
-          # curl -X POST ${{ secrets.SLACK_WEBHOOK }} -d '{"text": "RTA by KARM pipeline failed"}'
+          # curl -X POST ${{ secrets.SLACK_WEBHOOK }} -d '{"text": "ṚTA by KARM pipeline failed"}'
         env:
           SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
 
@@ -401,5 +401,5 @@ jobs:
     steps:
       - name: Pipeline completed
         run: |
-          echo "RTA by KARM CI/CD Pipeline completed"
+          echo "ṚTA by KARM CI/CD Pipeline completed"
           echo "Status: ${{ job.status }}"

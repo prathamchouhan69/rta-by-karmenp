@@ -1,5 +1,5 @@
 #!/bin/bash
-# RTA by KARM - SSL/TLS Setup with Certbot
+# ṚTA by KARM - SSL/TLS Setup with Certbot
 # Run as root on production server
 
 set -euo pipefail
