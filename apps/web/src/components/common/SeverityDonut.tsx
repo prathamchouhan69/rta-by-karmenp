@@ -206,7 +206,7 @@ export const SeverityDonut: React.FC<SeverityDonutProps> = ({
           </span>{' '}
           <button
             onClick={() => setActiveSegment(null)}
-            className="ml-2 text-cyan-400 hover:underline font-mono"
+            className="ml-2 text-blue-400 hover:underline font-mono"
             aria-label="Clear selection"
           >
             Clear

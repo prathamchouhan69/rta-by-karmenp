@@ -55,7 +55,7 @@ export const EmployeeDetail: React.FC = () => {
           </div>
           <div>
             <span className="type-label text-slate-400 block mb-1">ACTIVE WORKLOAD</span>
-            <span className="type-financial text-xl text-cyan-300">{emp.active_tasks} Tasks</span>
+            <span className="type-financial text-xl text-blue-300">{emp.active_tasks} Tasks</span>
           </div>
           <div>
             <span className="type-label text-slate-400 block mb-1">TENURE START</span>
@@ -80,7 +80,7 @@ export const EmployeeDetail: React.FC = () => {
           <div className="space-y-3 pt-3 border-t border-white/10">
             <div className="flex items-center justify-between">
               <h3 className="type-label text-slate-300">ASSIGNED OPERATIONAL TASKS ({assignedTasks.length})</h3>
-              <span className="text-xs font-mono text-cyan-400">ACTIVE QUEUE</span>
+              <span className="text-xs font-mono text-blue-400">ACTIVE QUEUE</span>
             </div>
             <div className="space-y-2">
               {assignedTasks.map(t => (

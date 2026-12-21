@@ -132,7 +132,7 @@ export const LockScreen: React.FC = () => {
           <img 
             src="/karm-logo-original.png" 
             alt="KARM OS" 
-            className="w-24 h-24 object-contain filter drop-shadow-[0_0_20px_rgba(0,242,254,0.3)]" 
+            className="w-24 h-24 object-contain filter drop-shadow-[0_0_20px_rgba(56,204,220,0.3)]" 
           />
         </div>
 
@@ -174,7 +174,7 @@ export const LockScreen: React.FC = () => {
               onChange={(e) => setUnlockCode(e.target.value)}
               onKeyDown={handleKeyDown}
               maxLength={4}
-              className="w-full text-center text-3xl font-mono tracking-widest bg-[#07090e] border-2 border-white/10 rounded-2xl px-6 py-4 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400/50 focus:ring-2 focus:ring-cyan-500/20 transition-all"
+              className="w-full text-center text-3xl font-mono tracking-widest bg-[#07090e] border-2 border-white/10 rounded-2xl px-6 py-4 text-white placeholder-slate-500 focus:outline-none focus:border-blue-400/50 focus:ring-2 focus:ring-indigo-500/20 transition-all"
               placeholder="••••"
               aria-label="Enter 4-digit passcode"
             />
@@ -200,7 +200,7 @@ export const LockScreen: React.FC = () => {
           <button
             onClick={triggerZohoLiveScan}
             disabled={isSyncing || !isOnline}
-            className="w-full px-4 py-2.5 rounded-xl bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 text-xs font-medium transition-all flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full px-4 py-2.5 rounded-xl bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-500/40 text-blue-300 text-xs font-medium transition-all flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span className="relative flex items-center">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`${isSyncing ? 'animate-spin' : ''}`}>

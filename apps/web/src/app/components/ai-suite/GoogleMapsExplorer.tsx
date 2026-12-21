@@ -121,7 +121,7 @@ const PlaceMarkerWithInfo: React.FC<PlaceMarkerProps> = ({
         <Pin
           background={selected ? '#06b6d4' : '#0f172a'}
           glyphColor={selected ? '#082f49' : '#38bdf8'}
-          borderColor={selected ? '#e0f2fe' : '#22d3ee'}
+          borderColor={selected ? '#e0f2fe' : '#38ccdc'}
         />
       </AdvancedMarker>
       {selected && marker ? (
@@ -150,7 +150,7 @@ const PlaceMarkerWithInfo: React.FC<PlaceMarkerProps> = ({
                   href={place.googleMapsURI}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-700 underline"
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 underline"
                 >
                   Google Maps <ExternalLink size={10} />
                 </a>
@@ -332,13 +332,13 @@ const MapWorkspaceInner: React.FC<MapWorkspaceInnerProps> = ({ onNotify }) => {
           const lines = first.createPolylines();
           poly = lines[0] ?? null;
           if (poly) {
-            poly.setOptions({ strokeColor: '#22d3ee', strokeOpacity: 0.92, strokeWeight: 5 });
+            poly.setOptions({ strokeColor: '#38ccdc', strokeOpacity: 0.92, strokeWeight: 5 });
             poly.setMap(map);
           }
         } else if (first.path && first.path.length > 0 && gm?.Polyline) {
           poly = new gm.Polyline({
             path: first.path,
-            strokeColor: '#22d3ee',
+            strokeColor: '#38ccdc',
             strokeOpacity: 0.92,
             strokeWeight: 5,
             map,

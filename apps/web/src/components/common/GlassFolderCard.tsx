@@ -89,8 +89,8 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
   const baseClasses = `
     relative rounded-2xl p-4 cursor-pointer transition-all
     border-2 touch-none select-none
-    focus:outline-none focus:ring-2 focus:ring-cyan-500/50 focus:ring-offset-2 focus:ring-offset-[#05070a]
-    ${depth > 0 ? 'ml-4 border-l-2 border-cyan-500/20 pl-4' : ''}
+    focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:ring-offset-2 focus:ring-offset-[#05070a]
+    ${depth > 0 ? 'ml-4 border-l-2 border-indigo-500/20 pl-4' : ''}
   `;
 
   return (
@@ -117,18 +117,18 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
         `}
         style={{
           boxShadow: isHovered && !isReducedMotion
-            ? '0 20px 40px rgba(0,242,254,0.08), 0 8px 16px rgba(0,0,0,0.3)'
+            ? '0 20px 40px rgba(56,204,220,0.08), 0 8px 16px rgba(0,0,0,0.3)'
             : '0 8px 32px rgba(0,0,0,0.3)',
           transition: isReducedMotion ? 'none' : 'box-shadow 300ms ease',
         }}
       >
         {isFolder ? (
           <>
-            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 transition-all">
+            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-blue-400 transition-all">
               {localIsOpen ? (
-                <IconFolder size={20} className="text-cyan-400" />
+                <IconFolder size={20} className="text-blue-400" />
               ) : (
-                <IconFolder size={20} className="text-cyan-400" />
+                <IconFolder size={20} className="text-blue-400" />
               )}
             </div>
             <div className="flex-1 min-w-0">

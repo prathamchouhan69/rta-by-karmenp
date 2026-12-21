@@ -28,7 +28,7 @@ export const HomeCommandCenter: React.FC = () => {
             <h1 className="type-h1 tracking-tight text-white">
               KARM COMMAND CENTER
             </h1>
-            <span className="type-label px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/40">
+            <span className="type-label px-2 py-0.5 rounded bg-indigo-950 text-blue-300 border border-indigo-500/40">
               COCKPIT ACTIVE
             </span>
           </div>
@@ -57,14 +57,14 @@ export const HomeCommandCenter: React.FC = () => {
         {/* Metric 1: Annual Run-Rate */}
         <div 
           onClick={() => navigateTo('accounting')} 
-          className="p-4 rounded-2xl bg-[#090d14]/90 border border-white/10 hover:border-cyan-400/50 cursor-pointer transition-all space-y-2 group shadow-md"
+          className="p-4 rounded-2xl bg-[#090d14]/90 border border-white/10 hover:border-blue-400/50 cursor-pointer transition-all space-y-2 group shadow-md"
           role="button"
           tabIndex={0}
           aria-label="Annual Run-rate details"
         >
           <div className="flex justify-between items-center type-label text-slate-400">
             <span>ANNUAL RUN-RATE</span>
-            <IconAccounting size={16} className="text-cyan-400 group-hover:scale-110 transition-transform" />
+            <IconAccounting size={16} className="text-blue-400 group-hover:scale-110 transition-transform" />
           </div>
           <div className="type-financial text-xl md:text-2xl text-white">
             {formatRupees(annualRunRate, true)}
@@ -78,7 +78,7 @@ export const HomeCommandCenter: React.FC = () => {
         {/* Metric 2: Net Liquidity (Cash Flow) */}
         <div 
           onClick={() => navigateTo('accounting')} 
-          className="p-4 rounded-2xl bg-[#090d14]/90 border border-white/10 hover:border-cyan-400/50 cursor-pointer transition-all space-y-2 group shadow-md"
+          className="p-4 rounded-2xl bg-[#090d14]/90 border border-white/10 hover:border-blue-400/50 cursor-pointer transition-all space-y-2 group shadow-md"
           role="button"
           tabIndex={0}
           aria-label="Net liquidity details"
@@ -89,7 +89,7 @@ export const HomeCommandCenter: React.FC = () => {
               <IconCheck size={11} state="success" /> ZOHO SYNCED
             </span>
           </div>
-          <div className="type-financial text-xl md:text-2xl text-cyan-300">
+          <div className="type-financial text-xl md:text-2xl text-blue-300">
             {formatRupees(netLiquidity, true)}
           </div>
           <div className="type-timestamp text-slate-400">

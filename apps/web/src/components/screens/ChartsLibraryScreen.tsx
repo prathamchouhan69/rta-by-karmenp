@@ -37,7 +37,7 @@ export const ChartsLibraryScreen: React.FC = () => {
           placeholder="Search 95 charts by title, data model, or workflow context..."
           value={query}
           onChange={e => setQuery(e.target.value)}
-          className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/60 border border-white/10 text-xs font-interface text-white placeholder-slate-600 outline-none focus:border-cyan-400 transition-colors"
+          className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/60 border border-white/10 text-xs font-interface text-white placeholder-slate-600 outline-none focus:border-blue-400 transition-colors"
           aria-label="Search charts library"
         />
       </div>
@@ -56,7 +56,7 @@ export const ChartsLibraryScreen: React.FC = () => {
               <span className="type-label px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-500/30">
                 Chart #{chart.num}
               </span>
-              <span className="type-timestamp text-cyan-400 font-numeric">
+              <span className="type-timestamp text-blue-400 font-numeric">
                 Ref #{chart.connected_ref}
               </span>
             </div>

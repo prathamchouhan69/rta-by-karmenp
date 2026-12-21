@@ -23,7 +23,7 @@ export const BusinessOSScreen: React.FC = () => {
       {/* Header */}
       <div className="border-b border-white/[0.08] pb-5">
         <div className="flex items-center gap-2 mb-1">
-          <span className="type-flux-technical text-cyan-400">ORGANIC-TECH ARCHITECTURE</span>
+          <span className="type-flux-technical text-blue-400">ORGANIC-TECH ARCHITECTURE</span>
           <span className="text-[10px] text-slate-500 font-mono">/</span>
           <span className="text-[10px] text-slate-400 font-mono">NEURAL CORE ACTIVE</span>
         </div>
@@ -46,13 +46,13 @@ export const BusinessOSScreen: React.FC = () => {
               <div
                 key={m.id}
                 onClick={() => navigateTo(m.id as any)}
-                className="p-5 rounded-2xl bg-[#070a0e]/95 border border-white/[0.08] hover:border-cyan-500/50 hover:bg-[#090e15] transition-all cursor-pointer group flex flex-col justify-between space-y-4"
+                className="p-5 rounded-2xl bg-[#070a0e]/95 border border-white/[0.08] hover:border-indigo-500/50 hover:bg-[#090e15] transition-all cursor-pointer group flex flex-col justify-between space-y-4"
               >
                 <div>
-                  <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 mb-3 group-hover:scale-105 transition-transform">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-blue-400 mb-3 group-hover:scale-105 transition-transform">
                     <IconComponent className="w-5 h-5" />
                   </div>
-                  <h3 className="type-body font-semibold text-white group-hover:text-cyan-300 transition-colors">
+                  <h3 className="type-body font-semibold text-white group-hover:text-blue-300 transition-colors">
                     {m.name}
                   </h3>
                   <p className="type-caption text-slate-400 mt-1 leading-relaxed">
@@ -60,7 +60,7 @@ export const BusinessOSScreen: React.FC = () => {
                   </p>
                 </div>
                 <div className="pt-3 border-t border-white/[0.04] flex items-center justify-between">
-                  <span className="type-flux-technical text-cyan-400">{m.stat}</span>
+                  <span className="type-flux-technical text-blue-400">{m.stat}</span>
                   <span className="text-[10px] font-mono text-sky-400 flex items-center gap-1">
                     <IconCheck className="w-3 h-3" /> Live
                   </span>

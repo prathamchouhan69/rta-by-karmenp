@@ -24,7 +24,7 @@ export const GatesScreen: React.FC = () => {
       {/* Header */}
       <div className="border-b border-white/10 pb-5">
         <div className="flex items-center gap-2 mb-1">
-          <span className="type-label text-cyan-400">CANONICAL SECTION 6</span>
+          <span className="type-label text-blue-400">CANONICAL SECTION 6</span>
           <span className="text-[10px] text-slate-500 font-mono">/</span>
           <span className="text-[10px] text-slate-400 font-mono">STATUTORY COMPLIANCE & APPROVALS</span>
         </div>
@@ -37,7 +37,7 @@ export const GatesScreen: React.FC = () => {
       {/* 4 Approval Gates Overview */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-[#080d16] border border-white/10 space-y-1">
-          <span className="type-label text-cyan-400 block">GATE 1 · INTERNAL SAVE</span>
+          <span className="type-label text-blue-400 block">GATE 1 · INTERNAL SAVE</span>
           <h4 className="type-h4 text-white text-xs">Schema Integrity Check</h4>
           <p className="type-timestamp text-slate-400">Validates required fields before local staging.</p>
         </div>
@@ -107,12 +107,12 @@ export const GatesScreen: React.FC = () => {
                 className={`p-4 rounded-2xl border transition-all ${
                   isApproved
                     ? 'bg-sky-950/30 border-sky-500/40 opacity-75'
-                    : 'bg-black/50 border-white/10 hover:border-cyan-400/40'
+                    : 'bg-black/50 border-white/10 hover:border-blue-400/40'
                 }`}
               >
                 <div className="flex justify-between items-start gap-2">
                   <div>
-                    <span className="text-[10px] font-mono text-cyan-400">{b.bill_number}</span>
+                    <span className="text-[10px] font-mono text-blue-400">{b.bill_number}</span>
                     <h4 className="text-sm font-semibold text-white">{b.vendor_name}</h4>
                     <span className="type-timestamp text-slate-400 block mt-0.5">{b.category}</span>
                   </div>

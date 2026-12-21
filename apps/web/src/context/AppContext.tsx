@@ -103,16 +103,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeMode);
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) {
-      const nextColor =
-        themeMode === 'studio' || themeMode === 'day'
-          ? '#eee8f5'
-          : themeMode === 'classic'
-            ? '#0a0906'
-            : '#050508';
-      metaTheme.setAttribute('content', nextColor);
-    }
+    const metaTags = document.querySelectorAll('meta[name="theme-color"]');
+    const nextColor =
+      themeMode === 'studio' || themeMode === 'day'
+        ? '#f2f5fa'
+        : themeMode === 'classic'
+          ? '#0a0906'
+          : '#0c1018';
+    metaTags.forEach((tag) => {
+      tag.setAttribute('content', nextColor);
+    });
   }, [themeMode]);
 
   const [isStarfishOpen, setIsStarfishOpen] = useState(false);
@@ -192,20 +192,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const onVisibility = () => {
       const visible = !document.hidden;
       setIsForeground(visible);
+      document.body.dataset.bgPaused = visible ? 'false' : 'true';
       if (visible && !isLocked && Date.now() - lastActivityAtRef.current >= AUTO_LOCK_MS) {
         setIsLocked(true);
       }
     };
     const onPageShow = () => {
       setIsForeground(true);
+      document.body.dataset.bgPaused = 'false';
     };
+    const onPageHide = () => {
+      setIsForeground(false);
+      document.body.dataset.bgPaused = 'true';
+    };
+    const motionMql = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const onMotionChange = (ev: MediaQueryListEvent) => setReducedMotion(ev.matches);
+    document.body.dataset.bgPaused = document.hidden ? 'true' : 'false';
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('pagehide', onPageHide);
+    motionMql?.addEventListener?.('change', onMotionChange);
 
     return () => {
       mql?.removeEventListener?.('change', onDisplayChange);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('pagehide', onPageHide);
+      motionMql?.removeEventListener?.('change', onMotionChange);
     };
   }, [isLocked]);
 
@@ -226,11 +239,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const sendLocalNotification = useCallback(async (title: string, body: string): Promise<boolean> => {
     if (typeof window === 'undefined' || !('Notification' in window)) return false;
     if (window.Notification.permission !== 'granted') return false;
+    const brandedTitle = title.includes('ṚTA by KARM') ? title : `ṚTA by KARM · ${title}`;
     try {
       if ('serviceWorker' in navigator) {
         const reg = await navigator.serviceWorker.getRegistration();
         if (reg && typeof reg.showNotification === 'function') {
-          await reg.showNotification(title, {
+          await reg.showNotification(brandedTitle, {
             body,
             icon: '/karm-icon-192.png',
             badge: '/karm-icon-192.png',
@@ -238,7 +252,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return true;
         }
       }
-      new window.Notification(title, { body, icon: '/karm-icon-192.png' });
+      new window.Notification(brandedTitle, { body, icon: '/karm-icon-192.png' });
       return true;
     } catch {
       return false;

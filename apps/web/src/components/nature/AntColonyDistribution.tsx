@@ -11,16 +11,16 @@ export const AntColonyDistribution: React.FC = () => {
   const done = tasks.filter(t => t.status === 'done').length;
 
   return (
-    <div className="p-4 rounded-2xl border border-cyan-500/30 bg-[#080c14]/90 space-y-3.5 shadow-lg">
+    <div className="p-4 rounded-2xl border border-indigo-500/30 bg-[#080c14]/90 space-y-3.5 shadow-lg">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-cyan-950/80 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
-            <IconTasks size={18} color="#00f2fe" />
+          <div className="w-9 h-9 rounded-xl bg-indigo-950/80 border border-indigo-500/40 flex items-center justify-center text-blue-400">
+            <IconTasks size={18} color="#38ccdc" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h4 className="font-display text-xs font-bold text-white tracking-wide">ANT COLONY FORAGING BALANCE</h4>
-              <span className="type-label px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/30">
+              <span className="type-label px-1.5 py-0.5 rounded bg-indigo-950 text-blue-300 border border-indigo-500/30">
                 Ref #8 Stigmergy
               </span>
             </div>
@@ -33,7 +33,7 @@ export const AntColonyDistribution: React.FC = () => {
         <button
           type="button"
           onClick={() => rebalanceTasksWithAntColony()}
-          className="px-3.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 type-button text-xs transition-all active:scale-95"
+          className="px-3.5 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-blue-300 type-button text-xs transition-all active:scale-95"
           aria-label="Rebalance team workload stigmergically"
         >
           REBALANCE WORKLOAD
@@ -47,7 +47,7 @@ export const AntColonyDistribution: React.FC = () => {
         </div>
         <div className="p-2.5 rounded-xl bg-black/40 border border-white/5">
           <span className="type-label text-slate-400 block mb-1">TRAIL ACTIVE (IN PROG)</span>
-          <span className="text-sm font-bold text-cyan-400">{inProgress}</span>
+          <span className="text-sm font-bold text-blue-400">{inProgress}</span>
         </div>
         <div className="p-2.5 rounded-xl bg-black/40 border border-white/5">
           <span className="type-label text-slate-400 block mb-1">NEST VERIFY (REVIEW)</span>

@@ -206,7 +206,7 @@ export const DashboardScreen: React.FC = () => {
                         aria-pressed={steppedLine}
                         onClick={() => setSteppedLine(true)}
                         className={`rounded-md px-2.5 py-1 text-[10.5px] font-semibold transition-colors ${
-                          steppedLine ? 'bg-[var(--k-panel-solid)] text-[var(--k-t1)]' : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]'
+                          steppedLine ? 'bg-[var(--k-panel-solid)] text-[var(--k-cyan)]' : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]'
                         }`}
                       >
                         Stepped
@@ -216,7 +216,7 @@ export const DashboardScreen: React.FC = () => {
                         aria-pressed={!steppedLine}
                         onClick={() => setSteppedLine(false)}
                         className={`rounded-md px-2.5 py-1 text-[10.5px] font-semibold transition-colors ${
-                          !steppedLine ? 'bg-[var(--k-panel-solid)] text-[var(--k-t1)]' : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]'
+                          !steppedLine ? 'bg-[var(--k-panel-solid)] text-[var(--k-cyan)]' : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]'
                         }`}
                       >
                         Smooth

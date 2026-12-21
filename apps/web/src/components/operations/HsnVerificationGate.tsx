@@ -36,8 +36,8 @@ export const HsnVerificationGate: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f2fe]" />
-            <span className="type-label text-cyan-400">STATUTORY COMPLIANCE GATEWAY</span>
+            <span className="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#38ccdc]" />
+            <span className="type-label text-blue-400">STATUTORY COMPLIANCE GATEWAY</span>
           </div>
           <h3 className="type-h3 text-white mt-1">HSN / SAC & GSTIN Verification Gate</h3>
         </div>
@@ -61,7 +61,7 @@ export const HsnVerificationGate: React.FC = () => {
                 setIsVerified(false);
               }}
               placeholder="e.g. 27AAACK1234F1Z5"
-              className="w-full bg-black/60 border border-white/10 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 font-numeric text-xs text-white uppercase outline-none"
+              className="w-full bg-black/60 border border-white/10 focus:border-blue-400 rounded-xl px-3.5 py-2.5 font-numeric text-xs text-white uppercase outline-none"
             />
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-numeric">
               {isGstinValid ? (
@@ -94,7 +94,7 @@ export const HsnVerificationGate: React.FC = () => {
                 setIsVerified(false);
               }
             }}
-            className="w-full bg-black/60 border border-white/10 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 font-numeric text-xs text-cyan-300 outline-none"
+            className="w-full bg-black/60 border border-white/10 focus:border-blue-400 rounded-xl px-3.5 py-2.5 font-numeric text-xs text-blue-300 outline-none"
           >
             {COMMON_HSN_CODES.map(h => (
               <option key={h.code} value={h.code} className="bg-[#0b0f17] text-white">
@@ -117,7 +117,7 @@ export const HsnVerificationGate: React.FC = () => {
 
         <button
           onClick={handleVerify}
-          className="type-button px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-sky-500 hover:from-cyan-400 hover:to-sky-400 text-black font-semibold text-xs transition-all active:scale-95 shadow-[0_0_15px_rgba(0,242,254,0.2)]"
+          className="type-button px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-blue-400 hover:to-sky-400 text-black font-semibold text-xs transition-all active:scale-95 shadow-[0_0_15px_rgba(56,204,220,0.2)]"
         >
           Confirm HSN & Lock for Invoice
         </button>

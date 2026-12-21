@@ -93,7 +93,7 @@ export const FuelTripMarginCalculator: React.FC = () => {
               type="number"
               value={freightTariff}
               onChange={(e) => setFreightTariff(Number(e.target.value))}
-              className="w-full bg-transparent text-cyan-300 font-bold text-sm outline-none"
+              className="w-full bg-transparent text-blue-300 font-bold text-sm outline-none"
             />
           </div>
         </div>

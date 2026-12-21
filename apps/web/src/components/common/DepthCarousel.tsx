@@ -118,7 +118,7 @@ export const DepthCarousel: React.FC<DepthCarouselProps> = ({
             <button
               key={item.id}
               onClick={() => handleSelect(index)}
-              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 transition-all duration-500 ease-out focus:outline-none focus:ring-2 focus:ring-cyan-500/50 focus:ring-offset-2 focus:ring-offset-[#05070a]"
+              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 transition-all duration-500 ease-out focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:ring-offset-2 focus:ring-offset-[#05070a]"
               style={{
                 transform: `
                   translateZ(${z}px)
@@ -140,7 +140,7 @@ export const DepthCarousel: React.FC<DepthCarouselProps> = ({
                 className="rounded-2xl p-6 bg-gradient-to-br from-white/10 via-white/5 to-white/2 border border-white/10 backdrop-blur-xl shadow-2xl min-w-[280px] max-w-[360px]"
                 style={{
                   boxShadow: isSelected
-                    ? '0 25px 50px rgba(0,242,254,0.15), 0 0 60px rgba(0,242,254,0.1)'
+                    ? '0 25px 50px rgba(56,204,220,0.15), 0 0 60px rgba(56,204,220,0.1)'
                     : '0 10px 30px rgba(0,0,0,0.3)',
                   transition: isReducedMotion ? 'none' : 'box-shadow 300ms ease',
                   background: item.color
@@ -162,8 +162,8 @@ export const DepthCarousel: React.FC<DepthCarouselProps> = ({
                 {item.content && <div className="text-sm text-slate-300">{item.content}</div>}
                 {isSelected && (
                   <div className="mt-4 pt-4 border-t border-white/10 flex items-center justify-between">
-                    <span className="text-xs font-mono text-cyan-400">SELECTED</span>
-                    <span className="px-3 py-1 rounded-xl bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">
+                    <span className="text-xs font-mono text-blue-400">SELECTED</span>
+                    <span className="px-3 py-1 rounded-xl bg-indigo-500/20 text-blue-300 text-[10px] font-bold">
                       Choose
                     </span>
                   </div>
@@ -183,7 +183,7 @@ export const DepthCarousel: React.FC<DepthCarouselProps> = ({
             className={`
               w-2 h-2 rounded-full transition-all
               ${index === selectedIndex
-                ? 'bg-cyan-400 w-6 shadow-[0_0_8px_rgba(0,242,254,0.5)]'
+                ? 'bg-blue-400 w-6 shadow-[0_0_8px_rgba(56,204,220,0.5)]'
                 : 'bg-white/20 hover:bg-white/40'
               }
             `}
@@ -197,7 +197,7 @@ export const DepthCarousel: React.FC<DepthCarouselProps> = ({
       {/* Navigation arrows */}
       <button
         onClick={() => handleSelect((selectedIndex - 1 + items.length) % items.length)}
-        className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 w-12 h-12 rounded-full bg-white/5 border border-white/10 text-white hover:bg-white/10 hover:border-cyan-500/30 transition-all flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+        className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 w-12 h-12 rounded-full bg-white/5 border border-white/10 text-white hover:bg-white/10 hover:border-indigo-500/30 transition-all flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
         aria-label="Previous"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -206,7 +206,7 @@ export const DepthCarousel: React.FC<DepthCarouselProps> = ({
       </button>
       <button
         onClick={() => handleSelect((selectedIndex + 1) % items.length)}
-        className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 w-12 h-12 rounded-full bg-white/5 border border-white/10 text-white hover:bg-white/10 hover:border-cyan-500/30 transition-all flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+        className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 w-12 h-12 rounded-full bg-white/5 border border-white/10 text-white hover:bg-white/10 hover:border-indigo-500/30 transition-all flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
         aria-label="Next"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

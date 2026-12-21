@@ -24,11 +24,11 @@ export const ElectricEelPulse: React.FC<ElectricEelPulseProps> = ({ invoice, onS
   return (
     <div className={`relative p-3.5 rounded-2xl border transition-all ${
       pulsing
-        ? 'border-cyan-400 bg-cyan-950/40 shadow-[0_0_25px_#00f2fe]'
+        ? 'border-blue-400 bg-indigo-950/40 shadow-[0_0_25px_#38ccdc]'
         : 'border-amber-500/30 bg-[#080c14]/90 hover:border-amber-400/50'
     }`}>
       {pulsing && (
-        <span className="absolute inset-0 rounded-2xl bg-cyan-400/10 anim-eel-pulse pointer-events-none" />
+        <span className="absolute inset-0 rounded-2xl bg-blue-400/10 anim-eel-pulse pointer-events-none" />
       )}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -56,7 +56,7 @@ export const ElectricEelPulse: React.FC<ElectricEelPulseProps> = ({ invoice, onS
             sent
               ? 'bg-sky-950 text-sky-400 border border-sky-500/40'
               : pulsing
-              ? 'bg-cyan-500 text-black shadow-[0_0_15px_#00f2fe]'
+              ? 'bg-indigo-500 text-black shadow-[0_0_15px_#38ccdc]'
               : 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40'
           }`}
           aria-label="Discharge electric eel reminder"

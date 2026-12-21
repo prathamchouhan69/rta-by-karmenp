@@ -38,7 +38,7 @@ export const AccountingScreen: React.FC = () => {
     { name: 'Paid', value: invoices.filter(i => i.status === 'paid').length, color: '#22d3ee' },
     { name: 'Overdue', value: invoices.filter(i => i.status === 'overdue').length, color: '#f43f5e' },
     { name: 'Draft', value: invoices.filter(i => i.status === 'draft').length, color: '#facc15' },
-    { name: 'Sent', value: invoices.filter(i => i.status === 'sent').length, color: '#00f2fe' },
+    { name: 'Sent', value: invoices.filter(i => i.status === 'sent').length, color: '#38ccdc' },
   ].filter(d => d.value > 0);
 
   // Severity Donut data (Video 10)
@@ -58,7 +58,7 @@ export const AccountingScreen: React.FC = () => {
             <h1 className="type-h1 tracking-tight text-white">
               ACCOUNTING & CASH FLOW COCKPIT
             </h1>
-            <span className="type-label px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/40">
+            <span className="type-label px-2 py-0.5 rounded bg-indigo-950 text-blue-300 border border-indigo-500/40">
               PRIORITY 1 · ZOHO BOOKS INTEGRATED
             </span>
           </div>
@@ -70,7 +70,7 @@ export const AccountingScreen: React.FC = () => {
         <div className="flex items-center gap-2.5">
           <button
             onClick={() => setIsInvoiceModalOpen(true)}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-black font-semibold type-button text-xs transition-all flex items-center gap-2 shadow-[0_0_16px_rgba(0,242,254,0.3)] active:scale-95"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 text-black font-semibold type-button text-xs transition-all flex items-center gap-2 shadow-[0_0_16px_rgba(56,204,220,0.3)] active:scale-95"
             aria-label="Create Raw Invoice via Zoho Books"
           >
             <span>+ DRAFT ZOHO INVOICE</span>
@@ -79,10 +79,10 @@ export const AccountingScreen: React.FC = () => {
           {/* Non-green Export Button */}
           <button
             onClick={() => exportToGoogleSheets('Invoices-Ledger', invoices)}
-            className="px-4 py-2.5 rounded-xl bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 font-interface type-button text-xs transition-all flex items-center gap-2 shadow-lg active:scale-95"
+            className="px-4 py-2.5 rounded-xl bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-500/40 text-blue-300 font-interface type-button text-xs transition-all flex items-center gap-2 shadow-lg active:scale-95"
             aria-label="Export Invoices Ledger to Google Sheets"
           >
-            <IconSheets size={15} color="#00f2fe" />
+            <IconSheets size={15} color="#38ccdc" />
             <span>EXPORT TO SHEETS</span>
           </button>
         </div>
@@ -141,7 +141,7 @@ export const AccountingScreen: React.FC = () => {
             <h3 className="type-label text-slate-400">
               ELECTRIC EEL DIRECT REMINDER DISCHARGE (REF #9)
             </h3>
-            <span className="text-[10px] font-mono text-cyan-400">PULSE GENERATOR</span>
+            <span className="text-[10px] font-mono text-blue-400">PULSE GENERATOR</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {overdueInvoices.map(inv => (
@@ -194,7 +194,7 @@ export const AccountingScreen: React.FC = () => {
               onClick={() => setActiveTab(tab)}
               className={`px-4 py-2 rounded-xl text-xs font-numeric font-bold uppercase transition-all whitespace-nowrap ${
                 activeTab === tab
-                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-[0_0_15px_rgba(0,242,254,0.1)]'
+                  ? 'bg-indigo-500/20 text-blue-300 border border-indigo-500/40 shadow-[0_0_15px_rgba(56,204,220,0.1)]'
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
               }`}
             >
@@ -223,7 +223,7 @@ export const AccountingScreen: React.FC = () => {
                   <tr key={inv.id} className="hover:bg-white/[0.04] transition-colors">
                     <td 
                       onClick={() => navigateTo('invoice_detail', inv.id)}
-                      className="p-3.5 font-bold text-cyan-400 cursor-pointer hover:underline"
+                      className="p-3.5 font-bold text-blue-400 cursor-pointer hover:underline"
                     >
                       {inv.invoice_number}
                     </td>
@@ -331,7 +331,7 @@ export const AccountingScreen: React.FC = () => {
                       {tx.status !== 'reconciled' && (
                         <button
                           onClick={() => reconcileBankTransaction(tx.id)}
-                          className="px-3 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 text-[10px] font-interface font-bold active:scale-95 transition-all"
+                          className="px-3 py-1 rounded bg-indigo-500/20 hover:bg-indigo-500/30 text-blue-300 border border-indigo-500/40 text-[10px] font-interface font-bold active:scale-95 transition-all"
                         >
                           RECONCILE
                         </button>
@@ -348,7 +348,7 @@ export const AccountingScreen: React.FC = () => {
           <div className="p-6 rounded-2xl border border-white/10 bg-[#06080d]/90 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="type-h3 text-white">Q3/Q4 CORPORATE TAX PROVISIONS (GST & ADVANCE TAX)</h3>
-              <span className="text-xs font-mono text-cyan-400">GOODS & SERVICES TAX</span>
+              <span className="text-xs font-mono text-blue-400">GOODS & SERVICES TAX</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-numeric">
               <div className="p-4 rounded-xl bg-black/40 border border-white/5 space-y-1">

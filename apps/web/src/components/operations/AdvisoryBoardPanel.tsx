@@ -176,7 +176,7 @@ export const AdvisoryBoardPanel: React.FC = () => {
       </div>
 
       {/* Chair Synthesis Directive Box */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-purple-950/40 via-cyan-950/30 to-black/60 border border-purple-500/30 space-y-2.5 shadow-inner">
+      <div className="p-5 rounded-2xl bg-gradient-to-r from-purple-950/40 via-indigo-950/30 to-black/60 border border-purple-500/30 space-y-2.5 shadow-inner">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-lg bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300">
@@ -237,7 +237,7 @@ export const AdvisoryBoardPanel: React.FC = () => {
 
             <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[10px] font-mono text-slate-500">
               <span>{adv.domain}</span>
-              <span className="text-cyan-400 flex items-center gap-0.5">
+              <span className="text-blue-400 flex items-center gap-0.5">
                 Inspect <IconChevronRight size={10} />
               </span>
             </div>

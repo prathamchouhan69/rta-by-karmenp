@@ -15,7 +15,7 @@ export const ClientDetail: React.FC = () => {
       <div className="flex items-center justify-between border-b border-white/10 pb-4">
         <button
           onClick={() => goBack()}
-          className="type-button text-xs text-cyan-400 hover:underline flex items-center gap-1.5"
+          className="type-button text-xs text-blue-400 hover:underline flex items-center gap-1.5"
           aria-label="Return to Relationships & CRM"
         >
           <span>← Back to Relationships & CRM</span>
@@ -26,16 +26,16 @@ export const ClientDetail: React.FC = () => {
       <div className="p-6 md:p-8 rounded-3xl bg-[#06080d]/90 border border-white/10 space-y-6 shadow-2xl">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
           <div className="flex items-start gap-4">
-            <div className="p-3.5 rounded-2xl bg-cyan-950/70 border border-cyan-500/30 text-cyan-400">
-              <IconCRM size={28} color="#00f2fe" />
+            <div className="p-3.5 rounded-2xl bg-indigo-950/70 border border-indigo-500/30 text-blue-400">
+              <IconCRM size={28} color="#38ccdc" />
             </div>
             <div>
-              <span className="type-label text-cyan-400 block mb-1">CLIENT SYMBIOSIS NEXUS</span>
+              <span className="type-label text-blue-400 block mb-1">CLIENT SYMBIOSIS NEXUS</span>
               <h2 className="type-display text-2xl md:text-3xl text-white">{c.name}</h2>
               <p className="type-body-sm text-slate-400 mt-0.5">Primary Contact: {c.contact_person} ({c.email})</p>
             </div>
           </div>
-          <span className="type-label px-3 py-1.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-500/30 self-start">
+          <span className="type-label px-3 py-1.5 rounded-full bg-indigo-950 text-blue-300 border border-indigo-500/30 self-start">
             STAGE: {c.stage.toUpperCase()}
           </span>
         </div>
@@ -68,18 +68,18 @@ export const ClientDetail: React.FC = () => {
           <div className="space-y-3 pt-3 border-t border-white/10">
             <div className="flex items-center justify-between">
               <h3 className="type-label text-slate-300">LINKED COMMERCIAL INVOICES ({clientInvoices.length})</h3>
-              <span className="text-xs font-mono text-cyan-400">LEDGER SYNCED</span>
+              <span className="text-xs font-mono text-blue-400">LEDGER SYNCED</span>
             </div>
             <div className="space-y-2">
               {clientInvoices.map(inv => (
                 <div
                   key={inv.id}
                   onClick={() => navigateTo('invoice_detail', inv.id)}
-                  className="p-3.5 rounded-2xl bg-black/40 border border-white/5 hover:border-cyan-400/40 cursor-pointer transition-all flex items-center justify-between text-xs font-numeric group"
+                  className="p-3.5 rounded-2xl bg-black/40 border border-white/5 hover:border-blue-400/40 cursor-pointer transition-all flex items-center justify-between text-xs font-numeric group"
                 >
                   <div className="flex items-center gap-2.5">
-                    <IconInvoice size={15} color="#00f2fe" />
-                    <span className="text-white font-bold group-hover:text-cyan-300 transition-colors">
+                    <IconInvoice size={15} color="#38ccdc" />
+                    <span className="text-white font-bold group-hover:text-blue-300 transition-colors">
                       {inv.invoice_number}
                     </span>
                   </div>

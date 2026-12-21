@@ -36,15 +36,15 @@ const resolveIconColor = (state?: KarmIconState, explicitColor?: string): string
   switch (state) {
     case 'selected':
     case 'active':
-      return '#00f2fe'; // Karm Electric Cyan
+      return '#38ccdc'; // Karm Electric Cyan
     case 'error':
       return '#ef4444'; // Crimson alert
     case 'warning':
       return '#f59e0b'; // Amber caution
     case 'success':
-      return '#22d3ee'; // Crisp Sky / Lapis — NO GREEN for success (Green Rule compliant)
+      return '#38ccdc'; // Signal Cyan — NO GREEN for success (Green Rule compliant)
     case 'flux-thinking':
-      return '#00f2fe'; // Living pulse cyan
+      return '#38ccdc'; // Living pulse cyan
     case 'flux-responding':
       return '#7000ff'; // Living violet
     case 'disabled':

@@ -52,7 +52,7 @@ export const FleetDetail: React.FC = () => {
           </div>
           <div>
             <span className="type-label text-slate-400 block mb-1">SLIME MOLD EFFICIENCY</span>
-            <span className="type-financial text-xl text-cyan-300">{v.efficiency_score}/100</span>
+            <span className="type-financial text-xl text-blue-300">{v.efficiency_score}/100</span>
           </div>
           <div>
             <span className="type-label text-slate-400 block mb-1">ESTIMATED ARRIVAL (ETA)</span>
@@ -64,7 +64,7 @@ export const FleetDetail: React.FC = () => {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="type-label text-slate-300">ROUTE WAYPOINTS & GEODETIC CHECKPOINTS</h3>
-            <span className="text-xs font-mono text-cyan-400">OPTIMISED PATH</span>
+            <span className="text-xs font-mono text-blue-400">OPTIMISED PATH</span>
           </div>
           <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-3 text-xs font-interface">
             <div className="flex items-center justify-between">
@@ -77,7 +77,7 @@ export const FleetDetail: React.FC = () => {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-400">Route Optimisation Protocol:</span>
-              <span className="text-cyan-300 font-numeric">Ref #76 Physarum Polycephalum (Slime Mold)</span>
+              <span className="text-blue-300 font-numeric">Ref #76 Physarum Polycephalum (Slime Mold)</span>
             </div>
           </div>
         </div>

@@ -679,7 +679,7 @@ export const AcceptanceChecklistPanel: React.FC = () => {
                   <td className="py-2.5 pr-3 k-caption">{t(m.planBadge)}</td>
                   <td className="py-2.5">
                     {m.verification === 'verified_practice' ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--k-positive)]">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--k-cyan)]">
                         <CheckCircle2 size={12} /> Verified practice
                       </span>
                     ) : (

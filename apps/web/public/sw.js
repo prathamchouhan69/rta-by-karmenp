@@ -1,4 +1,5 @@
-const CACHE_NAME = 'karm-os-cache-v4';
+const CACHE_NAME = 'karm-os-cache-v5';
+const FONT_CACHE_NAME = 'karm-os-fonts-v1';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -15,11 +16,14 @@ const ASSETS_TO_CACHE = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(ASSETS_TO_CACHE))
-      .then(() => self.skipWaiting()),
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE)),
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -29,7 +33,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys.map((key) => {
-            if (key !== CACHE_NAME) {
+            if (key !== CACHE_NAME && key !== FONT_CACHE_NAME) {
               return caches.delete(key);
             }
             return Promise.resolve();
@@ -90,6 +94,26 @@ self.addEventListener('fetch', (event) => {
             })
           );
         }),
+    );
+    return;
+  }
+
+  // Google Fonts caching for offline ṚTA diacritic & typography fidelity
+  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    event.respondWith(
+      caches.open(FONT_CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(event.request);
+        if (cached && url.hostname === 'fonts.gstatic.com') return cached;
+        const networkPromise = fetch(event.request)
+          .then((res) => {
+            if (res && (res.status === 200 || res.type === 'opaque')) {
+              cache.put(event.request, res.clone());
+            }
+            return res;
+          })
+          .catch(() => cached);
+        return cached || networkPromise;
+      }),
     );
     return;
   }

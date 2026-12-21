@@ -314,7 +314,7 @@ export const FluxOpsToolsPanel: React.FC<FluxOpsToolsPanelProps> = ({
             <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
               <div className="flex items-center gap-2">
                 {gstinResult.valid ? (
-                  <CheckCircle2 size={18} className="text-[var(--k-positive)]" />
+                  <CheckCircle2 size={18} className="text-[var(--k-cyan)]" />
                 ) : (
                   <XCircle size={18} className="text-[var(--k-rose)]" />
                 )}

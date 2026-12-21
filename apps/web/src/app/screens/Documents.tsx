@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileText,
   HardHat,
+  KeyRound,
   Plus,
   RefreshCw,
   Send,
@@ -90,6 +91,7 @@ export const DocumentsScreen: React.FC = () => {
     docNumber: string;
   } | null>(null);
   const [confirmInput, setConfirmInput] = useState('');
+  const [needsConnect, setNeedsConnect] = useState(false);
 
   const activeKind: ZohoDocKindSpec = useMemo(
     () => ZOHO_ACCOUNTING_KINDS.find((k) => k.id === activeKindId) ?? ZOHO_ACCOUNTING_KINDS[0],
@@ -108,56 +110,16 @@ export const DocumentsScreen: React.FC = () => {
     setQueueItems(items);
   }, []);
 
-  const buildDemoRecords = useCallback(
-    (kind: ZohoDocKindSpec): Array<Record<string, unknown>> => {
-      if (kind.id === 'invoices') {
-        return snapshot.invoices.map((inv) => ({
-          invoice_id: inv.id,
-          invoice_number: inv.number,
-          customer_name: inv.customer,
-          date: inv.date,
-          due_date: inv.dueDate,
-          total: inv.amount,
-          balance: inv.balance,
-          status: inv.status,
-        }));
-      }
-      if (kind.id === 'bills') {
-        return snapshot.bills.map((b) => ({
-          bill_id: b.id,
-          bill_number: b.number,
-          vendor_name: b.vendor,
-          date: b.date,
-          due_date: b.dueDate,
-          total: b.amount,
-          balance: b.balance,
-          status: b.status,
-        }));
-      }
-      return [
-        {
-          [kind.idField]: `${kind.id}-practice-01`,
-          [kind.numberField]: `${kind.shortLabel.slice(0, 3).toUpperCase()}-KE-27001`,
-          customer_name: snapshot.clients[0]?.name ?? 'Dilip Buildcon Ltd',
-          vendor_name: snapshot.bills[0]?.vendor ?? 'MP Quarry Supplies',
-          date: '2026-11-18',
-          total: '64944.84',
-          status: 'draft',
-        },
-      ];
-    },
-    [snapshot],
-  );
-
   const loadKindRecords = useCallback(
     async (kind: ZohoDocKindSpec) => {
       setLoading(true);
       setFetchError(null);
       setFromCache(false);
+      setNeedsConnect(false);
       if (source === 'demo') {
-        const demoRows = buildDemoRecords(kind);
-        setRecords(demoRows);
-        setAsOf(snapshot.syncedAt);
+        setRecords([]);
+        setAsOf('');
+        setNeedsConnect(true);
         setLoading(false);
         return;
       }
@@ -172,8 +134,9 @@ export const DocumentsScreen: React.FC = () => {
           return;
         }
         if (res.status === 401) {
-          setRecords(buildDemoRecords(kind));
-          setAsOf(snapshot.syncedAt);
+          setRecords([]);
+          setAsOf('');
+          setNeedsConnect(true);
           return;
         }
         throw new Error(json?.error?.message || `Proxy returned HTTP ${res.status}`);
@@ -192,7 +155,7 @@ export const DocumentsScreen: React.FC = () => {
         setLoading(false);
       }
     },
-    [source, buildDemoRecords, snapshot.syncedAt],
+    [source],
   );
 
   useEffect(() => {
@@ -643,7 +606,29 @@ export const DocumentsScreen: React.FC = () => {
                     {filteredRecords.length === 0 && !loading ? (
                       <tr>
                         <td colSpan={6} className="py-10 text-center text-[12px] text-[var(--k-t3)]">
-                          No {activeKind.label} records yet. Tap &ldquo;New {activeKind.shortLabel} Draft&rdquo; to create one in Zoho Books.
+                          {needsConnect ? (
+                            <div className="mx-auto flex max-w-md flex-col items-center gap-3">
+                              <span>
+                                Zoho Books is not connected. Real {activeKind.label} records will appear here once your credentials are active — placeholder drafts are disabled.
+                              </span>
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                onClick={() => {
+                                  try {
+                                    window.sessionStorage.setItem('karm:settings-tab', 'secrets');
+                                  } catch {
+                                    /* ignore */
+                                  }
+                                  navigate('settings');
+                                }}
+                              >
+                                <KeyRound size={12} /> Configure Zoho Books
+                              </Button>
+                            </div>
+                          ) : (
+                            <>No {activeKind.label} records yet. Tap &ldquo;New {activeKind.shortLabel} Draft&rdquo; to create one in Zoho Books.</>
+                          )}
                         </td>
                       </tr>
                     ) : null}

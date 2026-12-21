@@ -22,7 +22,7 @@ export const CashFlowChart: React.FC<{ height?: number }> = ({ height = 260 }) =
             <h4 className="text-xs font-bold text-white uppercase tracking-wider">
               CASH FLOW & LIQUIDITY MATRIX
             </h4>
-            <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/30">
+            <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-indigo-950 text-blue-300 border border-indigo-500/30">
               Chart #1 Cash Flow
             </span>
           </div>
@@ -30,7 +30,7 @@ export const CashFlowChart: React.FC<{ height?: number }> = ({ height = 260 }) =
         </div>
         <div className="flex items-center gap-3 text-xs font-mono">
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-400" />
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-400" />
             <span className="text-slate-300">Inflows</span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -45,8 +45,8 @@ export const CashFlowChart: React.FC<{ height?: number }> = ({ height = 260 }) =
           <AreaChart data={mockCashFlowData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <defs>
               <linearGradient id="inflowGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#00f2fe" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="#00f2fe" stopOpacity={0.0} />
+                <stop offset="5%" stopColor="#38ccdc" stopOpacity={0.4} />
+                <stop offset="95%" stopColor="#38ccdc" stopOpacity={0.0} />
               </linearGradient>
               <linearGradient id="outflowGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#a855f7" stopOpacity={0.4} />
@@ -56,7 +56,7 @@ export const CashFlowChart: React.FC<{ height?: number }> = ({ height = 260 }) =
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
             <XAxis dataKey="month" stroke="#64748b" fontSize={11} tickLine={false} />
             <YAxis stroke="#64748b" fontSize={11} tickLine={false} tickFormatter={(val) => `$${val / 1000}k`} />
-            <Area type="monotone" dataKey="inflow" stroke="#00f2fe" strokeWidth={2} fillOpacity={1} fill="url(#inflowGrad)" isAnimationActive={false} />
+            <Area type="monotone" dataKey="inflow" stroke="#38ccdc" strokeWidth={2} fillOpacity={1} fill="url(#inflowGrad)" isAnimationActive={false} />
             <Area type="monotone" dataKey="outflow" stroke="#a855f7" strokeWidth={2} fillOpacity={1} fill="url(#outflowGrad)" isAnimationActive={false} />
           </AreaChart>
         </ResponsiveContainer>

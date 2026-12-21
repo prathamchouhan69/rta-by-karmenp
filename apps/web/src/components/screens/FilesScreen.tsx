@@ -135,7 +135,7 @@ export const FilesScreen: React.FC = () => {
       {/* Status summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-4 border-t border-white/10">
         <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-center">
-          <div className="text-2xl font-bold text-cyan-400">9</div>
+          <div className="text-2xl font-bold text-blue-400">9</div>
           <div className="text-[10px] text-slate-400">Total Items</div>
         </div>
         <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-center">

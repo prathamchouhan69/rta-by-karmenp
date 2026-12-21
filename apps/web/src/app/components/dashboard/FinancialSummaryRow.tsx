@@ -259,7 +259,7 @@ export const FinancialSummaryRow: React.FC<FinancialSummaryRowProps> = ({
             <span
               className="k-mono text-[11.5px] font-medium"
               style={{
-                color: summary.pipeline.overdueCount > 0 ? 'var(--k-rose)' : 'var(--k-positive)',
+                color: summary.pipeline.overdueCount > 0 ? 'var(--k-rose)' : 'var(--k-cyan)',
               }}
             >
               {summary.pipeline.overdueCount > 0

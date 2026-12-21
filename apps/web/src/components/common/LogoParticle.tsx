@@ -8,12 +8,12 @@ interface LogoParticleProps {
   className?: string;
 }
 
-const PARTICLE_COLORS = ['#00f2fe', '#a855f7', '#facc15', '#ffffff'];
+const PARTICLE_COLORS = ['#38ccdc', '#a855f7', '#facc15', '#ffffff'];
 
 export const LogoParticle: React.FC<LogoParticleProps> = ({
   size = 120,
   particleCount = 60,
-  color = '#00f2fe',
+  color = '#38ccdc',
   isLoading = false,
   className = '',
 }) => {

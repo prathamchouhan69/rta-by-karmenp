@@ -78,8 +78,8 @@ const BrandMark: React.FC<{ collapsed?: boolean }> = ({ collapsed }) => {
         className={cx(
           'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border transition-colors',
           isLightTheme
-            ? 'border-[#2b1c44]/15 bg-[#241a33] shadow-[0_6px_18px_rgba(36,26,51,0.16)]'
-            : 'border-white/10 bg-white/[0.045] shadow-[0_0_22px_rgba(34,211,238,0.08)]',
+            ? 'border-[#0f172a]/15 bg-[#0f172a] shadow-[0_6px_18px_rgba(22,18,51,0.18)]'
+            : 'border-white/10 bg-[#171c2c]/70 shadow-[0_0_22px_rgba(110, 76, 224,0.18)]',
         )}
       >
         <img src="/karm-symbol-white.png" alt="" className="h-7 w-7 object-contain" />
@@ -362,7 +362,7 @@ const CommandPalette: React.FC<{ open: boolean; onClose: () => void }> = ({ open
             label: client.name,
             detail: `${client.city} · ${client.outstanding}`,
             onRun: () => {
-              navigate('clients');
+              navigate('customers');
               onClose();
             },
           });
@@ -752,7 +752,7 @@ const Topbar: React.FC<{
                 <span
                   className={cx(
                     'absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--k-rose)] px-1 text-[10px] font-bold',
-                    isLightTheme ? 'text-white' : 'text-[#1b0710]',
+                    isLightTheme ? 'text-white' : 'text-[#140510]',
                   )}
                 >
                   {alerts}

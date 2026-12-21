@@ -79,22 +79,22 @@ export const ZohoKeySignInForm: React.FC<{
 
   const labelClass = isPanel
     ? 'mb-1.5 block text-[12px] font-semibold text-[var(--k-t2)]'
-    : cx('mb-1.5 block text-[12px] font-semibold tracking-[-0.005em]', isStudio ? 'text-[#4a4158]' : 'text-[#b4b2c4]');
+    : cx('mb-1.5 block text-[12px] font-semibold tracking-[-0.005em]', isStudio ? 'text-[#334155]' : 'text-[#b8c4d9]');
 
   const inputClass = isPanel
     ? 'k-input !min-h-[42px] !py-2 k-mono !text-[12.5px]'
     : cx(
         'h-[44px] w-full rounded-[12px] border bg-transparent px-3.5 text-[13px] k-mono outline-none transition-all',
         isStudio
-          ? 'border-[#331e52]/18 bg-[#fbf8fe] text-[#1a1424] placeholder:text-[#8a8098] focus:border-[#5d3aff]/65 focus:ring-4 focus:ring-[#5d3aff]/12'
-          : 'border-white/15 bg-[#050508]/75 text-[#f2f2f7] placeholder:text-[#525064] focus:border-[#38e8ff]/70 focus:ring-4 focus:ring-[#38e8ff]/12',
+          ? 'border-[#0f172a]/16 bg-[#ffffff] text-[#0f172a] placeholder:text-[#7b76a1] focus:border-[#5a42c4]/65 focus:ring-4 focus:ring-[#5a42c4]/12'
+          : 'border-white/15 bg-[#0c1018]/78 text-[#eef3fc] placeholder:text-[#5f6d87] focus:border-[#38ccdc]/70 focus:ring-4 focus:ring-[#6e4ce0]/18',
       );
 
   const toggleBtnClass = isPanel
     ? 'absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[var(--k-t3)] hover:text-[var(--k-t1)]'
     : cx(
         'absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1',
-        isStudio ? 'text-[#6a6078] hover:text-[#1a1424]' : 'text-[#7c7a8f] hover:text-[#f2f2f7]',
+        isStudio ? 'text-[#526079] hover:text-[#0f172a]' : 'text-[#7e8ca6] hover:text-[#eef3fc]',
       );
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -249,15 +249,15 @@ export const ZohoKeySignInForm: React.FC<{
           isPanel
             ? 'border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t2)]'
             : isStudio
-              ? 'border-[#331e52]/12 bg-[#fbf8fe]/70 text-[#4a4158]'
-              : 'border-white/10 bg-[#050508]/55 text-[#b4b2c4]',
+              ? 'border-[#0f172a]/12 bg-[#ffffff]/78 text-[#334155]'
+              : 'border-white/10 bg-[#090a0f]/65 text-[#b8c4d9]',
         )}
       >
         <input
           type="checkbox"
           checked={enableWrites}
           onChange={(e) => setEnableWrites(e.target.checked)}
-          className="h-3.5 w-3.5 accent-[#38e8ff]"
+          className="h-3.5 w-3.5 accent-[#6e4ce0]"
         />
         <span>Allow creating &amp; editing drafts (leave off for read-only safe mode)</span>
       </label>
@@ -270,8 +270,8 @@ export const ZohoKeySignInForm: React.FC<{
             isPanel
               ? 'border-[var(--k-rose)]/30 bg-[var(--k-rose-soft)] text-[var(--k-rose)]'
               : isStudio
-                ? 'border-[#ae123c]/22 bg-[#ae123c]/5 text-[#ae123c]'
-                : 'border-[#fb7185]/28 bg-[#fb7185]/10 text-[#fb7185]',
+                ? 'border-[#be123c]/22 bg-[#be123c]/5 text-[#be123c]'
+                : 'border-[#ff5d73]/28 bg-[#ff5d73]/10 text-[#ff5d73]',
           )}
         >
           {error}
@@ -302,8 +302,8 @@ export const ZohoKeySignInForm: React.FC<{
               : 'flex h-[48px] w-full flex-1 items-center justify-between rounded-[13px] px-5 text-[13.5px] font-bold tracking-[-0.012em] transition-all active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40',
             !isPanel &&
               (isStudio
-                ? 'bg-[#0e7490] text-[#fbf8fe] shadow-[0_10px_28px_rgba(14,116,144,0.24)] hover:bg-[#155e75]'
-                : 'bg-[#38e8ff] text-[#050508] shadow-[0_10px_30px_rgba(56,232,255,0.24)] hover:bg-[#7af0ff]'),
+                ? 'bg-gradient-to-r from-[#0d7c8f] to-[#5a42c4] text-[#ffffff] shadow-[0_10px_28px_rgba(40,69,184,0.24)] hover:from-[#1d338f] hover:to-[#461fb0]'
+                : 'bg-gradient-to-r from-[#42d4e2] to-[#25b0c2] text-[#05141a] shadow-[0_10px_28px_rgba(47,204,209,0.28)] hover:from-[#5ce0ec] hover:to-[#32c0d2]'),
           )}
         >
           <span className="flex items-center gap-2">

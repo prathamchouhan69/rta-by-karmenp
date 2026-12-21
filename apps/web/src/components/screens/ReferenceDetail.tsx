@@ -18,7 +18,7 @@ export const ReferenceDetail: React.FC = () => {
       <div className="flex items-center justify-between border-b border-white/10 pb-4">
         <button
           onClick={() => goBack()}
-          className="type-button text-xs text-cyan-400 hover:underline flex items-center gap-1.5"
+          className="type-button text-xs text-blue-400 hover:underline flex items-center gap-1.5"
           aria-label="Return to Nature Library"
         >
           <span>← Back to Nature Library</span>
@@ -28,11 +28,11 @@ export const ReferenceDetail: React.FC = () => {
 
       <div className="p-6 md:p-8 rounded-3xl bg-[#06080d]/90 border border-white/10 space-y-6 shadow-2xl">
         <div className="flex items-start gap-4">
-          <div className="p-3.5 rounded-2xl bg-cyan-950/70 border border-cyan-500/30 text-cyan-400">
-            <IconNature size={28} color="#00f2fe" />
+          <div className="p-3.5 rounded-2xl bg-indigo-950/70 border border-indigo-500/30 text-blue-400">
+            <IconNature size={28} color="#38ccdc" />
           </div>
           <div>
-            <span className="type-label text-cyan-400 block mb-1">REFERENCE #{refItem.num} · {refItem.category.toUpperCase()}</span>
+            <span className="type-label text-blue-400 block mb-1">REFERENCE #{refItem.num} · {refItem.category.toUpperCase()}</span>
             <h1 className="type-display text-2xl md:text-3xl text-white">{refItem.name}</h1>
             <p className="type-body-sm text-slate-400 mt-0.5">Workflow Target: {refItem.workflow} · Connected Chart: #{refItem.connected_chart}</p>
           </div>
@@ -41,7 +41,7 @@ export const ReferenceDetail: React.FC = () => {
         {/* Dual Meaning Quadrant */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-interface">
           <div className="p-4 rounded-2xl bg-black/40 border border-white/5 space-y-1.5">
-            <span className="type-label text-cyan-400 block">SCIENTIFIC PRINCIPLE</span>
+            <span className="type-label text-blue-400 block">SCIENTIFIC PRINCIPLE</span>
             <p className="text-white leading-relaxed">{refItem.scientific}</p>
           </div>
           <div className="p-4 rounded-2xl bg-black/40 border border-white/5 space-y-1.5">
@@ -51,8 +51,8 @@ export const ReferenceDetail: React.FC = () => {
         </div>
 
         {/* Exact Business OS Workflow */}
-        <div className="p-4 rounded-2xl bg-cyan-950/30 border border-cyan-500/30 text-xs font-interface space-y-1.5">
-          <span className="type-label text-cyan-300 block">Exact <span className="normal-case">ṚTA by KARM</span> Business OS Workflow</span>
+        <div className="p-4 rounded-2xl bg-indigo-950/30 border border-indigo-500/30 text-xs font-interface space-y-1.5">
+          <span className="type-label text-blue-300 block">Exact <span className="normal-case">ṚTA by KARM</span> Business OS Workflow</span>
           <p className="text-white font-medium leading-relaxed">{refItem.business}</p>
         </div>
 
@@ -68,7 +68,7 @@ export const ReferenceDetail: React.FC = () => {
           </div>
           <div>
             <span className="type-label text-slate-500 block mb-1">MOTION BEHAVIOUR</span>
-            <span className="text-cyan-300 font-medium">{refItem.motion}</span>
+            <span className="text-blue-300 font-medium">{refItem.motion}</span>
           </div>
         </div>
 
@@ -79,7 +79,7 @@ export const ReferenceDetail: React.FC = () => {
         <div className="space-y-2 pt-2 border-t border-white/10">
           <div className="flex justify-between items-center text-xs font-numeric">
             <span className="type-label text-slate-400">OPERATOR ARCHITECTURAL NOTES</span>
-            <span className="type-timestamp text-cyan-400 flex items-center gap-1">
+            <span className="type-timestamp text-blue-400 flex items-center gap-1">
               <IconCheck size={11} state="success" /> Autosave (800ms): {savingStatus.toUpperCase()}
             </span>
           </div>
@@ -88,7 +88,7 @@ export const ReferenceDetail: React.FC = () => {
             value={noteValue}
             onChange={(e) => setNote(noteKey, e.target.value)}
             placeholder="Document implementation insights, edge cases, calibration parameters or site deployment notes..."
-            className="w-full p-4 rounded-2xl bg-black/60 border border-white/10 focus:border-cyan-400 text-xs font-interface text-white outline-none leading-relaxed transition-colors"
+            className="w-full p-4 rounded-2xl bg-black/60 border border-white/10 focus:border-blue-400 text-xs font-interface text-white outline-none leading-relaxed transition-colors"
             aria-label="Operator notes for this reference"
           />
         </div>

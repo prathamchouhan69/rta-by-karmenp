@@ -78,7 +78,7 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
               pending.destructive
                 ? {
                     background: 'var(--k-rose)',
-                    color: '#1b0710',
+                    color: '#140510',
                   }
                 : undefined
             }

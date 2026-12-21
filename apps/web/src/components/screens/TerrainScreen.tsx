@@ -31,7 +31,7 @@ export const TerrainScreen: React.FC = () => {
 
   // Rearrangeable metrics for inventory overview (Video 07)
   const [metrics, setMetrics] = useState([
-    { id: 'total-value', label: 'TOTAL INVENTORY VALUE', value: formatRupees(6933000), trend: 'Active Stock Assets', trendDirection: 'neutral' as const, color: '#00f2fe', status: 'optimal' as const },
+    { id: 'total-value', label: 'TOTAL INVENTORY VALUE', value: formatRupees(6933000), trend: 'Active Stock Assets', trendDirection: 'neutral' as const, color: '#38ccdc', status: 'optimal' as const },
     { id: 'low-buffer', label: 'LOW BUFFER WARNINGS', value: '3 Items', trend: 'Reorder vouchers staged', trendDirection: 'down' as const, color: '#f43f5e', status: 'critical' as const },
     { id: 'facilities', label: 'STOCKYARD FACILITIES', value: '3 Nodes', trend: 'Pune, JNPT, Site Gamma', trendDirection: 'neutral' as const, color: '#a855f7', status: 'optimal' as const },
     { id: 'turnover', label: 'TURNOVER VELOCITY', value: '18.4 Days', trend: 'Mean consumption cycle', trendDirection: 'up' as const, color: '#facc15', status: 'warning' as const },
@@ -66,7 +66,7 @@ export const TerrainScreen: React.FC = () => {
 
         <button
           onClick={() => {}}
-          className="type-button px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-sky-500 hover:from-cyan-400 hover:to-sky-400 text-black font-semibold text-xs transition-all active:scale-95 shadow-[0_0_15px_rgba(0,242,254,0.3)] self-start md:self-auto"
+          className="type-button px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-blue-400 hover:to-sky-400 text-black font-semibold text-xs transition-all active:scale-95 shadow-[0_0_15px_rgba(56,204,220,0.3)] self-start md:self-auto"
         >
           + Draft Material Indent
         </button>
@@ -145,7 +145,7 @@ export const TerrainScreen: React.FC = () => {
                 <td className="p-3.5 text-slate-300 text-xs">
                   {mat.location}
                 </td>
-                <td className="p-3.5 font-bold text-cyan-300">
+                <td className="p-3.5 font-bold text-blue-300">
                   {formatRupees(mat.valuation)}
                 </td>
                 <td className="p-3.5">

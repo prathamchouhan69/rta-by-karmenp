@@ -135,12 +135,12 @@ export const ZohoRawInvoicingModal: React.FC<ZohoRawInvoicingModalProps> = ({
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-blue-400">
               <IconZohoBooks size={20} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="type-label text-cyan-400 text-[10px]">THE KARM LAW</span>
+                <span className="type-label text-blue-400 text-[10px]">THE KARM LAW</span>
                 <span className="type-timestamp text-slate-500">· Zero Client Arithmetic</span>
               </div>
               <h2 className="type-h3 text-white">Create Draft via Zoho Books API</h2>
@@ -169,7 +169,7 @@ export const ZohoRawInvoicingModal: React.FC<ZohoRawInvoicingModalProps> = ({
                 required
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
-                className="w-full bg-black/60 border border-white/10 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"
+                className="w-full bg-black/60 border border-white/10 focus:border-blue-400 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"
               />
             </div>
 
@@ -178,7 +178,7 @@ export const ZohoRawInvoicingModal: React.FC<ZohoRawInvoicingModalProps> = ({
               <select
                 value={placeOfSupply}
                 onChange={(e) => setPlaceOfSupply(e.target.value as any)}
-                className="w-full bg-black/60 border border-white/10 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 text-xs text-cyan-300 outline-none"
+                className="w-full bg-black/60 border border-white/10 focus:border-blue-400 rounded-xl px-3.5 py-2.5 text-xs text-blue-300 outline-none"
               >
                 <option value="MP">Madhya Pradesh (CGST 9% + SGST 9%)</option>
                 <option value="Interstate">Interstate (IGST 18%)</option>
@@ -193,7 +193,7 @@ export const ZohoRawInvoicingModal: React.FC<ZohoRawInvoicingModalProps> = ({
               required
               value={itemDescription}
               onChange={(e) => setItemDescription(e.target.value)}
-              className="w-full bg-black/60 border border-white/10 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"
+              className="w-full bg-black/60 border border-white/10 focus:border-blue-400 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"
             />
           </div>
 
@@ -205,7 +205,7 @@ export const ZohoRawInvoicingModal: React.FC<ZohoRawInvoicingModalProps> = ({
                 required
                 value={hsnCode}
                 onChange={(e) => setHsnCode(e.target.value)}
-                className="w-full bg-black/60 border border-white/10 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 text-xs font-numeric text-white outline-none"
+                className="w-full bg-black/60 border border-white/10 focus:border-blue-400 rounded-xl px-3.5 py-2.5 text-xs font-numeric text-white outline-none"
               />
             </div>
             <div className="space-y-1">
@@ -215,7 +215,7 @@ export const ZohoRawInvoicingModal: React.FC<ZohoRawInvoicingModalProps> = ({
                 required
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                className="w-full bg-black/60 border border-white/10 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 text-xs font-numeric text-white outline-none"
+                className="w-full bg-black/60 border border-white/10 focus:border-blue-400 rounded-xl px-3.5 py-2.5 text-xs font-numeric text-white outline-none"
               />
             </div>
             <div className="space-y-1">
@@ -225,17 +225,17 @@ export const ZohoRawInvoicingModal: React.FC<ZohoRawInvoicingModalProps> = ({
                 required
                 value={ratePerUnit}
                 onChange={(e) => setRatePerUnit(e.target.value)}
-                className="w-full bg-black/60 border border-white/10 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 text-xs font-numeric text-white outline-none"
+                className="w-full bg-black/60 border border-white/10 focus:border-blue-400 rounded-xl px-3.5 py-2.5 text-xs font-numeric text-white outline-none"
               />
             </div>
           </div>
 
           <div className="flex items-center justify-between pt-2">
-            <span className="text-xs font-mono text-cyan-400">Total will be calculated by Zoho Books</span>
+            <span className="text-xs font-mono text-blue-400">Total will be calculated by Zoho Books</span>
             <button
               type="submit"
               disabled={loading}
-              className="type-button px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-semibold text-xs transition-all active:scale-95 disabled:opacity-50"
+              className="type-button px-5 py-2.5 rounded-xl bg-indigo-500 hover:bg-blue-400 text-black font-semibold text-xs transition-all active:scale-95 disabled:opacity-50"
             >
               {loading ? 'Transmitting to Zoho Books API...' : 'Request Zoho Computed Draft →'}
             </button>
@@ -244,13 +244,13 @@ export const ZohoRawInvoicingModal: React.FC<ZohoRawInvoicingModalProps> = ({
 
         {/* Step 2: Verbatim Zoho Returned Figures */}
         {zohoDraftStringResponse && (
-          <div className="p-5 rounded-2xl bg-[#090d15] border border-cyan-500/30 space-y-4 shadow-inner">
+          <div className="p-5 rounded-2xl bg-[#090d15] border border-indigo-500/30 space-y-4 shadow-inner">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
                 <span className="type-label text-sky-400">VERBATIM ZOHO BOOKS RESPONSE RECEIVED</span>
               </div>
-              <span className="type-flux-id text-cyan-300 font-bold">{zohoDraftStringResponse.invoice_number}</span>
+              <span className="type-flux-id text-blue-300 font-bold">{zohoDraftStringResponse.invoice_number}</span>
             </div>
 
             <div className="space-y-2 text-xs font-numeric">
@@ -262,21 +262,21 @@ export const ZohoRawInvoicingModal: React.FC<ZohoRawInvoicingModalProps> = ({
               {zohoDraftStringResponse.cgst && (
                 <div className="flex justify-between py-1 border-b border-white/5 text-slate-400">
                   <span>Central GST (CGST 9%):</span>
-                  <span className="text-cyan-300">{zohoDraftStringResponse.cgst}</span>
+                  <span className="text-blue-300">{zohoDraftStringResponse.cgst}</span>
                 </div>
               )}
 
               {zohoDraftStringResponse.sgst && (
                 <div className="flex justify-between py-1 border-b border-white/5 text-slate-400">
                   <span>State GST (SGST 9%):</span>
-                  <span className="text-cyan-300">{zohoDraftStringResponse.sgst}</span>
+                  <span className="text-blue-300">{zohoDraftStringResponse.sgst}</span>
                 </div>
               )}
 
               {zohoDraftStringResponse.igst && (
                 <div className="flex justify-between py-1 border-b border-white/5 text-slate-400">
                   <span>Integrated GST (IGST 18%):</span>
-                  <span className="text-cyan-300">{zohoDraftStringResponse.igst}</span>
+                  <span className="text-blue-300">{zohoDraftStringResponse.igst}</span>
                 </div>
               )}
 
@@ -296,7 +296,7 @@ export const ZohoRawInvoicingModal: React.FC<ZohoRawInvoicingModalProps> = ({
               <button
                 onClick={handleFinaliseInZoho}
                 disabled={submitted}
-                className="type-button px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 text-black font-bold text-xs transition-all active:scale-95 shadow-[0_0_15px_rgba(56,189,248,0.3)]"
+                className="type-button px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-blue-400 hover:from-sky-300 hover:to-blue-300 text-black font-bold text-xs transition-all active:scale-95 shadow-[0_0_15px_rgba(56,189,248,0.3)]"
               >
                 {submitted ? 'Finalised in Zoho Books!' : 'Approve & Finalise Document in Zoho Books'}
               </button>

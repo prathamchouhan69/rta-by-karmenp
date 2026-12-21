@@ -179,7 +179,7 @@ export const SelfTestScreen: React.FC = () => {
           <button
             onClick={runTests}
             disabled={running}
-            className="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-bold transition-all disabled:opacity-50"
+            className="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-blue-300 text-xs font-bold transition-all disabled:opacity-50"
           >
             {running ? 'Running...' : 'Run Tests'}
           </button>

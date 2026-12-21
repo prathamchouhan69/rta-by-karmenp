@@ -49,7 +49,7 @@ export const FluxLoadingParticle: React.FC<FluxLoadingParticleProps> = ({
       radius: orbitRadius * (0.7 + Math.random() * 0.3),
       speed: 0.5 + Math.random() * 1.5,
       size: 2 + Math.random() * 3,
-      color: ['#00f2fe', '#a855f7', '#facc15', '#ffffff'][Math.floor(Math.random() * 4)],
+      color: ['#38ccdc', '#a855f7', '#facc15', '#ffffff'][Math.floor(Math.random() * 4)],
       phase: Math.random() * Math.PI * 2,
     }));
 

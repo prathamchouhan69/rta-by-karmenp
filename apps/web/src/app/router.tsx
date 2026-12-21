@@ -46,7 +46,8 @@ function parseSegments(raw: string): RouteState {
   const cleaned = raw.replace(/^[#/]+/, '').split('?')[0];
   const segments = cleaned.split('/').filter(Boolean);
   const first = (segments[0] as RouteKey) || 'today';
-  const resolved: RouteKey = VALID.includes(first) ? first : 'today';
+  const normalized: RouteKey = first === 'clients' ? 'customers' : first;
+  const resolved: RouteKey = VALID.includes(normalized) ? normalized : 'today';
   return {
     key: resolved,
     sub: segments[1] ?? null,
@@ -107,13 +108,14 @@ export const RouterProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const navigate = useCallback((key: RouteKey, options?: { sub?: string; id?: string }) => {
+    const resolvedKey: RouteKey = key === 'clients' ? 'customers' : key;
     const next: RouteState = {
-      key,
+      key: resolvedKey,
       sub: options?.sub ?? null,
       id: options?.id ?? null,
       raw: '',
     };
-    next.raw = [key, next.sub, next.id].filter(Boolean).join('/');
+    next.raw = [resolvedKey, next.sub, next.id].filter(Boolean).join('/');
     setRoute(next);
     pushLocationRoute(next);
     window.scrollTo({ top: 0, behavior: 'auto' });

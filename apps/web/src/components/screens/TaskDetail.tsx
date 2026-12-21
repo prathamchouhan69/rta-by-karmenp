@@ -13,24 +13,24 @@ export const TaskDetail: React.FC = () => {
       <div className="flex items-center justify-between border-b border-white/10 pb-4">
         <button
           onClick={() => goBack()}
-          className="type-button text-xs text-cyan-400 hover:underline flex items-center gap-1.5"
+          className="type-button text-xs text-blue-400 hover:underline flex items-center gap-1.5"
           aria-label="Return to Tasks Kanban"
         >
           <span>← Back to Tasks</span>
         </button>
         <button
           onClick={() => syncWithGoogleCalendar(task.id)}
-          className="px-3.5 py-1.5 rounded-xl bg-cyan-950 text-cyan-300 border border-cyan-500/40 text-xs type-button flex items-center gap-1.5 active:scale-95 transition-all shadow-md"
+          className="px-3.5 py-1.5 rounded-xl bg-indigo-950 text-blue-300 border border-indigo-500/40 text-xs type-button flex items-center gap-1.5 active:scale-95 transition-all shadow-md"
           aria-label="Synchronise Task with Google Calendar"
         >
-          <IconCalendar size={13} color="#00f2fe" />
+          <IconCalendar size={13} color="#38ccdc" />
           <span>SYNC TO GOOGLE CALENDAR</span>
         </button>
       </div>
 
       <div className="p-6 md:p-8 rounded-3xl bg-[#06080d]/90 border border-white/10 space-y-5 shadow-2xl">
         <div>
-          <span className="type-label text-cyan-400 block mb-1">PROJECT: {task.project_name.toUpperCase()}</span>
+          <span className="type-label text-blue-400 block mb-1">PROJECT: {task.project_name.toUpperCase()}</span>
           <h2 className="type-h2 text-white">{task.title}</h2>
         </div>
 
@@ -60,7 +60,7 @@ export const TaskDetail: React.FC = () => {
           <div className="pt-2">
             <button
               onClick={() => updateTaskStatus(task.id, 'done')}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-sky-500 hover:from-cyan-400 hover:to-sky-400 text-black font-semibold type-button text-xs flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95"
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-blue-400 hover:to-sky-400 text-black font-semibold type-button text-xs flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95"
               aria-label="Confirm task completion"
             >
               <IconCheck size={14} color="#000" />

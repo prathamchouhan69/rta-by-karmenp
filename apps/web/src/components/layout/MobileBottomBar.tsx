@@ -32,7 +32,7 @@ export const MobileBottomBar: React.FC = () => {
               onClick={() => navigateTo(tab.screen)}
               className={`flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl transition-all ${
                 isActive
-                  ? 'text-cyan-400 font-bold scale-105'
+                  ? 'text-blue-400 font-bold scale-105'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -46,7 +46,7 @@ export const MobileBottomBar: React.FC = () => {
       {/* Quick Radial Toggle for other modules */}
       <button
         onClick={() => setIsStarfishOpen(!isStarfishOpen)}
-        className="w-9 h-9 rounded-xl bg-cyan-950/80 border border-cyan-500/40 flex items-center justify-center text-cyan-300 shadow-[0_0_12px_rgba(0,242,254,0.3)] active:scale-95"
+        className="w-9 h-9 rounded-xl bg-indigo-950/80 border border-indigo-500/40 flex items-center justify-center text-blue-300 shadow-[0_0_12px_rgba(56,204,220,0.3)] active:scale-95"
         aria-label="Toggle All Operating Modules"
       >
         <span className="font-mono text-xs font-bold">+4</span>

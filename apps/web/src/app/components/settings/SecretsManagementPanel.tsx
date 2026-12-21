@@ -487,7 +487,7 @@ export const SecretsManagementPanel: React.FC<{
             <div
               className={cx(
                 'mt-1 k-num text-[18px] font-bold',
-                totals.requiredMissing > 0 ? 'text-[var(--k-amber)]' : 'text-[var(--k-positive)]',
+                totals.requiredMissing > 0 ? 'text-[var(--k-amber)]' : 'text-[var(--k-cyan)]',
               )}
             >
               {totals.requiredMissing}
@@ -505,7 +505,7 @@ export const SecretsManagementPanel: React.FC<{
           </div>
           <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
             <div className="k-eyebrow">Everything Else</div>
-            <div className="mt-1 k-num text-[18px] font-bold text-[var(--k-positive)]">Auto</div>
+            <div className="mt-1 k-num text-[18px] font-bold text-[var(--k-cyan)]">Auto</div>
             <div className="mt-0.5 k-caption">Mode: {status?.zohoMode ?? 'practice'} · DC: {status?.zohoDc ?? 'in'}</div>
           </div>
         </div>
@@ -515,11 +515,11 @@ export const SecretsManagementPanel: React.FC<{
             role="status"
             className="mt-4 flex items-start gap-2.5 rounded-xl border px-3.5 py-3"
             style={{
-              borderColor: 'color-mix(in srgb, var(--k-positive) 35%, transparent)',
-              background: 'color-mix(in srgb, var(--k-positive) 10%, transparent)',
+              borderColor: 'color-mix(in srgb, var(--k-cyan) 35%, transparent)',
+              background: 'color-mix(in srgb, var(--k-cyan) 10%, transparent)',
             }}
           >
-            <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[var(--k-positive)]" />
+            <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
             <div className="min-w-0 flex-1">
               <div className="text-[12.5px] font-semibold text-[var(--k-t1)]">
                 Connected live to {activeZoho.organizationName || 'your Zoho Books account'}
@@ -945,7 +945,7 @@ export const SecretsManagementPanel: React.FC<{
             role="status"
           >
             {testResult.connected ? (
-              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-[var(--k-positive)]" />
+              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
             ) : (
               <AlertTriangle size={15} className="mt-0.5 shrink-0 text-[var(--k-amber)]" />
             )}

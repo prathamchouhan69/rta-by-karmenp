@@ -30,12 +30,12 @@ export const CalculusCard: React.FC<CalculusCardProps> = ({
         className="p-3.5 flex items-center justify-between cursor-pointer hover:bg-white/[0.03] transition-colors select-none"
       >
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
-            <IconFlux size={14} color="#00f2fe" />
+          <div className="w-7 h-7 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-blue-400">
+            <IconFlux size={14} color="#38ccdc" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="type-label text-cyan-400 text-[10px]">CALCULUS INSIGHT (ELI5)</span>
+              <span className="type-label text-blue-400 text-[10px]">CALCULUS INSIGHT (ELI5)</span>
               <span className="type-timestamp text-slate-500">· {metricLabel}</span>
             </div>
             <h4 className="text-xs font-interface font-semibold text-white mt-0.5">{title}</h4>
@@ -45,7 +45,7 @@ export const CalculusCard: React.FC<CalculusCardProps> = ({
         <div className="flex items-center gap-3">
           <div className="text-right">
             <span className="type-label text-slate-500 text-[10.5px] block">RATE OF CHANGE (SLOPE)</span>
-            <span className="type-financial font-bold text-xs text-cyan-300">{rateOfChange}</span>
+            <span className="type-financial font-bold text-xs text-blue-300">{rateOfChange}</span>
           </div>
           <span className={`text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}>
             <IconChevronRight size={14} />
@@ -57,9 +57,9 @@ export const CalculusCard: React.FC<CalculusCardProps> = ({
       {isOpen && (
         <div className="px-4 pb-4 pt-2 border-t border-white/5 space-y-3 bg-black/40">
           {/* Layer 1: 5-Year-Old Playground Story */}
-          <div className="p-3.5 rounded-xl bg-cyan-950/30 border border-cyan-500/20 space-y-1">
+          <div className="p-3.5 rounded-xl bg-indigo-950/30 border border-indigo-500/20 space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono text-cyan-300 font-bold uppercase tracking-wider">
+              <span className="text-[10px] font-mono text-blue-300 font-bold uppercase tracking-wider">
                 Explained Like You Are 5:
               </span>
             </div>

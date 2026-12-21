@@ -228,7 +228,7 @@ export function PerspectiveCarousel<T extends CarouselItem>({
 
           {/* Centered index readout + capsule pagination matching Videos 08 & 14 */}
           <div className="mt-2 flex flex-col items-center gap-3 border-t border-[var(--k-line)] pt-4">
-            <div className="text-center leading-none">
+            <div className="text-center leading-none" aria-live="polite" aria-atomic="true">
               <div className="k-number-hero text-[30px] text-[var(--k-t1)]">
                 {String(activeIndex + 1).padStart(2, '0')}
               </div>
@@ -259,10 +259,10 @@ export function PerspectiveCarousel<T extends CarouselItem>({
                       aria-label={`Select ${item.label}`}
                       onClick={() => setActiveIndex(idx)}
                       className={cx(
-                        'h-2 rounded-full transition-all',
+                        'h-2.5 rounded-full transition-all',
                         selected
-                          ? 'w-7 bg-[var(--k-t1)]'
-                          : 'w-2 bg-[var(--k-line-strong)] hover:bg-[var(--k-t3)]',
+                          ? 'w-7 bg-[var(--k-cyan)] shadow-[0_0_10px_rgba(56,204,220,0.45)]'
+                          : 'w-2.5 bg-[var(--k-line-strong)] hover:bg-[var(--k-t3)]',
                       )}
                     />
                   );

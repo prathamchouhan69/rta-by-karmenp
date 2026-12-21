@@ -56,7 +56,7 @@ export const ChartDetail: React.FC = () => {
           </div>
           <div>
             <span className="type-label text-slate-500 block mb-1">CONNECTED NATURE REF</span>
-            <span className="text-cyan-300 font-medium">Ref #{chart.connected_ref}</span>
+            <span className="text-blue-300 font-medium">Ref #{chart.connected_ref}</span>
           </div>
           <div>
             <span className="type-label text-slate-500 block mb-1">MEASUREMENT UNITS</span>

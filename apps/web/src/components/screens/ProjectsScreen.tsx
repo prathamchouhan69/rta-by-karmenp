@@ -91,7 +91,7 @@ export const ProjectsScreen: React.FC = () => {
           <h3 className="type-label text-slate-400">
             CORAL CALCIFICATION PROGRESS (REF #6)
           </h3>
-          <span className="text-[10px] font-mono text-cyan-400">STRUCTURAL GROWTH</span>
+          <span className="text-[10px] font-mono text-blue-400">STRUCTURAL GROWTH</span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {projects.map(proj => (

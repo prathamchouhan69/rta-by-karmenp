@@ -10,6 +10,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  KeyRound,
   Landmark,
   Layers,
   Mail,
@@ -99,15 +100,9 @@ const PALETTE = [
   'var(--k-amber)',
   'var(--k-rose)',
   '#38bdf8',
-  '#fbbf68',
+  '#dda256',
   '#a78bfa',
   '#818cf8',
-];
-
-const DEMO_ACCOUNTS = [
-  { id: 'hdfc', name: 'HDFC Current', number: '•••• 4019', balanceText: '7284120.40', tone: 'cyan' as const },
-  { id: 'icici', name: 'ICICI Current', number: '•••• 9912', balanceText: '4612880.00', tone: 'violet' as const },
-  { id: 'sbi', name: 'SBI Current', number: '•••• 7701', balanceText: '2103410.20', tone: 'amber' as const },
 ];
 
 const ACCOUNT_TONES = ['cyan', 'violet', 'amber', 'sage'] as const;
@@ -290,7 +285,7 @@ export const MoneyScreen: React.FC = () => {
     [revenueRows],
   );
 
-  // Card 5: Cash & bank balances verbatim as text
+  // Card 5: Cash & bank balances verbatim as text (no synthetic demo accounts)
   const bankAccounts = useMemo(() => {
     if (source === 'live' && summary?.bankAccounts?.length) {
       return summary.bankAccounts.map((acc, idx) => ({
@@ -301,7 +296,7 @@ export const MoneyScreen: React.FC = () => {
         tone: ACCOUNT_TONES[idx % ACCOUNT_TONES.length],
       }));
     }
-    return DEMO_ACCOUNTS;
+    return [];
   }, [source, summary]);
 
   // Card 6: Customer concentration treemap blocks (displayGeometry coordinates only)
@@ -622,29 +617,54 @@ export const MoneyScreen: React.FC = () => {
               action={renderReorderBar(idx, 'Cash and bank balances')}
             />
             <div className="mt-3 space-y-2.5">
-              {bankAccounts.map((acc) => (
-                <div
-                  key={acc.id}
-                  className="flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="flex h-8 w-8 items-center justify-center rounded-lg"
-                      style={{
-                        background: `color-mix(in srgb, ${toneVar(acc.tone)} 14%, transparent)`,
-                        color: toneVar(acc.tone),
-                      }}
-                    >
-                      <Landmark size={14} />
-                    </span>
-                    <div>
-                      <div className="text-[12px] font-semibold text-[var(--k-t1)]">{acc.name}</div>
-                      <div className="k-mono text-[10.5px] text-[var(--k-t3)]">{acc.number}</div>
+              {bankAccounts.length > 0 ? (
+                bankAccounts.map((acc) => (
+                  <div
+                    key={acc.id}
+                    className="flex items-center justify-between rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="flex h-8 w-8 items-center justify-center rounded-lg"
+                        style={{
+                          background: `color-mix(in srgb, ${toneVar(acc.tone)} 14%, transparent)`,
+                          color: toneVar(acc.tone),
+                        }}
+                      >
+                        <Landmark size={14} />
+                      </span>
+                      <div>
+                        <div className="text-[12px] font-semibold text-[var(--k-t1)]">{acc.name}</div>
+                        <div className="k-mono text-[10.5px] text-[var(--k-t3)]">{acc.number}</div>
+                      </div>
                     </div>
+                    <Amount value={acc.balanceText} className="text-[13px] font-semibold text-[var(--k-t1)]" />
                   </div>
-                  <Amount value={acc.balanceText} className="text-[13px] font-semibold text-[var(--k-t1)]" />
+                ))
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-4 py-4">
+                  <div className="space-y-0.5">
+                    <div className="text-[12px] font-semibold text-[var(--k-t1)]">No live bank accounts loaded</div>
+                    <p className="text-[11px] text-[var(--k-t3)]">
+                      Connect Zoho Books to display real account balances verbatim — sample accounts are disabled.
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      try {
+                        window.sessionStorage.setItem('karm:settings-tab', 'secrets');
+                      } catch {
+                        /* ignore */
+                      }
+                      navigate('settings');
+                    }}
+                  >
+                    <KeyRound size={12} /> Configure Zoho
+                  </Button>
                 </div>
-              ))}
+              )}
             </div>
             <p className="mt-2.5 text-[10.5px] text-[var(--k-t4)]">
               Each account balance is shown verbatim as returned by Zoho Books — never summed locally.
@@ -1106,20 +1126,49 @@ export const MoneyScreen: React.FC = () => {
 
       {tab === 'banking' ? (
         <div className="space-y-3">
-          <div className="grid gap-3 md:grid-cols-3">
-            {bankAccounts.map((account) => (
-              <Panel key={account.id} className="p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-semibold text-[var(--k-t1)]">{account.name}</span>
-                  <Chip tone="cyan">Zoho feed</Chip>
+          {bankAccounts.length > 0 ? (
+            <div className="grid gap-3 md:grid-cols-3">
+              {bankAccounts.map((account) => (
+                <Panel key={account.id} className="p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] font-semibold text-[var(--k-t1)]">{account.name}</span>
+                    <Chip tone="cyan">Zoho feed</Chip>
+                  </div>
+                  <div className="mt-1 k-mono text-[10.5px] text-[var(--k-t3)]">{account.number}</div>
+                  <div className="mt-3 text-[18px] font-semibold text-[var(--k-t1)]">
+                    <Amount value={account.balanceText} />
+                  </div>
+                </Panel>
+              ))}
+            </div>
+          ) : (
+            <Panel className="p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="text-[13px] font-semibold text-[var(--k-t1)]">
+                    Connect Zoho Books to view live bank balances
+                  </div>
+                  <p className="text-[11.5px] text-[var(--k-t3)]">
+                    Placeholder bank accounts have been removed so only real balances returned by Zoho Books appear here.
+                  </p>
                 </div>
-                <div className="mt-1 k-mono text-[10.5px] text-[var(--k-t3)]">{account.number}</div>
-                <div className="mt-3 text-[18px] font-semibold text-[var(--k-t1)]">
-                  <Amount value={account.balanceText} />
-                </div>
-              </Panel>
-            ))}
-          </div>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    try {
+                      window.sessionStorage.setItem('karm:settings-tab', 'secrets');
+                    } catch {
+                      /* ignore */
+                    }
+                    navigate('settings');
+                  }}
+                >
+                  <KeyRound size={12} /> Open Secrets
+                </Button>
+              </div>
+            </Panel>
+          )}
 
           <Panel className="overflow-hidden p-0">
             <div className="border-b border-[var(--k-line)] p-4">

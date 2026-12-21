@@ -15,7 +15,7 @@ export const InvoiceDetail: React.FC = () => {
       <div className="flex items-center justify-between border-b border-white/10 pb-4">
         <button
           onClick={() => goBack()}
-          className="type-button text-xs text-cyan-400 hover:underline flex items-center gap-1.5"
+          className="type-button text-xs text-blue-400 hover:underline flex items-center gap-1.5"
           aria-label="Return to Accounting Cockpit"
         >
           <span>← Back to Accounting Cockpit</span>
@@ -23,16 +23,16 @@ export const InvoiceDetail: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             onClick={() => exportToGoogleSheets(`Invoice-${invoice.invoice_number}`, [invoice])}
-            className="px-3.5 py-1.5 rounded-xl bg-cyan-950/80 text-cyan-300 border border-cyan-500/40 text-xs type-button flex items-center gap-1.5 active:scale-95 transition-all shadow-md"
+            className="px-3.5 py-1.5 rounded-xl bg-indigo-950/80 text-blue-300 border border-indigo-500/40 text-xs type-button flex items-center gap-1.5 active:scale-95 transition-all shadow-md"
             aria-label="Export Invoice to Google Sheets"
           >
-            <IconSheets size={13} color="#00f2fe" />
+            <IconSheets size={13} color="#38ccdc" />
             <span>EXPORT SHEETS</span>
           </button>
           {invoice.status !== 'paid' && (
             <button
               onClick={() => updateInvoiceStatus(invoice.id, 'paid')}
-              className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-sky-500 hover:from-cyan-400 hover:to-sky-400 text-black text-xs type-button transition-all shadow-lg active:scale-95 flex items-center gap-1"
+              className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-sky-500 hover:from-blue-400 hover:to-sky-400 text-black text-xs type-button transition-all shadow-lg active:scale-95 flex items-center gap-1"
               aria-label="Record payment for invoice"
             >
               <IconCheck size={13} color="#000" />
@@ -46,7 +46,7 @@ export const InvoiceDetail: React.FC = () => {
       <div className="p-6 md:p-8 rounded-3xl bg-[#06080d]/90 border border-white/10 space-y-6 shadow-2xl">
         <div className="flex justify-between items-start">
           <div>
-            <span className="type-label text-cyan-400 block mb-1">ZOHO BOOKS SYNCHRONISED</span>
+            <span className="type-label text-blue-400 block mb-1">ZOHO BOOKS SYNCHRONISED</span>
             <h2 className="type-display text-2xl md:text-3xl text-white">{invoice.invoice_number}</h2>
             <p className="type-body-sm text-slate-400 mt-1">Issued to {invoice.customer_name}</p>
           </div>
@@ -78,7 +78,7 @@ export const InvoiceDetail: React.FC = () => {
           </div>
           <div>
             <span className="type-label text-slate-400 block mb-1">BALANCE DUE</span>
-            <span className="text-cyan-300 font-bold type-financial">{formatRupees(invoice.balance)}</span>
+            <span className="text-blue-300 font-bold type-financial">{formatRupees(invoice.balance)}</span>
           </div>
         </div>
 

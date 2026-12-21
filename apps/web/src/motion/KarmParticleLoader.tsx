@@ -22,9 +22,9 @@ interface OrbitalParticle {
 }
 
 const TONE_PALETTE: Record<'cyan' | 'violet' | 'amber', readonly [string, string, string, string]> = {
-  cyan: ['#38e8ff', '#00b8d4', '#a78bfa', '#f2f2f7'],
-  violet: ['#a78bfa', '#7c3aed', '#38e8ff', '#d8b4fe'],
-  amber: ['#fbbf68', '#38e8ff', '#a78bfa', '#f3ead9'],
+  cyan: ['#38ccdc', '#1f9bb0', '#9d86f5', '#eef3fc'],
+  violet: ['#9d86f5', '#6e4ce0', '#38ccdc', '#e1dcfa'],
+  amber: ['#dda256', '#38ccdc', '#9d86f5', '#eef3fc'],
 };
 
 function karmKnotPoint(ribbon: number, angle: number, r: number, tNorm: number): { x: number; y: number; z: number } {
@@ -67,7 +67,7 @@ function buildParticles(size: number, tone: 'cyan' | 'violet' | 'amber'): Orbita
       speed: (0.022 + (i % 5) * 0.005) * (ribbon === 2 ? -1 : 1),
       spread: ((i * 7) % 11) / 11 - 0.5,
       radius: Math.max(0.8, size * (i % 4 === 0 ? 0.048 : 0.032)),
-      color: palette[i % palette.length] ?? '#fbbf68',
+      color: palette[i % palette.length] ?? '#dda256',
       baseAlpha: 0.45 + ((i * 3) % 7) * 0.08,
     });
   }
@@ -118,14 +118,14 @@ export const KarmParticleLoader: React.FC<KarmParticleLoaderProps> = ({
       // Subtle core luminescence (amber / cyan / violet blend matching Video 13)
       const coreGlow = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, size * 0.48);
       if (tone === 'amber') {
-        coreGlow.addColorStop(0, 'rgba(251, 191, 104, 0.28)');
-        coreGlow.addColorStop(0.55, 'rgba(56, 232, 255, 0.1)');
+        coreGlow.addColorStop(0, 'rgba(221, 162, 86, 0.28)');
+        coreGlow.addColorStop(0.55, 'rgba(56, 204, 220, 0.1)');
       } else if (tone === 'violet') {
-        coreGlow.addColorStop(0, 'rgba(167, 139, 250, 0.3)');
-        coreGlow.addColorStop(0.55, 'rgba(56, 232, 255, 0.1)');
+        coreGlow.addColorStop(0, 'rgba(157, 134, 245, 0.3)');
+        coreGlow.addColorStop(0.55, 'rgba(56, 204, 220, 0.1)');
       } else {
-        coreGlow.addColorStop(0, 'rgba(56, 232, 255, 0.3)');
-        coreGlow.addColorStop(0.55, 'rgba(167, 139, 250, 0.12)');
+        coreGlow.addColorStop(0, 'rgba(56, 204, 220, 0.3)');
+        coreGlow.addColorStop(0.55, 'rgba(157, 134, 245, 0.12)');
       }
       coreGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = coreGlow;

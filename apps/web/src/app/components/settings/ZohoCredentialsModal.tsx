@@ -161,12 +161,12 @@ export const ZohoCredentialsModal: React.FC<ZohoCredentialsModalProps> = ({
             role="status"
             className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-3.5 py-3"
             style={{
-              borderColor: 'color-mix(in srgb, var(--k-positive) 35%, transparent)',
-              background: 'color-mix(in srgb, var(--k-positive) 10%, transparent)',
+              borderColor: 'color-mix(in srgb, var(--k-cyan) 35%, transparent)',
+              background: 'color-mix(in srgb, var(--k-cyan) 10%, transparent)',
             }}
           >
             <div className="flex min-w-0 items-start gap-2.5">
-              <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[var(--k-positive)]" />
+              <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
               <div className="min-w-0">
                 <div className="truncate text-[12.5px] font-semibold text-[var(--k-t1)]">
                   Connected: {organizationName || 'Zoho Books organization'}
@@ -198,7 +198,7 @@ export const ZohoCredentialsModal: React.FC<ZohoCredentialsModalProps> = ({
               <KeyRound size={12} className="text-[var(--k-cyan)]" />
               Required fields checklist
             </span>
-            <Chip tone={readyCount === 4 ? 'sage' : 'neutral'} dot={readyCount === 4}>
+            <Chip tone={readyCount === 4 ? 'cyan' : 'neutral'} dot={readyCount === 4}>
               {readyCount} / 4 ready
             </Chip>
           </div>
@@ -214,7 +214,7 @@ export const ZohoCredentialsModal: React.FC<ZohoCredentialsModalProps> = ({
                 className={cx(
                   'flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors',
                   item.ok
-                    ? 'border-[var(--k-positive)]/35 bg-[var(--k-positive)]/10 text-[var(--k-positive)]'
+                    ? 'border-[var(--k-cyan)]/35 bg-[var(--k-cyan)]/10 text-[var(--k-cyan)]'
                     : 'border-[var(--k-line)] bg-[var(--k-panel-solid)] text-[var(--k-t3)]',
                 )}
               >

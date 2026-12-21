@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#07070b" />
+    <meta name="theme-color" content="#0c1018" />
     <title>ṚTA by KARM — Offline</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -20,15 +20,20 @@
       }
       body {
         margin: 0;
-        min-height: 100vh;
+        min-height: 100dvh;
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 24px;
+        padding:
+          max(24px, env(safe-area-inset-top))
+          max(24px, env(safe-area-inset-right))
+          max(24px, env(safe-area-inset-bottom))
+          max(24px, env(safe-area-inset-left));
         background:
-          radial-gradient(ellipse 75% 55% at 50% 0%, rgba(34, 211, 238, 0.14), transparent 62%),
-          #07070b;
-        color: #f6f3ec;
+          radial-gradient(ellipse 74% 50% at 80% 0%, rgba(110, 76, 224, 0.2), transparent 62%),
+          radial-gradient(ellipse 68% 46% at 18% 4%, rgba(31, 155, 176, 0.16), transparent 60%),
+          #0c1018;
+        color: #eef3fc;
         font-family: 'Plus Jakarta Sans', 'Noto Sans', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         font-synthesis-weight: none;
         -webkit-font-smoothing: antialiased;
@@ -37,11 +42,11 @@
         width: 100%;
         max-width: 420px;
         border-radius: 22px;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        background: rgba(16, 16, 24, 0.9);
+        border: 1px solid rgba(214, 224, 245, 0.12);
+        background: rgba(18, 22, 34, 0.92);
         padding: 32px 28px;
         text-align: center;
-        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+        box-shadow: 0 24px 64px rgba(3, 5, 12, 0.72);
       }
       .badge {
         display: inline-flex;
@@ -49,9 +54,10 @@
         gap: 8px;
         padding: 5px 12px;
         border-radius: 999px;
-        border: 1px solid rgba(251, 191, 104, 0.35);
-        background: rgba(251, 191, 104, 0.12);
-        color: #fbbf68;
+        border: 1px solid rgba(221, 162, 86, 0.35);
+        background: rgba(221, 162, 86, 0.12);
+        color: #dda256;
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
         font-size: 11px;
         font-weight: 600;
         letter-spacing: 0.12em;
@@ -61,19 +67,21 @@
         width: 7px;
         height: 7px;
         border-radius: 999px;
-        background: #fbbf68;
+        background: #dda256;
       }
       h1 {
         margin: 18px 0 10px;
-        font-size: 22px;
+        font-family: 'Unbounded', 'Noto Sans', sans-serif;
+        font-size: 20px;
         font-weight: 700;
-        letter-spacing: -0.03em;
+        letter-spacing: -0.025em;
+        color: #eef3fc;
       }
       p {
         margin: 0 0 24px;
         font-size: 14px;
         line-height: 1.6;
-        color: #b8b4c4;
+        color: #b8c4d9;
       }
       button {
         display: inline-flex;
@@ -83,11 +91,12 @@
         padding: 0 22px;
         border: 0;
         border-radius: 12px;
-        background: linear-gradient(135deg, #22d3ee, #0891b2);
-        color: #041014;
+        background: linear-gradient(135deg, #42d4e2, #25b0c2);
+        color: #05141a;
         font-size: 14px;
         font-weight: 700;
         cursor: pointer;
+        box-shadow: 0 10px 26px rgba(47, 204, 209, 0.3);
       }
       button:active {
         transform: scale(0.98);

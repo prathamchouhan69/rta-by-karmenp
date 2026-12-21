@@ -39,7 +39,7 @@ export const FluxMotionOrb: React.FC<MotionProps> = ({
       radius: 3 + (idx % 4) * 2.3,
       speed: (0.025 + (idx % 3) * 0.012) * (idx % 2 === 0 ? 1 : -1),
       dotSize: idx % 3 === 0 ? 1.8 : 1.15,
-      color: offline ? '#f59e0b' : idx % 2 === 0 ? '#22d3ee' : '#a78bfa',
+      color: offline ? '#dda256' : idx % 2 === 0 ? '#38ccdc' : '#9d86f5',
     }));
 
     const drawFrame = (t: number) => {
@@ -49,15 +49,15 @@ export const FluxMotionOrb: React.FC<MotionProps> = ({
       // Glowing core
       const coreRadius = 3.2 + (reducedMotion ? 0 : Math.sin(t * 0.005 * boost) * 0.8);
       const grad = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, size * 0.46);
-      grad.addColorStop(0, offline ? 'rgba(251, 191, 36, 0.95)' : 'rgba(34, 211, 238, 0.95)');
-      grad.addColorStop(0.45, offline ? 'rgba(245, 158, 11, 0.35)' : 'rgba(167, 139, 250, 0.35)');
-      grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+      grad.addColorStop(0, offline ? 'rgba(221, 162, 86, 0.95)' : 'rgba(56,204,220,0.95)');
+      grad.addColorStop(0.45, offline ? 'rgba(221, 162, 86, 0.32)' : 'rgba(157, 134, 245, 0.42)');
+      grad.addColorStop(1, 'rgba(110, 76, 224, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(cx, cy, size * 0.46, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = offline ? '#fbbf24' : '#e0faff';
+      ctx.fillStyle = offline ? '#dda256' : '#eef3fc';
       ctx.beginPath();
       ctx.arc(cx, cy, coreRadius, 0, Math.PI * 2);
       ctx.fill();
@@ -92,8 +92,8 @@ export const FluxMotionOrb: React.FC<MotionProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, [active, intense, offline, reducedMotion, size]);
 
-  const ringColor = offline ? 'rgba(251, 191, 36, 0.72)' : 'rgba(34, 211, 238, 0.78)';
-  const ringViolet = offline ? 'rgba(245, 158, 11, 0.55)' : 'rgba(167, 139, 250, 0.72)';
+  const ringColor = offline ? 'rgba(221, 162, 86, 0.72)' : 'rgba(56,204,220,0.78)';
+  const ringViolet = offline ? 'rgba(221, 162, 86, 0.52)' : 'rgba(157, 134, 245, 0.74)';
 
   return (
     <div
@@ -175,8 +175,8 @@ export const LifeScanMotionRadar: React.FC<MotionProps> = ({
         sweep = (sweep + speed) % (Math.PI * 2);
       }
 
-      const primary = offline ? '251, 191, 36' : intense ? '167, 139, 250' : '20, 184, 166';
-      const bright = offline ? '#fbbf24' : intense ? '#c4b5fd' : '#2dd4bf';
+      const primary = offline ? '221, 162, 86' : intense ? '157, 134, 245' : '56, 204, 220';
+      const bright = offline ? '#dda256' : intense ? '#c5b7fc' : '#7ae2ec';
 
       // Outer static telemetry ring
       ctx.strokeStyle = `rgba(${primary}, 0.45)`;
@@ -262,8 +262,8 @@ export const LifeScanMotionRadar: React.FC<MotionProps> = ({
           position: 'absolute',
           width: Math.max(8, Math.round(size * 0.32)),
           height: Math.max(8, Math.round(size * 0.32)),
-          border: `1.2px solid ${offline ? '#fbbf24' : '#5eead4'}`,
-          backgroundColor: offline ? 'rgba(251, 191, 36, 0.18)' : 'rgba(45, 212, 191, 0.2)',
+          border: `1.2px solid ${offline ? '#dda256' : '#9d86f5'}`,
+          backgroundColor: offline ? 'rgba(221, 162, 86, 0.18)' : 'rgba(110, 76, 224, 0.24)',
           borderRadius: '2px',
           transformStyle: 'preserve-3d',
           animationDuration: intense ? '2.2s' : '6s',

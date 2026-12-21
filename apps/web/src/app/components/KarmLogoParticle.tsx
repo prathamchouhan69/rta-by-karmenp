@@ -20,7 +20,7 @@ interface Particle {
   color: string;
 }
 
-const KARM_PALETTE = ['#22d3ee', '#818cf8', '#a78bfa', '#fbbf68'] as const;
+const KARM_PALETTE = ['#38ccdc', '#6ea8e5', '#9d86f5', '#dda256'] as const;
 
 function buildFallbackKarmParticles(width: number, height: number): Particle[] {
   const scale = Math.min(width, height) / 100;
@@ -28,9 +28,9 @@ function buildFallbackKarmParticles(width: number, height: number): Particle[] {
   const oy = (height - 100 * scale) / 2;
 
   const segments: Array<{ x1: number; y1: number; x2: number; y2: number; steps: number; color: string }> = [
-    { x1: 28, y1: 24, x2: 28, y2: 76, steps: 20, color: '#22d3ee' },
-    { x1: 28, y1: 50, x2: 72, y2: 26, steps: 18, color: '#818cf8' },
-    { x1: 45, y1: 44, x2: 72, y2: 74, steps: 16, color: '#a78bfa' },
+    { x1: 28, y1: 24, x2: 28, y2: 76, steps: 20, color: '#38ccdc' },
+    { x1: 28, y1: 50, x2: 72, y2: 26, steps: 18, color: '#6ea8e5' },
+    { x1: 45, y1: 44, x2: 72, y2: 74, steps: 16, color: '#9d86f5' },
   ];
 
   const particles: Particle[] = [];
@@ -69,8 +69,8 @@ function buildFallbackKarmParticles(width: number, height: number): Particle[] {
 
   // Terminal nodes matching KARM icon endpoints
   [
-    { x: 72, y: 26, color: '#22d3ee' },
-    { x: 72, y: 74, color: '#fbbf68' },
+    { x: 72, y: 26, color: '#38ccdc' },
+    { x: 72, y: 74, color: '#dda256' },
   ].forEach((node) => {
     const px = ox + node.x * scale;
     const py = oy + node.y * scale;
@@ -134,7 +134,7 @@ function sampleImageParticles(img: HTMLImageElement, width: number, height: numb
           vy: 0,
           radius: baseRadius * (0.82 + ((px + py) % 3) * 0.14),
           opacity: 0.72 + Math.min(0.25, (a / 255) * 0.25),
-          color: KARM_PALETTE[colorIdx] ?? '#22d3ee',
+          color: KARM_PALETTE[colorIdx] ?? '#38ccdc',
         });
       }
     }

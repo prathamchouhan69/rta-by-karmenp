@@ -241,7 +241,7 @@ function nowLabel(): string {
 }
 
 const AGING_BUCKETS = [
-  { name: '0–30 days', color: '#22d3ee', maxDays: 30 },
+  { name: '0–30 days', color: '#38ccdc', maxDays: 30 },
   { name: '31–60 days', color: '#a78bfa', maxDays: 60 },
   { name: '61–90 days', color: '#fbbf24', maxDays: 90 },
   { name: '90+ days', color: '#fb7185', maxDays: Number.POSITIVE_INFINITY },

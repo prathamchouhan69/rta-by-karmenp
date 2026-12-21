@@ -31,23 +31,23 @@ const TONE_STYLES: Record<
   cyan: {
     accent: 'var(--k-cyan)',
     soft: 'var(--k-cyan-soft)',
-    glow: 'rgba(34,211,238,0.2)',
-    sheetGrad: 'linear-gradient(135deg, rgba(34,211,238,0.42), rgba(14,116,144,0.22) 55%, rgba(167,139,250,0.34))',
-    sheetBorder: 'rgba(34,211,238,0.34)',
+    glow: 'rgba(56, 204, 220, 0.2)',
+    sheetGrad: 'linear-gradient(135deg, rgba(56, 204, 220, 0.4), rgba(31, 155, 176, 0.22) 55%, rgba(157, 134, 245, 0.32))',
+    sheetBorder: 'rgba(56, 204, 220, 0.34)',
   },
   violet: {
     accent: 'var(--k-violet)',
     soft: 'var(--k-violet-soft)',
-    glow: 'rgba(167,139,250,0.22)',
-    sheetGrad: 'linear-gradient(135deg, rgba(167,139,250,0.44), rgba(91,33,182,0.24) 55%, rgba(34,211,238,0.3))',
-    sheetBorder: 'rgba(167,139,250,0.34)',
+    glow: 'rgba(157, 134, 245, 0.22)',
+    sheetGrad: 'linear-gradient(135deg, rgba(157, 134, 245, 0.42), rgba(110, 76, 224, 0.24) 55%, rgba(56, 204, 220, 0.28))',
+    sheetBorder: 'rgba(157, 134, 245, 0.34)',
   },
   amber: {
     accent: 'var(--k-amber)',
     soft: 'var(--k-amber-soft)',
-    glow: 'rgba(251,191,104,0.2)',
-    sheetGrad: 'linear-gradient(135deg, rgba(251,191,104,0.42), rgba(180,83,9,0.22) 55%, rgba(167,139,250,0.28))',
-    sheetBorder: 'rgba(251,191,104,0.34)',
+    glow: 'rgba(221, 162, 86, 0.2)',
+    sheetGrad: 'linear-gradient(135deg, rgba(221, 162, 86, 0.38), rgba(158, 93, 16, 0.22) 55%, rgba(157, 134, 245, 0.26))',
+    sheetBorder: 'rgba(221, 162, 86, 0.34)',
   },
 };
 
@@ -182,7 +182,7 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
             className="pointer-events-none absolute left-3 right-3.5 top-6 h-16 rounded-t-xl border px-3 py-2 shadow-sm"
             style={{
               background: 'color-mix(in srgb, var(--k-panel-solid) 94%, transparent)',
-              borderColor: 'rgba(255,255,255,0.16)',
+              borderColor: 'var(--k-line-strong)',
               transform: lifted ? 'translateY(-5px) rotate(1.3deg)' : 'translateY(0px) rotate(0.3deg)',
               transition: reducedMotion ? 'none' : 'transform 230ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
@@ -253,7 +253,7 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
                 className={cx(
                   'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
                   activeOpen
-                    ? 'border-[var(--k-cyan)] bg-[var(--k-cyan)] text-[#041014] shadow-md'
+                    ? 'border-[var(--k-cyan)] bg-[var(--k-cyan)] text-[#05141a] shadow-md'
                     : 'border-[var(--k-line-strong)] text-[var(--k-t1)] hover:border-[var(--k-cyan)] hover:text-[var(--k-cyan)]',
                 )}
                 style={!activeOpen ? { background: 'var(--k-inset)' } : undefined}

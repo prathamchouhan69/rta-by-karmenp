@@ -63,7 +63,7 @@ export const ProjectDetail: React.FC = () => {
           </div>
           <div>
             <span className="type-label text-slate-400 block mb-1">EARNED VALUE (EV)</span>
-            <span className="type-financial text-xl text-cyan-300">{formatRupees(project.earned_value, true)}</span>
+            <span className="type-financial text-xl text-blue-300">{formatRupees(project.earned_value, true)}</span>
           </div>
           <div>
             <span className="type-label text-slate-400 block mb-1">CPI / SPI INDICES</span>
@@ -82,7 +82,7 @@ export const ProjectDetail: React.FC = () => {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="type-label text-slate-300">MILESTONES & ARCHITECTURAL VERIFICATION NODES</h3>
-            <span className="text-xs font-mono text-cyan-400">CRITICAL PATH</span>
+            <span className="text-xs font-mono text-blue-400">CRITICAL PATH</span>
           </div>
           <div className="space-y-2">
             {project.milestones.map((m) => (
@@ -113,7 +113,7 @@ export const ProjectDetail: React.FC = () => {
           <div className="space-y-3 pt-3 border-t border-white/10">
             <div className="flex items-center justify-between">
               <h3 className="type-label text-slate-300">LINKED TASKS ({projectTasks.length})</h3>
-              <span className="text-xs font-mono text-cyan-400">ASSIGNED CREW</span>
+              <span className="text-xs font-mono text-blue-400">ASSIGNED CREW</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {projectTasks.map(t => (
@@ -133,9 +133,9 @@ export const ProjectDetail: React.FC = () => {
                         e.stopPropagation();
                         syncWithGoogleCalendar(t.id);
                       }}
-                      className="text-cyan-400 hover:underline flex items-center gap-1"
+                      className="text-blue-400 hover:underline flex items-center gap-1"
                     >
-                      <IconCalendar size={11} color="#00f2fe" />
+                      <IconCalendar size={11} color="#38ccdc" />
                       <span>Cal Sync</span>
                     </button>
                   </div>

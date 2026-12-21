@@ -24,7 +24,7 @@ export const NowScreen: React.FC = () => {
 
   // Rearrangeable metrics state (Video 07)
   const [metrics, setMetrics] = useState([
-    { id: 'cash', label: 'TOTAL CASH BALANCE', value: '₹42,30,500.00', trend: '+₹1.24 L/day', trendDirection: 'up' as const, color: '#00f2fe', status: 'optimal' as const },
+    { id: 'cash', label: 'TOTAL CASH BALANCE', value: '₹42,30,500.00', trend: '+₹1.24 L/day', trendDirection: 'up' as const, color: '#38ccdc', status: 'optimal' as const },
     { id: 'overdue', label: 'OVERDUE RECEIVABLES', value: '₹28,40,000.00', trend: '3 Past Grace', trendDirection: 'down' as const, color: '#f43f5e', status: 'critical' as const },
     { id: 'revenue', label: 'MONTH REVENUE (INVOICED)', value: '₹1,45,60,000.00', trend: '+23.2% vs Target', trendDirection: 'up' as const, color: '#facc15', status: 'optimal' as const },
     { id: 'gst', label: 'Q3 GST TAX LIABILITY', value: '₹14,80,000.00', trend: 'Due 20 Dec', trendDirection: 'neutral' as const, color: '#a855f7', status: 'warning' as const },
@@ -66,7 +66,7 @@ export const NowScreen: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="type-label text-cyan-400">MAILY ACTION INBOX</span>
+            <span className="type-label text-blue-400">MAILY ACTION INBOX</span>
             <span className="text-[10px] text-slate-500 font-mono">/</span>
             <span className="text-[10px] text-slate-400 font-mono">GEN-Z OPERATING COCKPIT</span>
           </div>
@@ -80,9 +80,9 @@ export const NowScreen: React.FC = () => {
           <button
             onClick={() => triggerZohoLiveScan()}
             disabled={zohoScanState === 'scanning' || zohoScanState === 'syncing'}
-            className="type-button px-4 py-2.5 rounded-xl bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 text-xs transition-all flex items-center gap-2 active:scale-95 disabled:opacity-50"
+            className="type-button px-4 py-2.5 rounded-xl bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-500/40 text-blue-300 text-xs transition-all flex items-center gap-2 active:scale-95 disabled:opacity-50"
           >
-            <IconTeslaCoil size={14} color="#00f2fe" />
+            <IconTeslaCoil size={14} color="#38ccdc" />
             <span>Sync Live Zoho Books</span>
           </button>
         </div>
@@ -109,16 +109,16 @@ export const NowScreen: React.FC = () => {
       </div>
 
       {/* Universal Calculus ELI5 Card Embedded on Cash Inflow */}
-      <div className="p-6 rounded-3xl bg-gradient-to-br from-[#090e18] via-[#06080d] to-[#04060a] border border-cyan-500/30 shadow-2xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-cyan-500/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="p-6 rounded-3xl bg-gradient-to-br from-[#090e18] via-[#06080d] to-[#04060a] border border-indigo-500/30 shadow-2xl relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-80 h-80 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-blue-400">
               <IconAccounting size={20} />
             </div>
             <div>
-              <span className="type-label text-cyan-400 text-[10px] block">THE KARM LAW · ZOHO BOOKS VERBATIM</span>
+              <span className="type-label text-blue-400 text-[10px] block">THE KARM LAW · ZOHO BOOKS VERBATIM</span>
               <h2 className="type-h3 text-white">Live Enterprise Treasury State</h2>
             </div>
           </div>
@@ -181,7 +181,7 @@ export const NowScreen: React.FC = () => {
             </div>
           </div>
 
-          <button className="type-button text-xs text-cyan-400 hover:underline flex items-center gap-1">
+          <button className="type-button text-xs text-blue-400 hover:underline flex items-center gap-1">
             <span>{isBriefingExpanded ? 'Collapse' : 'Expand All (13)'}</span>
             <IconChevronRight size={14} className={`transition-transform ${isBriefingExpanded ? 'rotate-90' : ''}`} />
           </button>
@@ -240,7 +240,7 @@ export const NowScreen: React.FC = () => {
                   updateInvoiceStatus('inv-1', 'paid');
                   markActionApproved('action-1');
                 }}
-                className="type-button px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 text-black font-bold text-xs transition-all active:scale-95 shadow-[0_0_15px_rgba(56,189,248,0.3)]"
+                className="type-button px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-blue-400 hover:from-sky-300 hover:to-blue-300 text-black font-bold text-xs transition-all active:scale-95 shadow-[0_0_15px_rgba(56,189,248,0.3)]"
               >
                 Approve Payment (₹64,944.84)
               </button>

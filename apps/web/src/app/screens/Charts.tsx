@@ -45,14 +45,14 @@ const FAMILIES: readonly ChartFamily[] = [
 ];
 
 const PALETTE = [
-  '#22d3ee',
-  '#38bdf8',
-  '#f59e0b',
-  '#fb7185',
-  '#fbbf68',
-  '#818cf8',
-  '#c084fc',
-  '#a78bfa',
+  '#38ccdc',
+  '#9d86f5',
+  '#6ea8e5',
+  '#dda256',
+  '#d9637c',
+  '#1f9bb0',
+  '#6e4ce0',
+  '#b5c2d9',
 ];
 
 interface ChartPresetDef {
@@ -212,7 +212,7 @@ export const ChartsScreen: React.FC = () => {
         displayText: hasData ? `${mpCount} Zoho invoices` : 'MAP_DATA_MISSING',
         rawText: hasData ? String(mpCount) : '0',
         note: hasData ? 'Zoho GSTIN prefix 23 (Madhya Pradesh)' : 'MAP_DATA_MISSING — no Zoho place_of_supply records',
-        color: hasData ? '#22d3ee' : '#334155',
+        color: hasData ? '#38ccdc' : '#334155',
       };
     });
   }, [snapshot.invoices.length]);

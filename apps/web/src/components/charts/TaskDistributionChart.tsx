@@ -17,7 +17,7 @@ export const TaskDistributionChart: React.FC<{ height?: number }> = ({ height = 
             <h4 className="type-label text-white">
               ANT COLONY WORKLOAD BALANCE
             </h4>
-            <span className="type-label px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/30">
+            <span className="type-label px-1.5 py-0.5 rounded bg-indigo-950 text-blue-300 border border-indigo-500/30">
               Chart #6 Distribution
             </span>
           </div>
@@ -29,7 +29,7 @@ export const TaskDistributionChart: React.FC<{ height?: number }> = ({ height = 
             <span className="text-slate-300 font-interface">Completed</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-400" />
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-400" />
             <span className="text-slate-300 font-interface">In Progress</span>
           </div>
         </div>
@@ -42,7 +42,7 @@ export const TaskDistributionChart: React.FC<{ height?: number }> = ({ height = 
             <XAxis dataKey="member" stroke="#64748b" fontSize={11} tickLine={false} fontFamily="var(--font-interface)" />
             <YAxis stroke="#64748b" fontSize={11} tickLine={false} fontFamily="var(--font-numeric)" />
             <Bar dataKey="completed" fill="#7000ff" radius={[6, 6, 0, 0]} name="Completed" isAnimationActive={false} />
-            <Bar dataKey="open" fill="#00f2fe" radius={[6, 6, 0, 0]} name="In Progress" isAnimationActive={false} />
+            <Bar dataKey="open" fill="#38ccdc" radius={[6, 6, 0, 0]} name="In Progress" isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>

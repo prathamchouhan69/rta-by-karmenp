@@ -81,7 +81,39 @@ export const SettingsScreen: React.FC = () => {
   const [signOutModalOpen, setSignOutModalOpen] = useState(false);
   const [zohoModalOpen, setZohoModalOpen] = useState(false);
   const [versionTaps, setVersionTaps] = useState(0);
+  const [pwaChecks, setPwaChecks] = useState<{ swActive: boolean; fontCacheReady: boolean; manifestLinked: boolean }>({
+    swActive: false,
+    fontCacheReady: false,
+    manifestLinked: false,
+  });
   const studio = themeMode === 'studio' || themeMode === 'day';
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const manifestLinked = Boolean(document.querySelector('link[rel="manifest"]'));
+    let active = true;
+    const check = async () => {
+      let swActive = false;
+      let fontCacheReady = false;
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          swActive = Boolean(reg?.active);
+        }
+        if ('caches' in window) {
+          const keys = await window.caches.keys();
+          fontCacheReady = keys.some((k) => k.includes('fonts'));
+        }
+      } catch {
+        // ignore unsupported browser storage APIs
+      }
+      if (active) setPwaChecks({ swActive, fontCacheReady, manifestLinked });
+    };
+    void check();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -135,18 +167,18 @@ export const SettingsScreen: React.FC = () => {
     {
       id: 'signal' as const,
       name: 'Signal',
-      tagline: 'Midnight console · cyan & violet',
-      detail: 'The original night console. Deep midnight surfaces with electric cyan and soft violet accents built for clarity after dark.',
+      tagline: 'Midnight navy · aqua cyan & soft violet',
+      detail: 'Hero dark mode built on layered midnight navy surfaces with faint indigo-purple haze, luminous cyan actions, violet highlights, and rare calm green.',
       icon: Signal,
-      swatches: ['#050508', '#38e8ff', '#a78bfa', '#f2f2f7'],
+      swatches: ['#0c1018', '#38ccdc', '#9d86f5', '#eef3fc'],
     },
     {
       id: 'studio' as const,
       name: 'Studio',
-      tagline: 'Daylight lavender · teal & indigo',
-      detail: 'The original daylight skin. Soft lavender surfaces, teal primary actions, indigo accents, and crisp deep-plum ink.',
+      tagline: 'Cool alabaster navy · oceanic cyan & indigo',
+      detail: 'Matching light mode keeping the same navy, cyan, and violet character with crisp ink and high contrast.',
       icon: Palette,
-      swatches: ['#eee8f5', '#0e7490', '#5d3aff', '#1a1424'],
+      swatches: ['#f2f5fa', '#0d7c8f', '#5a42c4', '#0f172a'],
     },
   ];
 
@@ -193,10 +225,10 @@ export const SettingsScreen: React.FC = () => {
                 key={item.id}
                 onClick={() => setTab(item.id)}
                 className={cx(
-                  'flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[11px] font-semibold transition-colors',
+                  'flex w-full items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-[11px] font-semibold transition-colors',
                   tab === item.id
-                    ? 'bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]'
-                    : 'text-[var(--k-t2)] hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)]',
+                    ? 'border-[var(--k-selected-line)] bg-[var(--k-selected)] text-[var(--k-cyan)]'
+                    : 'border-transparent text-[var(--k-t2)] hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)]',
                 )}
               >
                 <item.icon size={14} />
@@ -243,22 +275,22 @@ export const SettingsScreen: React.FC = () => {
                         <div
                           className="relative mb-3 h-[74px] overflow-hidden rounded-xl border"
                           style={{
-                            background: option.id === 'signal' ? '#090910' : '#f4eef9',
-                            borderColor: option.id === 'signal' ? 'rgba(255,255,255,0.1)' : 'rgba(51,30,82,0.12)',
+                            background: option.id === 'signal' ? '#0c1018' : '#f2f5fa',
+                            borderColor: option.id === 'signal' ? 'rgba(214,224,245,0.12)' : 'rgba(15,23,42,0.10)',
                           }}
                         >
                           <div
                             className="absolute inset-y-0 left-0 w-[26%] border-r"
                             style={{
-                              background: option.id === 'signal' ? 'rgba(5,5,8,0.8)' : '#fbf8fe',
-                              borderColor: option.id === 'signal' ? 'rgba(255,255,255,0.08)' : 'rgba(51,30,82,0.09)',
+                              background: option.id === 'signal' ? '#090a0f' : '#eaf0f8',
+                              borderColor: option.id === 'signal' ? 'rgba(214,224,245,0.09)' : 'rgba(15,23,42,0.08)',
                             }}
                           />
-                          <div className="absolute left-[33%] top-3 h-2 w-[30%] rounded-full" style={{ background: option.id === 'signal' ? 'rgba(242,242,247,0.22)' : 'rgba(26,20,36,0.18)' }} />
-                          <div className="absolute left-[33%] top-7 h-1.5 w-[22%] rounded-full" style={{ background: option.id === 'signal' ? 'rgba(180,178,196,0.25)' : 'rgba(26,20,36,0.1)' }} />
+                          <div className="absolute left-[33%] top-3 h-2 w-[30%] rounded-full" style={{ background: option.id === 'signal' ? 'rgba(238,243,252,0.24)' : 'rgba(15,23,42,0.18)' }} />
+                          <div className="absolute left-[33%] top-7 h-1.5 w-[22%] rounded-full" style={{ background: option.id === 'signal' ? 'rgba(184,196,217,0.28)' : 'rgba(15,23,42,0.10)' }} />
                           <div
                             className="absolute bottom-3 left-[33%] right-3 top-[46px] rounded-md"
-                            style={{ background: option.id === 'signal' ? 'rgba(56,232,255,0.12)' : 'rgba(93,58,255,0.09)' }}
+                            style={{ background: option.id === 'signal' ? 'rgba(110,76,224,0.16)' : 'rgba(90,66,196,0.10)' }}
                           />
                           <div className="absolute bottom-3 left-[33%] right-3 flex items-center gap-1">
                             {[38, 58, 44, 70, 52, 82].map((value, index) => (
@@ -267,14 +299,14 @@ export const SettingsScreen: React.FC = () => {
                                 className="flex-1 rounded-sm"
                                 style={{
                                   height: `${value * 0.25}px`,
-                                  background: option.id === 'signal' ? (index === 5 ? '#38e8ff' : 'rgba(167,139,250,0.58)') : (index === 5 ? '#0e7490' : 'rgba(93,58,255,0.42)'),
+                                  background: option.id === 'signal' ? (index === 5 ? '#38ccdc' : 'rgba(157,134,245,0.62)') : (index === 5 ? '#0d7c8f' : 'rgba(90,66,196,0.45)'),
                                 }}
                               />
                             ))}
                           </div>
                           <div
                             className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full"
-                            style={{ background: option.swatches[1], color: option.id === 'signal' ? '#050508' : '#fbf8fe', fontSize: 9 }}
+                            style={{ background: option.swatches[1], color: option.id === 'signal' ? '#05141a' : '#ffffff', fontSize: 9 }}
                           >
                             <option.icon size={11} />
                           </div>
@@ -530,6 +562,70 @@ export const SettingsScreen: React.FC = () => {
                     ) : null}
                   </div>
                 </div>
+
+                <div className="mt-4 space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-t3)]">
+                    iPhone 16 Pro &amp; Offline Readiness Checklist
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {[
+                      {
+                        label: 'Home Screen install',
+                        value: isStandalone ? 'Installed (standalone)' : 'In browser — Share → Add to Home Screen',
+                        ok: isStandalone,
+                      },
+                      {
+                        label: 'Offline service worker',
+                        value: pwaChecks.swActive ? 'Active & ready' : 'Not active yet',
+                        ok: pwaChecks.swActive,
+                      },
+                      {
+                        label: 'Web app manifest',
+                        value: pwaChecks.manifestLinked ? 'Linked (ṚTA KARM)' : 'Missing link',
+                        ok: pwaChecks.manifestLinked,
+                      },
+                      {
+                        label: 'Offline font cache',
+                        value: pwaChecks.fontCacheReady ? 'Cached locally' : 'Will cache on reload',
+                        ok: pwaChecks.fontCacheReady,
+                      },
+                      {
+                        label: 'Notification opt-in',
+                        value:
+                          notificationPermission === 'granted'
+                            ? 'Allowed by user'
+                            : notificationPermission === 'denied'
+                              ? 'Blocked in browser settings'
+                              : notificationPermission === 'unsupported'
+                                ? 'Requires installed iOS PWA / desktop'
+                                : 'Not requested yet (manual opt-in)',
+                        ok: notificationPermission === 'granted',
+                      },
+                      {
+                        label: 'Reduced motion',
+                        value: reducedMotion ? 'Enabled (calm UI)' : 'Standard motion active',
+                        ok: true,
+                      },
+                    ].map((item) => (
+                      <div
+                        key={item.label}
+                        className="flex items-start justify-between gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5"
+                      >
+                        <div>
+                          <div className="text-[11.5px] font-semibold text-[var(--k-t1)]">{item.label}</div>
+                          <div className="mt-0.5 text-[10.5px] text-[var(--k-t3)]">{item.value}</div>
+                        </div>
+                        <span
+                          className="mt-1 h-2 w-2 shrink-0 rounded-full"
+                          style={{
+                            background: item.ok ? 'var(--k-cyan)' : 'var(--k-amber)',
+                          }}
+                          aria-hidden="true"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </Panel>
             </>
           ) : null}
@@ -544,10 +640,10 @@ export const SettingsScreen: React.FC = () => {
                 />
                 <div className="mt-4 space-y-2">
                   {([
-                    { name: 'Zoho Books', role: 'Invoices, bills, contacts, items', status: ledgerConnected ? 'connected' : mode === 'demo' ? 'demo adapter' : 'practice · sparse', tone: ledgerConnected ? 'cyan' : 'amber' },
+                    { name: 'Zoho Books', role: 'Invoices, bills, contacts, items', status: ledgerConnected ? 'connected' : mode === 'demo' ? 'not connected' : 'setup required', tone: ledgerConnected ? 'cyan' : 'amber' },
                     { name: 'Google Workspace', role: 'Drive, Sheets, Docs, Gmail, Calendar, Tasks, Forms, Chat, Contacts & Picker', status: googleConnected ? 'connected' : 'sign-in needed', tone: googleConnected ? 'cyan' : 'amber' },
-                    { name: 'Flux operating layer', role: 'Briefing, health, source-grounded answers', status: 'available', tone: 'violet' },
-                    { name: 'Dispatch telemetry', role: 'Fleet position and challan state', status: 'sample', tone: 'amber' },
+                    { name: 'Flux operating layer', role: 'Briefing, health, source-grounded answers (full access)', status: 'available', tone: 'violet' },
+                    { name: 'Dispatch telemetry', role: 'Fleet position and challan state', status: 'not configured', tone: 'amber' },
                     { name: 'Gates register', role: 'Statutory permissions and evidence', status: 'workspace', tone: 'cyan' },
                   ] as Array<{ name: string; role: string; status: string; tone: Tone }>).map((row) => (
                     <div key={row.name} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">

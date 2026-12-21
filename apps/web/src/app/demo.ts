@@ -1381,7 +1381,7 @@ export const DEMO_SNAPSHOT: WorkspaceSnapshot = {
     { month: 'Nov', inflow: 186, outflow: 118, net: 68 },
   ],
   receivables: [
-    { name: '0–30 days', value: 410000, color: '#22d3ee' },
+    { name: '0–30 days', value: 410000, color: '#38ccdc' },
     { name: '31–60 days', value: 152000, color: '#a78bfa' },
     { name: '61–90 days', value: 184000, color: '#fbbf24' },
     { name: '90+ days', value: 100000, color: '#fb7185' },

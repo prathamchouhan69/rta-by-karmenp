@@ -25,7 +25,7 @@ export const StarfishRadialFan: React.FC = () => {
     icon: React.ReactNode;
     color: string;
   }[] = [
-    { screen: 'now', label: 'Now', sublabel: 'Action Inbox', icon: <IconHome size={16} />, color: '#00f2fe' },
+    { screen: 'now', label: 'Now', sublabel: 'Action Inbox', icon: <IconHome size={16} />, color: '#38ccdc' },
     { screen: 'ledger', label: 'Ledger', sublabel: 'Zoho Books & Cash', icon: <IconAccounting size={16} />, color: '#38bdf8' },
     { screen: 'harvest', label: 'Harvest', sublabel: 'Projects & Sites', icon: <IconProjects size={16} />, color: '#a855f7' },
     { screen: 'routes', label: 'Routes', sublabel: 'Fleet & Logistics', icon: <IconFleet size={16} />, color: '#f59e0b' },
@@ -76,8 +76,8 @@ export const StarfishRadialFan: React.FC = () => {
                   onMouseLeave={() => setHoveredIndex(null)}
                   className={`relative flex items-center justify-center rounded-2xl transition-all shadow-xl group ${
                     isActive
-                      ? 'w-11 h-11 p-2.5 bg-cyan-950 border-2 border-cyan-400 text-cyan-300 shadow-[0_0_15px_rgba(0,242,254,0.35)]'
-                      : 'w-11 h-11 p-2.5 bg-[#090d15]/95 border border-white/15 text-slate-300 hover:text-white hover:border-cyan-400 hover:scale-110'
+                      ? 'w-11 h-11 p-2.5 bg-indigo-950 border-2 border-blue-400 text-blue-300 shadow-[0_0_15px_rgba(56,204,220,0.35)]'
+                      : 'w-11 h-11 p-2.5 bg-[#090d15]/95 border border-white/15 text-slate-300 hover:text-white hover:border-blue-400 hover:scale-110'
                   }`}
                   aria-label={`${item.label} (${item.sublabel})`}
                 >
@@ -87,7 +87,7 @@ export const StarfishRadialFan: React.FC = () => {
                   {(isHovered || isActive) && (
                     <div className="absolute right-13 whitespace-nowrap px-3 py-1.5 rounded-xl bg-[#090d15]/95 border border-white/10 shadow-2xl backdrop-blur-xl pointer-events-none">
                       <span className="type-h4 text-xs font-bold text-white block">{item.label}</span>
-                      <span className="text-[10px] font-mono text-cyan-400 block">{item.sublabel}</span>
+                      <span className="text-[10px] font-mono text-blue-400 block">{item.sublabel}</span>
                     </div>
                   )}
                 </button>
@@ -100,10 +100,10 @@ export const StarfishRadialFan: React.FC = () => {
       {/* Main Floating Trigger Button */}
       <button
         onClick={() => setIsStarfishOpen(!isStarfishOpen)}
-        className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition-all duration-300 active:scale-95 shadow-[0_0_25px_rgba(0,242,254,0.25)] ${
+        className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition-all duration-300 active:scale-95 shadow-[0_0_25px_rgba(56,204,220,0.25)] ${
           isStarfishOpen
             ? 'bg-gradient-to-tr from-rose-500 to-amber-500 border border-white/20 text-white rotate-45'
-            : 'bg-gradient-to-tr from-cyan-500 to-purple-600 border border-white/10 text-black hover:scale-105'
+            : 'bg-gradient-to-tr from-indigo-500 to-purple-600 border border-white/10 text-black hover:scale-105'
         }`}
         title="Starfish Radial Navigation (N-2)"
         aria-label="Toggle Starfish Radial Navigation"

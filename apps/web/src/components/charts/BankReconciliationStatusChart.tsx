@@ -17,7 +17,7 @@ export const BankReconciliationStatusChart: React.FC = () => {
             <h4 className="type-label text-white">
               BANK RECONCILIATION INTEGRITY
             </h4>
-            <span className="type-label px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/30">
+            <span className="type-label px-1.5 py-0.5 rounded bg-indigo-950 text-blue-300 border border-indigo-500/30">
               Chart #4 Reconcile
             </span>
           </div>

@@ -298,7 +298,7 @@ export const ZohoParityScreen: React.FC = () => {
                               })
                             }
                           >
-                            {rule.canViewBankBalances ? <ShieldCheck size={12} className="text-[var(--k-positive)]" /> : <EyeOff size={12} className="text-[var(--k-amber)]" />}
+                            {rule.canViewBankBalances ? <ShieldCheck size={12} className="text-[var(--k-cyan)]" /> : <EyeOff size={12} className="text-[var(--k-amber)]" />}
                             {rule.canViewBankBalances ? 'Visible' : 'Hidden'}
                           </Button>
                         </td>

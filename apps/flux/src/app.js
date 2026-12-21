@@ -31,6 +31,13 @@ import { Board } from './agents/board.js';
 import { Memory } from './agents/memory.js';
 import { istDate, nextRun } from './util/time.js';
 import { createSourcingModule } from './sourcing/store.js';
+import { AgenticFlags } from './agentic/flags.js';
+import { PolicyEngine } from './agentic/policies.js';
+import { MissionsEngine } from './agentic/missions.js';
+import { WatchersEngine } from './agentic/watchers.js';
+import { MissionControl } from './agentic/control.js';
+import { PlaybookMemory } from './agentic/memory.js';
+import { EvalGuard } from './agentic/evals.js';
 
 // Stands in for Zoho Books when it is not configured: every call fails clearly instead of crashing.
 class UnconfiguredReader {}
@@ -99,5 +106,14 @@ export function createFlux({ config, fetchFn = fetch, now = () => new Date(), sl
   const automations = { business: (i) => evaluateBusinessRules(i), health: (i) => evaluateHealthRules(i) };
   const meeting = { structure: (i) => structureMeeting(i), tasks: (m, actor) => meetingTasks(m, actor) };
 
-  return { config, store, audit, users, limiter, approvals, registry, usage, router, reader, writer, hsn, materials, health, docs, memory, sourcing, tools, agents, orchestrator, board, briefing, economy, radar, local, automations, meeting, startBriefing, stop, now };
+  const agenticFlags = new AgenticFlags({ store, audit, now });
+  const agenticPolicies = new PolicyEngine({ store, audit, now });
+  const agenticMissions = new MissionsEngine({ store, audit, flags: agenticFlags, policies: agenticPolicies, approvals, now });
+  const agenticWatchers = new WatchersEngine({ store, audit, flags: agenticFlags, now });
+  const agenticControl = new MissionControl({ flags: agenticFlags, missions: agenticMissions, watchers: agenticWatchers, approvals, audit, store, now });
+  const agenticPlaybook = new PlaybookMemory({ store, audit, flags: agenticFlags, now });
+  const agenticEvals = new EvalGuard({ store, audit, flags: agenticFlags, policies: agenticPolicies, approvals, now });
+  const agentic = { flags: agenticFlags, policies: agenticPolicies, missions: agenticMissions, watchers: agenticWatchers, control: agenticControl, playbook: agenticPlaybook, evals: agenticEvals, approvals };
+
+  return { config, store, audit, users, limiter, approvals, registry, usage, router, reader, writer, hsn, materials, health, docs, memory, sourcing, tools, agents, orchestrator, board, briefing, economy, radar, local, automations, meeting, agentic, startBriefing, stop, now };
 }

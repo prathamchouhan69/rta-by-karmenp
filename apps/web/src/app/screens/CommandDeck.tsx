@@ -59,6 +59,7 @@ export const CommandDeckScreen: React.FC = () => {
   const { snapshot, source, refresh, loading, notify } = useWorkspace();
   const { navigate } = useRouter();
   const [cashflowRange, setCashflowRange] = useState<RevenueRange>('YTD');
+  const [steppedLine, setSteppedLine] = useState(false);
   const [receivablesRange, setReceivablesRange] = useState<ReceivablesWindow>('all');
   const [selectedBucket, setSelectedBucket] = useState<string | null>(null);
 
@@ -355,7 +356,37 @@ export const CommandDeckScreen: React.FC = () => {
             title="Cash in, cash out, net position."
             subtitle={`${visibleCashflow.length} months of Zoho operating flow. Values in lakhs; Zoho Books remains the ledger of record.`}
             action={
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  role="group"
+                  aria-label="Cashflow line style"
+                  className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] p-0.5"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={steppedLine}
+                    onClick={() => setSteppedLine(true)}
+                    className={
+                      steppedLine
+                        ? 'rounded-md bg-[var(--k-panel-solid)] px-2 py-1 text-[10.5px] font-semibold text-[var(--k-cyan)] transition-colors'
+                        : 'rounded-md px-2 py-1 text-[10.5px] font-semibold text-[var(--k-t3)] transition-colors hover:text-[var(--k-t1)]'
+                    }
+                  >
+                    Stepped
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={!steppedLine}
+                    onClick={() => setSteppedLine(false)}
+                    className={
+                      !steppedLine
+                        ? 'rounded-md bg-[var(--k-panel-solid)] px-2 py-1 text-[10.5px] font-semibold text-[var(--k-cyan)] transition-colors'
+                        : 'rounded-md px-2 py-1 text-[10.5px] font-semibold text-[var(--k-t3)] transition-colors hover:text-[var(--k-t1)]'
+                    }
+                  >
+                    Smooth
+                  </button>
+                </div>
                 <Select
                   size="sm"
                   aria-label="Liquidity timeframe"
@@ -390,7 +421,7 @@ export const CommandDeckScreen: React.FC = () => {
           </div>
           <div className="mt-2">
             {visibleCashflow.length ? (
-              <CashFlowArea data={visibleCashflow} height={238} />
+              <CashFlowArea data={visibleCashflow} height={238} stepped={steppedLine} />
             ) : (
               <div className="flex h-[238px] items-center justify-center rounded-xl border border-dashed border-[var(--k-line)] px-6 text-center text-[11px] k-faint">
                 No customer or vendor payments were posted in Zoho for the current period.

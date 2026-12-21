@@ -313,7 +313,7 @@ export const SyncStatusBadge: React.FC = () => {
             }
           : health.state === 'checking'
             ? { label: 'Checking', color: 'var(--k-t2)', soft: 'var(--k-inset)', pulse: true }
-            : { label: 'Live', color: 'var(--k-positive)', soft: 'var(--k-positive-soft)', pulse: true };
+            : { label: 'Live', color: 'var(--k-cyan)', soft: 'var(--k-cyan-soft)', pulse: true };
 
   const StatusIcon = !isOnline
     ? WifiOff
@@ -386,7 +386,7 @@ export const SyncStatusBadge: React.FC = () => {
             className="k-mono inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none"
             style={{
               background: visual.color,
-              color: '#050508',
+              color: '#0c1018',
             }}
           >
             {queues.totalPending}
@@ -440,12 +440,12 @@ export const SyncStatusBadge: React.FC = () => {
                 <div className="space-y-1.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
                   <div className="flex items-center justify-between gap-2 text-[12px]">
                     <span className="flex items-center gap-2 text-[var(--k-t2)]">
-                      {isOnline ? <Wifi size={13} className="text-[var(--k-positive)]" /> : <WifiOff size={13} className="text-[var(--k-amber)]" />}
+                      {isOnline ? <Wifi size={13} className="text-[var(--k-cyan)]" /> : <WifiOff size={13} className="text-[var(--k-amber)]" />}
                       Network
                     </span>
                     <span
                       className="k-mono text-[11px] font-semibold"
-                      style={{ color: isOnline ? 'var(--k-positive)' : 'var(--k-amber)' }}
+                      style={{ color: isOnline ? 'var(--k-cyan)' : 'var(--k-amber)' }}
                     >
                       {isOnline ? (wasOffline ? 'Restored' : 'Online') : `Offline · ${offlineDurationLabel}`}
                     </span>
@@ -498,7 +498,7 @@ export const SyncStatusBadge: React.FC = () => {
                   <span className="k-eyebrow">Pending offline items</span>
                   <span
                     className="k-mono text-[11px] font-semibold"
-                    style={{ color: queues.totalPending > 0 ? 'var(--k-amber)' : 'var(--k-positive)' }}
+                    style={{ color: queues.totalPending > 0 ? 'var(--k-amber)' : 'var(--k-cyan)' }}
                   >
                     {queues.totalPending === 0 ? 'All synced' : `${queues.totalPending} queued`}
                   </span>
@@ -506,7 +506,7 @@ export const SyncStatusBadge: React.FC = () => {
 
                 {queues.totalPending === 0 ? (
                   <div className="flex items-center gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5 text-[12px] text-[var(--k-t2)]">
-                    <CheckCircle2 size={14} className="shrink-0 text-[var(--k-positive)]" />
+                    <CheckCircle2 size={14} className="shrink-0 text-[var(--k-cyan)]" />
                     <span>No drafts or workspace edits waiting offline.</span>
                   </div>
                 ) : (
@@ -544,6 +544,22 @@ export const SyncStatusBadge: React.FC = () => {
                       </span>
                     </div>
 
+                    {queues.zohoError4xx > 0 ? (
+                      <div className="flex items-start gap-2 rounded-lg border border-[var(--k-rose)]/30 bg-[var(--k-rose-soft)] px-2.5 py-2 text-[11px] leading-snug text-[var(--k-t1)]">
+                        <AlertTriangle size={13} className="mt-0.5 shrink-0 text-[var(--k-rose)]" />
+                        <span>
+                          {queues.zohoError4xx} draft{queues.zohoError4xx === 1 ? '' : 's'} rejected by Zoho (4xx). Open the queue to inspect, edit or discard — never blindly retried.
+                        </span>
+                      </div>
+                    ) : queues.zohoRetrying > 0 ? (
+                      <div className="flex items-start gap-2 rounded-lg border border-[var(--k-amber)]/30 bg-[var(--k-amber-soft)] px-2.5 py-2 text-[11px] leading-snug text-[var(--k-t1)]">
+                        <AlertTriangle size={13} className="mt-0.5 shrink-0 text-[var(--k-amber)]" />
+                        <span>
+                          {queues.zohoRetrying} item{queues.zohoRetrying === 1 ? '' : 's'} waiting on backoff retry. Tap Flush &amp; sync once connectivity recovers.
+                        </span>
+                      </div>
+                    ) : null}
+
                     {queues.zohoTotal > 0 ? (
                       <button
                         type="button"
@@ -553,7 +569,7 @@ export const SyncStatusBadge: React.FC = () => {
                         }}
                         className="mt-1 flex w-full items-center justify-between border-t border-[var(--k-line)] pt-2 text-[12px] font-semibold text-[var(--k-cyan)] hover:underline"
                       >
-                        <span>Review Zoho draft queue</span>
+                        <span>Review &amp; retry Zoho draft queue</span>
                         <ArrowUpRight size={13} />
                       </button>
                     ) : null}

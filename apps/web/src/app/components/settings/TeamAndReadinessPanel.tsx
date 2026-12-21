@@ -266,9 +266,9 @@ export const TeamAndReadinessPanel: React.FC<{
               {readiness.checks.map((check) => {
                 const tone: Tone =
                   check.status === 'ready'
-                    ? 'sage'
+                    ? 'cyan'
                     : check.status === 'configured'
-                      ? 'cyan'
+                      ? 'violet'
                       : 'amber';
                 return (
                   <div
@@ -278,7 +278,7 @@ export const TeamAndReadinessPanel: React.FC<{
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         {check.status === 'ready' ? (
-                          <CheckCircle2 size={14} className="shrink-0 text-[var(--k-positive)]" />
+                          <CheckCircle2 size={14} className="shrink-0 text-[var(--k-cyan)]" />
                         ) : (
                           <AlertTriangle size={14} className="shrink-0 text-[var(--k-amber)]" />
                         )}
@@ -397,7 +397,7 @@ export const TeamAndReadinessPanel: React.FC<{
                     <Users size={13} className="text-[var(--k-cyan)] shrink-0" />
                     <span className="text-[13px] font-semibold text-[var(--k-t1)]">{member.displayName}</span>
                     <Chip tone={roleMeta.tone}>{roleMeta.label}</Chip>
-                    <Chip tone={member.status === 'active' ? 'sage' : 'neutral'} dot>
+                    <Chip tone={member.status === 'active' ? 'cyan' : 'neutral'} dot>
                       {member.status}
                     </Chip>
                   </div>
@@ -435,7 +435,7 @@ export const TeamAndReadinessPanel: React.FC<{
         </div>
 
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5">
-          <ShieldCheck size={14} className="shrink-0 text-[var(--k-positive)]" />
+          <ShieldCheck size={14} className="shrink-0 text-[var(--k-cyan)]" />
           <span className="k-caption">
             Live accounting mutations require Owner authority and a 10-minute human approval token.
           </span>

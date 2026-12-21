@@ -26,7 +26,7 @@ export const ReceivablesAgingChart: React.FC<{ height?: number }> = ({ height = 
           </div>
           <p className="text-[11px] text-slate-400">Aging brackets mapped to liquidity decay profiles</p>
         </div>
-        <span className="text-xs font-mono font-bold text-cyan-300">Total: $149,300</span>
+        <span className="text-xs font-mono font-bold text-blue-300">Total: $149,300</span>
       </div>
 
       <div style={{ width: '100%', height }}>

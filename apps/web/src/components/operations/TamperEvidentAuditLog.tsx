@@ -56,8 +56,8 @@ export const TamperEvidentAuditLog: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f2fe]" />
-            <span className="type-label text-cyan-400">IMMUTABLE GOVERNANCE CHAIN</span>
+            <span className="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#38ccdc]" />
+            <span className="type-label text-blue-400">IMMUTABLE GOVERNANCE CHAIN</span>
           </div>
           <h3 className="type-h3 text-white mt-1">Tamper-Evident Operational Audit Log</h3>
         </div>
@@ -70,11 +70,11 @@ export const TamperEvidentAuditLog: React.FC = () => {
         {MOCK_AUDIT_LOG.map(entry => (
           <div
             key={entry.id}
-            className="p-4 rounded-2xl bg-black/40 border border-white/5 space-y-2 hover:border-cyan-500/30 transition-all"
+            className="p-4 rounded-2xl bg-black/40 border border-white/5 space-y-2 hover:border-indigo-500/30 transition-all"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-slate-300">
               <div className="flex items-center gap-2">
-                <span className="type-flux-id text-cyan-400">{entry.id}</span>
+                <span className="type-flux-id text-blue-400">{entry.id}</span>
                 <span className="font-semibold text-white">{entry.action}</span>
               </div>
               <span className="type-timestamp text-slate-400">{entry.timestamp}</span>

@@ -13,7 +13,7 @@ export const SettingsScreen: React.FC = () => {
           <h1 className="type-h1 tracking-tight text-white">
             SYSTEM SETTINGS & INTEGRATIONS
           </h1>
-          <span className="type-label px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/40">
+          <span className="type-label px-2 py-0.5 rounded bg-indigo-950 text-blue-300 border border-indigo-500/40">
             SYSTEM PREFERENCES
           </span>
         </div>
@@ -25,7 +25,7 @@ export const SettingsScreen: React.FC = () => {
       <div className="p-6 md:p-8 rounded-3xl bg-[#06080d]/90 border border-white/10 space-y-6 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="type-label text-white">CONNECTED ENTERPRISE SERVICES</h3>
-          <span className="text-xs font-mono text-cyan-400">STATUS MONITOR</span>
+          <span className="text-xs font-mono text-blue-400">STATUS MONITOR</span>
         </div>
 
         <div className="space-y-3 font-numeric text-xs">
@@ -54,10 +54,10 @@ export const SettingsScreen: React.FC = () => {
           {/* Firebase */}
           <div className="p-3.5 rounded-2xl bg-black/40 border border-white/5 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f2fe]" />
+              <span className="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#38ccdc]" />
               <span className="text-white font-interface font-medium">Firebase Realtime / Firestore</span>
             </div>
-            <span className="type-label text-cyan-300 flex items-center gap-1">
+            <span className="type-label text-blue-300 flex items-center gap-1">
               <IconCheck size={12} state="success" /> ONLINE
             </span>
           </div>
@@ -67,7 +67,7 @@ export const SettingsScreen: React.FC = () => {
         <div className="pt-4 border-t border-white/10 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="type-label text-white">COSMOS & MOTION CALIBRATIONS</h3>
-            <span className="text-xs font-mono text-cyan-400">ACCESSIBILITY</span>
+            <span className="text-xs font-mono text-blue-400">ACCESSIBILITY</span>
           </div>
           <div className="flex items-center justify-between p-4 rounded-2xl bg-black/40 border border-white/5">
             <div>
@@ -78,7 +78,7 @@ export const SettingsScreen: React.FC = () => {
               onClick={() => setReducedMotion(!reducedMotion)}
               className={`px-4 py-2 rounded-xl type-button text-xs transition-all active:scale-95 ${
                 reducedMotion
-                  ? 'bg-cyan-500 text-black shadow-[0_0_12px_rgba(0,242,254,0.4)]'
+                  ? 'bg-indigo-500 text-black shadow-[0_0_12px_rgba(56,204,220,0.4)]'
                   : 'bg-white/10 text-white hover:bg-white/15'
               }`}
               aria-label="Toggle Reduced Motion"

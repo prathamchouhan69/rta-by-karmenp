@@ -9,7 +9,7 @@ export const TONE_VAR: Record<Tone, string> = {
   violet: 'var(--k-violet)',
   amber: 'var(--k-amber)',
   rose: 'var(--k-rose)',
-  sage: 'var(--k-positive)',
+  sage: 'var(--k-info)',
   neutral: 'var(--k-t2)',
 };
 
@@ -18,7 +18,7 @@ export const TONE_SOFT: Record<Tone, string> = {
   violet: 'var(--k-violet-soft)',
   amber: 'var(--k-amber-soft)',
   rose: 'var(--k-rose-soft)',
-  sage: 'var(--k-positive-soft)',
+  sage: 'var(--k-info-soft)',
   neutral: 'var(--k-inset)',
 };
 

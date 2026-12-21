@@ -457,7 +457,7 @@ export const DottedArcDonut: React.FC<{
                   className={cx(
                     'rounded-full px-3 py-1 k-mono text-[10.5px] font-semibold transition-colors whitespace-nowrap shrink-0',
                     isSelected
-                      ? 'bg-[var(--k-cyan)] text-[#041014] shadow-sm'
+                      ? 'bg-[var(--k-cyan)] text-[#05141a] shadow-sm'
                       : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]',
                   )}
                 >
@@ -530,7 +530,7 @@ export const DottedArcDonut: React.FC<{
               );
             })}
           </svg>
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center" aria-live="polite">
             <div className="k-eyebrow text-[9.5px]">{activeItem ? 'selected' : 'total'}</div>
             <div className="k-number-hero mt-0.5 text-[19px] text-[var(--k-t1)]">{centerAmount}</div>
             <div className="mt-0.5 max-w-[84px] truncate text-[10px] text-[var(--k-t3)]">{centerCaption}</div>
@@ -705,20 +705,20 @@ export const DispatchMap: React.FC<{
     return (
       <div
         className={cx(
-          'relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--k-line)] bg-[#06090f] p-5',
+          'relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--k-line)] bg-[#090a0f] p-5',
           className,
         )}
         style={{ minHeight: height }}
       >
         <div
-          className="pointer-events-none absolute inset-0 opacity-50"
+          className="pointer-events-none absolute inset-0 opacity-60"
           style={{
             background:
-              'radial-gradient(circle at 50% 42%, rgba(34,211,238,0.12), transparent 60%)',
+              'radial-gradient(circle at 50% 42%, rgba(56, 204, 220, 0.14), transparent 58%)',
           }}
           aria-hidden="true"
         />
-        <span className="k-mono relative mb-2.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">
+        <span className="k-mono relative mb-2.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--k-t3)]">
           Current corridor
         </span>
         <button
@@ -726,20 +726,20 @@ export const DispatchMap: React.FC<{
           onClick={() => setExpanded(true)}
           aria-expanded={false}
           aria-label={`Expand live route map for ${activeRoute.corridor}`}
-          className="group relative w-full max-w-[300px] rounded-2xl border border-white/15 bg-[#0b1019] p-4 text-left shadow-[0_14px_38px_rgba(0,0,0,0.45)] transition-all duration-300 hover:-translate-y-0.5 hover:border-cyan-400/45 focus-visible:outline-2 focus-visible:outline-cyan-400"
+          className="group relative w-full max-w-[300px] rounded-2xl border border-[var(--k-line-strong)] bg-[#121622] p-4 text-left shadow-[0_14px_38px_rgba(0,0,0,0.45)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--k-cyan)]/45 focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-cyan-400/25 bg-cyan-400/12 text-cyan-300">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--k-cyan)]/25 bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
                 <line x1="9" y1="3" x2="9" y2="18" />
                 <line x1="15" y1="6" x2="15" y2="21" />
               </svg>
             </span>
-            <span className="inline-flex items-center gap-1.5 k-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-cyan-300">
+            <span className="inline-flex items-center gap-1.5 k-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--k-violet)]">
               <span
                 className={cx(
-                  'h-1.5 w-1.5 rounded-full bg-[#38e8ff] shadow-[0_0_8px_#38e8ff]',
+                  'h-1.5 w-1.5 rounded-full bg-[#38ccdc] shadow-[0_0_8px_#38ccdc]',
                   !staticMotion && 'k-dot-pulse',
                 )}
               />
@@ -747,16 +747,16 @@ export const DispatchMap: React.FC<{
             </span>
           </div>
           <div className="mt-4">
-            <div className="text-[14px] font-semibold tracking-tight text-white">{activeRoute.label}</div>
-            <div className="mt-0.5 truncate k-mono text-[11px] text-slate-300">{activeRoute.corridor}</div>
-            <div className="mt-2 h-px w-full bg-gradient-to-r from-cyan-400/55 via-cyan-400/15 to-transparent" />
+            <div className="text-[14px] font-semibold tracking-tight text-[#eef3fc]">{activeRoute.label}</div>
+            <div className="mt-0.5 truncate k-mono text-[11px] text-[#b5c2d9]">{activeRoute.corridor}</div>
+            <div className="mt-2 h-px w-full bg-gradient-to-r from-[#38ccdc]/55 via-[#38ccdc]/15 to-transparent" />
           </div>
-          <div className="mt-2.5 flex items-center justify-between k-mono text-[10px] text-slate-400">
+          <div className="mt-2.5 flex items-center justify-between k-mono text-[10px] text-[#7e8ca6]">
             <span>{activeRoute.units} units · {activeRoute.challans} challans</span>
-            <span className="text-cyan-300 group-hover:underline">Expand →</span>
+            <span className="text-[#38ccdc] group-hover:underline">Expand →</span>
           </div>
         </button>
-        <span className="relative mt-2.5 k-mono text-[10px] text-slate-500">Click to expand</span>
+        <span className="relative mt-2.5 k-mono text-[10px] text-[#7e8ca6]">Click to expand</span>
       </div>
     );
   }
@@ -764,7 +764,7 @@ export const DispatchMap: React.FC<{
   return (
     <div
       className={cx(
-        'relative overflow-hidden rounded-2xl border border-[var(--k-line)] bg-[#06090f]',
+        'relative overflow-hidden rounded-2xl border border-[var(--k-line)] bg-[#0c1018]',
         className,
       )}
       style={{ height }}
@@ -777,14 +777,14 @@ export const DispatchMap: React.FC<{
       >
         <defs>
           <radialGradient id="map-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#38e8ff" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#38e8ff" stopOpacity="0" />
+            <stop offset="0%" stopColor="#6e4ce0" stopOpacity="0.3" />
+            <stop offset="100%" stopColor="#38ccdc" stopOpacity="0" />
           </radialGradient>
           <pattern id="map-grid" width="32" height="32" patternUnits="userSpaceOnUse">
-            <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
+            <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(157, 134, 245,0.08)" strokeWidth="1" />
           </pattern>
         </defs>
-        <rect width="520" height="260" fill="#06090f" />
+        <rect width="520" height="260" fill="#0c1018" />
         <rect width="520" height="260" fill="url(#map-grid)" />
 
         {/* Architectural topographic site & yard block overlays matching Video 06 */}
@@ -798,24 +798,24 @@ export const DispatchMap: React.FC<{
           <rect x="332" y="128" width="76" height="42" rx="8" />
         </g>
 
-        <path d="M-20 186 C 80 170, 120 128, 210 142 S 350 200, 540 118" fill="none" stroke="rgba(56,232,255,0.12)" strokeWidth="34" strokeLinecap="round" />
-        <path d="M-20 186 C 80 170, 120 128, 210 142 S 350 200, 540 118" fill="none" stroke="rgba(56,232,255,0.38)" strokeWidth="1" strokeDasharray="5 6" />
-        <path d="M 58 218 C 120 208, 160 178, 238 180 S 380 212, 480 168" fill="none" stroke="rgba(167,139,250,0.28)" strokeWidth="1.5" strokeDasharray="4 5" />
+        <path d="M-20 186 C 80 170, 120 128, 210 142 S 350 200, 540 118" fill="none" stroke="rgba(56, 204, 220,0.14)" strokeWidth="34" strokeLinecap="round" />
+        <path d="M-20 186 C 80 170, 120 128, 210 142 S 350 200, 540 118" fill="none" stroke="rgba(56, 204, 220,0.42)" strokeWidth="1" strokeDasharray="5 6" />
+        <path d="M 58 218 C 120 208, 160 178, 238 180 S 380 212, 480 168" fill="none" stroke="rgba(157, 134, 245,0.32)" strokeWidth="1.5" strokeDasharray="4 5" />
 
         {activeRoute ? (
           <circle cx={activeRoute.cx} cy={activeRoute.cy} r="58" fill="url(#map-glow)" />
         ) : null}
 
         <g className={staticMotion ? undefined : 'animate-karm-route'}>
-          <path d="M 92 162 C 140 150, 210 136, 278 148" fill="none" stroke="#38e8ff" strokeWidth="1.8" strokeDasharray="6 6" strokeOpacity="0.9" />
+          <path d="M 92 162 C 140 150, 210 136, 278 148" fill="none" stroke="#38ccdc" strokeWidth="1.8" strokeDasharray="6 6" strokeOpacity="0.92" />
         </g>
         <g className={staticMotion ? undefined : 'animate-karm-route'} style={staticMotion ? undefined : { animationDelay: '-1.2s' }}>
-          <path d="M 292 150 C 340 148, 380 160, 428 168" fill="none" stroke="#a78bfa" strokeWidth="1.8" strokeDasharray="6 6" strokeOpacity="0.86" />
+          <path d="M 292 150 C 340 148, 380 160, 428 168" fill="none" stroke="#9d86f5" strokeWidth="1.8" strokeDasharray="6 6" strokeOpacity="0.9" />
         </g>
 
         {routes.map((route) => {
           const isSelected = activeRoute?.id === route.id;
-          const color = route.tone === 'violet' ? '#a78bfa' : route.tone === 'amber' ? '#fbbf68' : '#38e8ff';
+          const color = route.tone === 'violet' ? '#9d86f5' : route.tone === 'amber' ? '#dda256' : '#38ccdc';
           return (
             <g
               key={route.id}
@@ -850,7 +850,7 @@ export const DispatchMap: React.FC<{
                       fill={color}
                       fillOpacity="0.92"
                     />
-                    <circle cx="0" cy="-6" r="4" fill="#06090f" />
+                    <circle cx="0" cy="-6" r="4" fill="#090a0f" />
                   </g>
                 </>
               ) : (
@@ -875,14 +875,14 @@ export const DispatchMap: React.FC<{
         })}
       </svg>
 
-      <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/65 px-2.5 py-1 backdrop-blur">
+      <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-white/12 bg-[#090a0f]/82 px-2.5 py-1 backdrop-blur">
         <span
           className={cx(
-            'h-1.5 w-1.5 rounded-full bg-[#38e8ff] shadow-[0_0_8px_#38e8ff]',
+            'h-1.5 w-1.5 rounded-full bg-[#38ccdc] shadow-[0_0_8px_#38ccdc]',
             !staticMotion && 'k-dot-pulse',
           )}
         />
-        <span className="k-mono text-[10px] uppercase tracking-[0.12em] text-[#cbd5e1]">
+        <span className="k-mono text-[10px] uppercase tracking-[0.12em] text-[#eef3fc]">
           {activeRoute?.statusLabel ?? 'Live'} · LIVE
         </span>
       </div>
@@ -892,21 +892,21 @@ export const DispatchMap: React.FC<{
         onClick={() => setExpanded(false)}
         aria-expanded={true}
         aria-label="Collapse map to corridor summary tile"
-        className="absolute right-3 top-3 rounded-lg border border-white/15 bg-[#070b14]/80 px-2.5 py-1 k-mono text-[10px] font-semibold text-slate-300 backdrop-blur transition-colors hover:border-cyan-400/45 hover:text-white focus-visible:outline-2 focus-visible:outline-cyan-400"
+        className="absolute right-3 top-3 rounded-lg border border-white/12 bg-[#090a0f]/84 px-2.5 py-1 k-mono text-[10px] font-semibold text-[#b5c2d9] backdrop-blur transition-colors hover:border-[#38ccdc]/45 hover:text-[#eef3fc] focus-visible:outline-2 focus-visible:outline-[#38ccdc]"
       >
         Collapse
       </button>
 
       {activeRoute ? (
-        <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-[#070b14]/90 px-3 py-2 backdrop-blur-md">
+        <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/12 bg-[#090a0f]/88 px-3 py-2 backdrop-blur-md">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="truncate text-[12.5px] font-semibold text-white">{activeRoute.corridor}</span>
-              <span className="rounded-md border border-cyan-400/30 bg-cyan-500/15 px-1.5 py-0.5 k-mono text-[9.5px] text-cyan-200">
+              <span className="truncate text-[12.5px] font-semibold text-[#eef3fc]">{activeRoute.corridor}</span>
+              <span className="rounded-md border border-[#38ccdc]/30 bg-[#38ccdc]/12 px-1.5 py-0.5 k-mono text-[9.5px] text-[#38ccdc]">
                 {activeRoute.distance}
               </span>
             </div>
-            <div className="k-mono mt-0.5 text-[10px] text-slate-400">
+            <div className="k-mono mt-0.5 text-[10px] text-[#7e8ca6]">
               {activeRoute.coords} · {activeRoute.units} unit{activeRoute.units === 1 ? '' : 's'} · {activeRoute.challans} challan{activeRoute.challans === 1 ? '' : 's'}
             </div>
           </div>
@@ -914,7 +914,7 @@ export const DispatchMap: React.FC<{
             <button
               type="button"
               onClick={() => onNavigateRoute(activeRoute)}
-              className="shrink-0 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 k-mono text-[10.5px] font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 focus-visible:outline-2 focus-visible:outline-cyan-400"
+              className="shrink-0 rounded-lg border border-[#38ccdc]/40 bg-[#38ccdc]/14 px-2.5 py-1 k-mono text-[10.5px] font-semibold text-[#38ccdc] transition-colors hover:bg-[#38ccdc]/24 focus-visible:outline-2 focus-visible:outline-[#38ccdc]"
             >
               Open site →
             </button>

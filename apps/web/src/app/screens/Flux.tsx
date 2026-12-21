@@ -45,6 +45,7 @@ import { AdvisoryBoardPanel } from '../components/flux/AdvisoryBoardPanel';
 import { FluxOpsToolsPanel } from '../components/flux/FluxOpsToolsPanel';
 import { BriefingAuditPanel } from '../components/flux/BriefingAuditPanel';
 import { DailyBusinessCopilotPanel } from '../components/flux/DailyBusinessCopilotPanel';
+import { FluxAgenticPanel } from '../components/flux/FluxAgenticPanel';
 import { FluxMiniRail, buildFluxRailGroups } from '../components/flux/FluxMiniRail';
 import { KarmParticleLoader } from '../../motion/KarmParticleLoader';
 import {
@@ -83,7 +84,7 @@ const CONFIDENCE_TONE = {
 } as const;
 
 type SourcingSubTab = 'search' | 'enquiries' | 'database' | 'suppliers' | 'dashboard';
-type FluxTab = 'copilot' | CommandCenterSection | 'chat' | 'board' | 'ops-tools' | 'briefing-audit' | 'ai-lab' | 'maps-search' | SourcingSubTab;
+type FluxTab = 'copilot' | 'agentic' | CommandCenterSection | 'chat' | 'board' | 'ops-tools' | 'briefing-audit' | 'ai-lab' | 'maps-search' | SourcingSubTab;
 
 const COMMAND_CENTER_SECTIONS: CommandCenterSection[] = [
   'overview',
@@ -107,7 +108,7 @@ export const FluxScreen: React.FC = () => {
 
   const resolveRouteSub = (sub: string | null): FluxTab => {
     const valid: FluxTab[] = [
-      'copilot', 'chat', 'board', 'ops-tools', 'briefing-audit', 'ai-lab', 'maps-search',
+      'copilot', 'agentic', 'chat', 'board', 'ops-tools', 'briefing-audit', 'ai-lab', 'maps-search',
       'overview', 'bi', 'plans', 'sales', 'research', 'outreach', 'meetings', 'reviews',
       'search', 'enquiries', 'database', 'suppliers', 'dashboard',
     ];
@@ -1023,6 +1024,10 @@ export const FluxScreen: React.FC = () => {
             </button>
           ))}
         </div>
+      ) : null}
+
+      {activeTab === 'agentic' ? (
+        <FluxAgenticPanel notify={notify} onQueueAudit={appendFluxAudit} />
       ) : null}
 
       {activeTab === 'copilot' ? (

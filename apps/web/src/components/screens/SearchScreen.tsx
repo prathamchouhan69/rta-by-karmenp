@@ -97,10 +97,10 @@ export const SearchScreen: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-2xl flex items-start justify-center pt-16 md:pt-24 p-4 animate-fadeIn">
-      <div className="w-full max-w-2xl bg-[#070a10] border border-cyan-500/40 rounded-3xl p-6 shadow-2xl space-y-4">
+      <div className="w-full max-w-2xl bg-[#070a10] border border-indigo-500/40 rounded-3xl p-6 shadow-2xl space-y-4">
         {/* Search Input Bar */}
         <div className="flex items-center gap-3 border-b border-white/10 pb-3">
-          <IconSearch size={18} color="#00f2fe" />
+          <IconSearch size={18} color="#38ccdc" />
           <input
             autoFocus
             type="text"
@@ -125,25 +125,25 @@ export const SearchScreen: React.FC = () => {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
                 onClick={() => { navigateTo('now'); setIsSpotlightOpen(false); }}
-                className="p-2.5 rounded-xl bg-white/[0.03] hover:bg-cyan-500/10 border border-white/5 hover:border-cyan-500/30 text-left text-slate-300 hover:text-white transition-all"
+                className="p-2.5 rounded-xl bg-white/[0.03] hover:bg-indigo-500/10 border border-white/5 hover:border-indigo-500/30 text-left text-slate-300 hover:text-white transition-all"
               >
                 Now · Action Inbox
               </button>
               <button
                 onClick={() => { navigateTo('ledger'); setIsSpotlightOpen(false); }}
-                className="p-2.5 rounded-xl bg-white/[0.03] hover:bg-cyan-500/10 border border-white/5 hover:border-cyan-500/30 text-left text-slate-300 hover:text-white transition-all"
+                className="p-2.5 rounded-xl bg-white/[0.03] hover:bg-indigo-500/10 border border-white/5 hover:border-indigo-500/30 text-left text-slate-300 hover:text-white transition-all"
               >
                 Ledger · Zoho Books
               </button>
               <button
                 onClick={() => { navigateTo('harvest'); setIsSpotlightOpen(false); }}
-                className="p-2.5 rounded-xl bg-white/[0.03] hover:bg-cyan-500/10 border border-white/5 hover:border-cyan-500/30 text-left text-slate-300 hover:text-white transition-all"
+                className="p-2.5 rounded-xl bg-white/[0.03] hover:bg-indigo-500/10 border border-white/5 hover:border-indigo-500/30 text-left text-slate-300 hover:text-white transition-all"
               >
                 Harvest · Projects
               </button>
               <button
                 onClick={() => { navigateTo('routes'); setIsSpotlightOpen(false); }}
-                className="p-2.5 rounded-xl bg-white/[0.03] hover:bg-cyan-500/10 border border-white/5 hover:border-cyan-500/30 text-left text-slate-300 hover:text-white transition-all"
+                className="p-2.5 rounded-xl bg-white/[0.03] hover:bg-indigo-500/10 border border-white/5 hover:border-indigo-500/30 text-left text-slate-300 hover:text-white transition-all"
               >
                 Routes · Fleet
               </button>
@@ -163,8 +163,8 @@ export const SearchScreen: React.FC = () => {
             {/* Invoices */}
             {matchingInvoices.length > 0 && (
               <div className="space-y-1.5">
-                <span className="type-label text-cyan-400 flex items-center gap-1.5">
-                  <IconInvoice size={13} color="#00f2fe" /> INVOICES ({matchingInvoices.length})
+                <span className="type-label text-blue-400 flex items-center gap-1.5">
+                  <IconInvoice size={13} color="#38ccdc" /> INVOICES ({matchingInvoices.length})
                 </span>
                 {matchingInvoices.map(i => (
                   <div
@@ -172,10 +172,10 @@ export const SearchScreen: React.FC = () => {
                     onClick={() => { navigateTo('invoice_detail', i.id); setIsSpotlightOpen(false); }}
                     className="p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] cursor-pointer text-white flex justify-between items-center transition-colors group"
                   >
-                    <span className="font-interface group-hover:text-cyan-300 transition-colors">
+                    <span className="font-interface group-hover:text-blue-300 transition-colors">
                       {i.invoice_number} · {i.customer_name}
                     </span>
-                    <span className="type-financial text-cyan-300">{formatRupees(i.total)}</span>
+                    <span className="type-financial text-blue-300">{formatRupees(i.total)}</span>
                   </div>
                 ))}
               </div>
@@ -247,8 +247,8 @@ export const SearchScreen: React.FC = () => {
             {/* Clients */}
             {matchingClients.length > 0 && (
               <div className="space-y-1.5">
-                <span className="type-label text-cyan-400 flex items-center gap-1.5">
-                  <IconCRM size={13} color="#00f2fe" /> CLIENTS ({matchingClients.length})
+                <span className="type-label text-blue-400 flex items-center gap-1.5">
+                  <IconCRM size={13} color="#38ccdc" /> CLIENTS ({matchingClients.length})
                 </span>
                 {matchingClients.map(c => (
                   <div
@@ -256,10 +256,10 @@ export const SearchScreen: React.FC = () => {
                     onClick={() => { navigateTo('client_detail', c.id); setIsSpotlightOpen(false); }}
                     className="p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] cursor-pointer text-white flex justify-between items-center transition-colors group"
                   >
-                    <span className="font-interface group-hover:text-cyan-300 transition-colors">
+                    <span className="font-interface group-hover:text-blue-300 transition-colors">
                       {c.name} · {c.contact_person}
                     </span>
-                    <span className="type-financial text-cyan-300">{formatRupees(c.deal_value, true)}</span>
+                    <span className="type-financial text-blue-300">{formatRupees(c.deal_value, true)}</span>
                   </div>
                 ))}
               </div>
@@ -277,7 +277,7 @@ export const SearchScreen: React.FC = () => {
                     onClick={() => { navigateTo('task_detail', t.id); setIsSpotlightOpen(false); }}
                     className="p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] cursor-pointer text-white flex justify-between items-center transition-colors group"
                   >
-                    <span className="font-interface group-hover:text-emerald-300 transition-colors">
+                    <span className="font-interface group-hover:text-sky-300 transition-colors">
                       {t.title}
                     </span>
                     <span className="type-label text-slate-400">{t.status.toUpperCase()}</span>

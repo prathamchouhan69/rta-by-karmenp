@@ -25,7 +25,7 @@ export const TasksScreen: React.FC = () => {
             <h1 className="type-h1 tracking-tight text-white">
               TASKS & TEAM INTELLIGENCE
             </h1>
-            <span className="type-label px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/40">
+            <span className="type-label px-2 py-0.5 rounded bg-indigo-950 text-blue-300 border border-indigo-500/40">
               PRIORITY 2 · ANT COLONY & HONEYBEE
             </span>
           </div>
@@ -56,7 +56,7 @@ export const TasksScreen: React.FC = () => {
             <div key={col.key} className="p-3.5 rounded-2xl bg-[#06080d]/90 border border-white/10 space-y-3 shadow-md">
               <div className="flex items-center justify-between border-b border-white/10 pb-2">
                 <span className="type-label text-slate-300">{col.label}</span>
-                <span className="type-label px-1.5 py-0.5 rounded bg-white/5 text-cyan-400 font-numeric">{colTasks.length}</span>
+                <span className="type-label px-1.5 py-0.5 rounded bg-white/5 text-blue-400 font-numeric">{colTasks.length}</span>
               </div>
 
               <div className="space-y-2.5">
@@ -64,12 +64,12 @@ export const TasksScreen: React.FC = () => {
                   <div
                     key={t.id}
                     onClick={() => navigateTo('task_detail', t.id)}
-                    className="p-3.5 rounded-xl bg-black/60 border border-white/5 hover:border-cyan-400/50 cursor-pointer transition-all space-y-2 group"
+                    className="p-3.5 rounded-xl bg-black/60 border border-white/5 hover:border-blue-400/50 cursor-pointer transition-all space-y-2 group"
                     role="button"
                     tabIndex={0}
                     aria-label={`Task: ${t.title}`}
                   >
-                    <div className="text-xs font-interface font-semibold text-white group-hover:text-cyan-300 transition-colors">
+                    <div className="text-xs font-interface font-semibold text-white group-hover:text-blue-300 transition-colors">
                       {t.title}
                     </div>
                     <div className="flex items-center justify-between type-timestamp">
@@ -90,10 +90,10 @@ export const TasksScreen: React.FC = () => {
                           e.stopPropagation();
                           syncWithGoogleCalendar(t.id);
                         }}
-                        className="type-timestamp text-cyan-400 hover:underline flex items-center gap-1"
+                        className="type-timestamp text-blue-400 hover:underline flex items-center gap-1"
                         aria-label="Synchronise with Google Calendar"
                       >
-                        <IconCalendar size={12} color="#00f2fe" />
+                        <IconCalendar size={12} color="#38ccdc" />
                         <span>Cal Sync</span>
                       </button>
 

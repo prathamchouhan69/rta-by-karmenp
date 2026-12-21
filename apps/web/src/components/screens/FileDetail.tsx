@@ -47,7 +47,7 @@ export const FileDetail: React.FC = () => {
         <div className="p-4 rounded-2xl bg-black/40 border border-white/5 space-y-2 text-xs font-numeric">
           <div className="flex items-center justify-between">
             <span className="text-slate-400 font-interface">Drive Storage Status:</span>
-            <span className="text-cyan-300">Synchronised & Encrypted</span>
+            <span className="text-blue-300">Synchronised & Encrypted</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="text-slate-400 font-interface">Immortal Rollback Protocol:</span>

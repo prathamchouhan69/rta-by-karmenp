@@ -4,50 +4,62 @@
 
 /* ==========================================================================
    ṚTA by KARM · OPERATOR CONSOLE
-   A living business operating system. Signal (Midnight cyan & violet),
-   Studio (Daylight lavender), and Classic (Obsidian & gold) themes.
+   Signal Theme — sampled from reference screenshot: deep midnight navy blue
+   layered surfaces with subtle dark-purple/indigo atmospheric haze, luminous
+   cool cyan/aqua primary, soft violet/lavender secondary, muted blue-teal
+   selected state, and rarest calm desaturated green strictly for minimal
+   true-success moments. Matching cohesive light mode (Studio).
    ========================================================================== */
 
 :root,
 [data-theme='signal'],
 [data-theme='night'] {
-  --k-bg: #050508;
-  --k-bg-2: #090910;
-  --k-bg-3: #0e0f18;
-  --k-panel: rgba(14, 15, 24, 0.84);
-  --k-panel-solid: #0e0f18;
-  --k-raised: #141522;
-  --k-raised-2: #1b1c2d;
-  --k-inset: rgba(8, 9, 16, 0.72);
-  --k-line: rgba(255, 255, 255, 0.085);
-  --k-line-strong: rgba(255, 255, 255, 0.16);
-  --k-t1: #f2f2f7;
-  --k-t2: #b4b2c4;
-  --k-t3: #7c7a8f;
-  --k-t4: #525064;
-  --k-cyan: #38e8ff;
-  --k-cyan-deep: #00b8d4;
-  --k-cyan-soft: rgba(56, 232, 255, 0.11);
-  --k-violet: #a78bfa;
-  --k-violet-deep: #7c3aed;
-  --k-violet-soft: rgba(167, 139, 250, 0.12);
-  --k-cream: #f3ead9;
-  --k-cream-soft: rgba(243, 234, 217, 0.08);
-  --k-amber: #fbbf68;
-  --k-amber-soft: rgba(251, 191, 104, 0.11);
-  --k-rose: #fb7185;
-  --k-rose-soft: rgba(251, 113, 133, 0.11);
-  --k-positive: #34d399;
-  --k-positive-soft: rgba(52, 211, 153, 0.11);
-  --k-shadow: 0 24px 60px rgba(0, 0, 0, 0.64);
-  --k-shadow-soft: 0 8px 28px rgba(0, 0, 0, 0.42);
-  --k-glow: 0 0 28px rgba(56, 232, 255, 0.22);
-  --k-grid: rgba(255, 255, 255, 0.032);
-  --k-noise: 0.025;
-  --k-sidebar: rgba(8, 8, 14, 0.94);
-  --k-overlay: rgba(5, 5, 8, 0.8);
+  --k-bg: #0c1018;
+  --k-bg-2: #0a0d15;
+  --k-bg-3: #121622;
+  --k-panel: rgba(18, 22, 34, 0.88);
+  --k-panel-solid: #121622;
+  --k-raised: #171c2c;
+  --k-raised-2: #1f263b;
+  --k-inset: rgba(9, 12, 20, 0.78);
+  --k-line: rgba(214, 224, 245, 0.09);
+  --k-line-strong: rgba(126, 206, 222, 0.24);
+  --k-t1: #eef3fc;
+  --k-t2: #b8c4d9;
+  --k-t3: #7e8ca6;
+  --k-t4: #5f6d87;
+  /* Primary accent: luminous cool Signal cyan / aqua */
+  --k-cyan: #38ccdc;
+  --k-cyan-deep: #1f9bb0;
+  --k-cyan-soft: rgba(56, 204, 220, 0.13);
+  /* Selected state: muted blue-teal wash for active nav & selected rows */
+  --k-selected: rgba(48, 138, 162, 0.18);
+  --k-selected-line: rgba(56, 204, 220, 0.30);
+  /* Secondary accent: soft Signal violet / lavender */
+  --k-violet: #9d86f5;
+  --k-violet-deep: #6e4ce0;
+  --k-violet-soft: rgba(157, 134, 245, 0.15);
+  --k-cream: #edf1fb;
+  --k-cream-soft: rgba(237, 241, 251, 0.08);
+  /* Restrained alert accents */
+  --k-amber: #dda256;
+  --k-amber-soft: rgba(221, 162, 86, 0.13);
+  --k-rose: #d9637c;
+  --k-rose-soft: rgba(217, 99, 124, 0.13);
+  /* Rarest accent: calm desaturated green for minimal true-success moments only */
+  --k-positive: #357a67;
+  --k-positive-soft: rgba(53, 122, 103, 0.12);
+  --k-info: #6ea8e5;
+  --k-info-soft: rgba(110, 168, 229, 0.14);
+  --k-shadow: 0 24px 60px rgba(3, 5, 12, 0.72);
+  --k-shadow-soft: 0 8px 28px rgba(4, 6, 15, 0.48);
+  --k-glow: 0 0 32px rgba(110, 76, 224, 0.22);
+  --k-grid: rgba(157, 134, 245, 0.036);
+  --k-noise: 0.018;
+  --k-sidebar: #090a0f;
+  --k-overlay: rgba(8, 10, 18, 0.84);
   color-scheme: dark;
-  /* Typography System — ṚTA by KARM */
+  /* Typography System — ṚTA by KARM (9 roles) */
   --font-brand: 'Unbounded', 'Noto Sans', 'Syne', 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Bricolage Grotesque', 'Noto Sans', 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
   --font-editorial: 'Instrument Serif', 'Fraunces', 'Noto Sans', Georgia, serif;
@@ -58,43 +70,52 @@
 
 [data-theme='studio'],
 [data-theme='day'] {
-  --k-bg: #eee8f5;
-  --k-bg-2: #f4eef9;
-  --k-bg-3: #fbf8fe;
-  --k-panel: rgba(251, 248, 254, 0.92);
-  --k-panel-solid: #fbf8fe;
-  --k-raised: #f2eafa;
-  --k-raised-2: #eadef8;
-  --k-inset: rgba(80, 52, 120, 0.065);
-  --k-line: rgba(51, 30, 82, 0.12);
-  --k-line-strong: rgba(51, 30, 82, 0.24);
-  --k-t1: #1a1424;
-  --k-t2: #4a4158;
-  --k-t3: #6a6078;
-  --k-t4: #8a8098;
-  --k-cyan: #0e7490;
-  --k-cyan-deep: #155e75;
-  --k-cyan-soft: rgba(14, 116, 144, 0.1);
-  --k-violet: #5d3aff;
-  --k-violet-deep: #4c28d9;
-  --k-violet-soft: rgba(93, 58, 255, 0.1);
-  --k-cream: #fff6e7;
-  --k-cream-soft: rgba(255, 246, 231, 0.78);
-  --k-amber: #a44309;
-  --k-amber-soft: rgba(180, 83, 9, 0.1);
-  --k-rose: #ae123c;
-  --k-rose-soft: rgba(190, 18, 60, 0.09);
-  --k-positive: #0369a1;
-  --k-positive-soft: rgba(3, 105, 161, 0.09);
-  --k-shadow: 0 20px 48px rgba(51, 30, 82, 0.11);
-  --k-shadow-soft: 0 6px 20px rgba(51, 30, 82, 0.06);
-  --k-glow: 0 0 28px rgba(93, 58, 255, 0.14);
-  --k-grid: rgba(51, 30, 82, 0.036);
-  --k-noise: 0.015;
-  --k-sidebar: rgba(248, 243, 253, 0.94);
-  --k-overlay: rgba(238, 232, 245, 0.82);
+  --k-bg: #f2f5fa;
+  --k-bg-2: #eaf0f8;
+  --k-bg-3: #ffffff;
+  --k-panel: rgba(255, 255, 255, 0.94);
+  --k-panel-solid: #ffffff;
+  --k-raised: #e6ecf5;
+  --k-raised-2: #d8e1f0;
+  --k-inset: rgba(15, 23, 42, 0.045);
+  --k-line: rgba(15, 23, 42, 0.095);
+  --k-line-strong: rgba(13, 124, 143, 0.28);
+  --k-t1: #0f172a;
+  --k-t2: #334155;
+  --k-t3: #526079;
+  --k-t4: #6b7a94;
+  /* Matching light-mode oceanic Signal cyan */
+  --k-cyan: #0d7c8f;
+  --k-cyan-deep: #095e6d;
+  --k-cyan-soft: rgba(13, 124, 143, 0.10);
+  /* Matching light-mode selected blue-teal wash */
+  --k-selected: rgba(13, 124, 143, 0.12);
+  --k-selected-line: rgba(13, 124, 143, 0.30);
+  /* Matching light-mode indigo-violet */
+  --k-violet: #5a42c4;
+  --k-violet-deep: #432f9e;
+  --k-violet-soft: rgba(90, 66, 196, 0.10);
+  --k-cream: #eef2fa;
+  --k-cream-soft: rgba(238, 242, 250, 0.85);
+  /* Restrained light alert accents */
+  --k-amber: #9e5d10;
+  --k-amber-soft: rgba(158, 93, 16, 0.10);
+  --k-rose: #b42c4e;
+  --k-rose-soft: rgba(180, 44, 78, 0.09);
+  /* Rarest accent: calm desaturated green for minimal true-success moments only */
+  --k-positive: #266151;
+  --k-positive-soft: rgba(38, 97, 81, 0.09);
+  --k-info: #225ca8;
+  --k-info-soft: rgba(34, 92, 168, 0.10);
+  --k-shadow: 0 20px 48px rgba(15, 23, 42, 0.10);
+  --k-shadow-soft: 0 6px 20px rgba(15, 23, 42, 0.055);
+  --k-glow: 0 0 28px rgba(90, 66, 196, 0.12);
+  --k-grid: rgba(90, 66, 196, 0.032);
+  --k-noise: 0.011;
+  --k-sidebar: #eaf0f8;
+  --k-overlay: rgba(242, 245, 250, 0.86);
   color-scheme: light;
-  /* Typography System — ṚTA by KARM */
+  /* Typography System — ṚTA by KARM (9 roles) */
   --font-brand: 'Unbounded', 'Noto Sans', 'Syne', 'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Bricolage Grotesque', 'Noto Sans', 'Plus Jakarta Sans', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
   --font-editorial: 'Instrument Serif', 'Fraunces', 'Noto Sans', Georgia, serif;
@@ -125,7 +146,7 @@
   --k-violet-deep: #9f7aea;
   --k-violet-soft: rgba(199, 166, 255, 0.13);
   --k-cream: #f7ecd6;
-  --k-positive: #34d399;
+  --k-positive: #357a67;
   --k-rose: #fb7185;
   --k-sidebar: rgba(12, 10, 7, 0.94);
   --k-overlay: rgba(10, 9, 6, 0.82);
@@ -157,7 +178,9 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(ellipse 80% 50% at 50% -10%, color-mix(in srgb, var(--k-cyan) 10%, transparent), transparent 60%),
+    radial-gradient(ellipse 74% 50% at 80% -6%, rgba(110, 76, 224, 0.17), transparent 62%),
+    radial-gradient(ellipse 68% 46% at 16% -10%, rgba(31, 155, 176, 0.14), transparent 60%),
+    radial-gradient(ellipse 56% 42% at 92% 72%, rgba(90, 62, 184, 0.11), transparent 66%),
     var(--k-bg);
   color: var(--k-t1);
   font-family: var(--font-interface);
@@ -717,35 +740,37 @@ a {
   transform: translateY(0);
 }
 .k-btn-primary {
-  background: linear-gradient(135deg, var(--k-cyan), var(--k-cyan-deep));
-  border-color: transparent;
-  color: #050508;
+  background: linear-gradient(135deg, #42d4e2, #25b0c2);
+  border-color: rgba(126, 232, 240, 0.42);
+  color: #05141a;
   font-weight: 700;
   letter-spacing: -0.004em;
-  box-shadow: 0 4px 22px color-mix(in srgb, var(--k-cyan) 32%, transparent);
+  box-shadow: 0 6px 24px rgba(47, 204, 209, 0.28);
 }
 .k-btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--k-cyan) 88%, white), var(--k-cyan));
-  box-shadow: 0 8px 28px color-mix(in srgb, var(--k-cyan) 44%, transparent);
+  background: linear-gradient(135deg, #5ce0ec, #32c0d2);
+  box-shadow: 0 10px 30px rgba(47, 204, 209, 0.38);
 }
 [data-theme='studio'] .k-btn-primary,
 [data-theme='day'] .k-btn-primary {
-  background: linear-gradient(135deg, var(--k-cyan), var(--k-cyan-deep));
-  color: #fbf8fe;
+  background: linear-gradient(135deg, #0d7c8f, #0a5e6e);
+  border-color: transparent;
+  color: #f6fafc;
+  box-shadow: 0 6px 20px rgba(13, 124, 143, 0.24);
 }
 [data-theme='studio'] .k-btn-primary:hover:not(:disabled),
 [data-theme='day'] .k-btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--k-cyan) 90%, black), var(--k-cyan-deep));
+  background: linear-gradient(135deg, #0a5f6f, #084855);
 }
 .k-btn-violet {
-  background: linear-gradient(135deg, var(--k-violet), var(--k-violet-deep));
-  border-color: transparent;
-  color: #050508;
+  background: linear-gradient(135deg, var(--k-violet-deep), #4a22c4);
+  border-color: color-mix(in srgb, var(--k-violet) 32%, transparent);
+  color: #f4f3ff;
   font-weight: 700;
 }
 [data-theme='studio'] .k-btn-violet,
 [data-theme='day'] .k-btn-violet {
-  color: #fbf8fe;
+  color: #fdfcff;
 }
 .k-btn-ghost {
   background: transparent;
@@ -972,7 +997,7 @@ a {
   cursor: not-allowed;
 }
 .k-checkbox-check {
-  color: #050508;
+  color: #f4f3ff;
   width: 12px;
   height: 12px;
   stroke-width: 2.8;
@@ -981,7 +1006,7 @@ a {
 }
 [data-theme='studio'] .k-checkbox-check,
 [data-theme='day'] .k-checkbox-check {
-  color: #fbf8fe;
+  color: #fdfcff;
 }
 .k-checkbox input:checked + .k-checkbox-box .k-checkbox-check {
   transform: scale(1);
@@ -1084,8 +1109,8 @@ a {
   color: var(--k-t1);
   font-family: var(--font-display);
   font-weight: 700;
-  background: linear-gradient(100deg, var(--k-cyan-soft), transparent 88%);
-  border-color: color-mix(in srgb, var(--k-cyan) 22%, transparent);
+  background: linear-gradient(100deg, var(--k-selected), color-mix(in srgb, var(--k-selected) 35%, transparent) 92%);
+  border-color: var(--k-selected-line);
 }
 .k-nav-item-active::before {
   content: '';
@@ -1101,8 +1126,8 @@ a {
 }
 [data-theme='studio'] .k-nav-item-active,
 [data-theme='day'] .k-nav-item-active {
-  background: linear-gradient(100deg, var(--k-cyan-soft), transparent 88%);
-  border-color: color-mix(in srgb, var(--k-cyan) 22%, transparent);
+  background: linear-gradient(100deg, var(--k-selected), transparent 90%);
+  border-color: var(--k-selected-line);
 }
 [data-theme='studio'] .k-nav-item-active::before,
 [data-theme='day'] .k-nav-item-active::before {
@@ -1703,8 +1728,55 @@ a {
   100% { transform: rotateX(360deg) rotateY(360deg) rotateZ(360deg); }
 }
 @keyframes k-island-breathe {
-  0%, 100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-cyan) 24%, transparent), 0 6px 20px rgba(0, 0, 0, 0.45); }
-  50% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-cyan) 48%, transparent), 0 8px 26px color-mix(in srgb, var(--k-cyan) 20%, transparent); }
+  0%, 100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-violet) 26%, transparent), 0 6px 20px rgba(4, 3, 18, 0.52); }
+  50% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-cyan) 48%, transparent), 0 8px 26px color-mix(in srgb, var(--k-violet-deep) 28%, transparent); }
+}
+@keyframes k-indicator-breath {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+@keyframes k-indicator-pulse-bar {
+  0%, 100% { opacity: 0.42; transform: scaleX(0.84); }
+  50% { opacity: 1; transform: scaleX(1); }
+}
+/* Role 9 — Compact typography/color/motion status indicators flanking Dynamic Island */
+.k-indicator-flux,
+.k-indicator-life {
+  font-family: var(--font-numeric);
+  font-size: clamp(0.625rem, 2.3vw, 0.65625rem);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.k-indicator-flux[data-state='thinking'],
+.k-indicator-flux[data-state='syncing'],
+.k-indicator-life[data-state='scanning'] {
+  animation: k-indicator-breath 1.6s ease-in-out infinite;
+}
+.k-indicator-signal-line {
+  display: block;
+  height: 2px;
+  border-radius: 999px;
+  transform-origin: center;
+}
+.k-indicator-signal-line[data-animated='true'] {
+  animation: k-indicator-pulse-bar 1.45s ease-in-out infinite;
+}
+/* Pause nonessential indicator & HUD motion when tab/app is backgrounded */
+[data-bg-paused='true'] .k-island-breathe,
+[data-bg-paused='true'] .k-indicator-flux,
+[data-bg-paused='true'] .k-indicator-life,
+[data-bg-paused='true'] .k-indicator-signal-line,
+[data-bg-paused='true'] .k-orbit-x,
+[data-bg-paused='true'] .k-orbit-y,
+[data-bg-paused='true'] .k-orbit-z,
+[data-bg-paused='true'] .k-prism-3d,
+[data-bg-paused='true'] .k-dot-pulse,
+[data-bg-paused='true'] .k-pulse,
+[data-bg-paused='true'] .k-marquee {
+  animation-play-state: paused !important;
 }
 .k-orbit-x { animation: k-orbit-x 4.2s linear infinite; }
 .k-orbit-y { animation: k-orbit-y 5.4s linear infinite; }
@@ -1725,7 +1797,10 @@ a {
 .reduce-motion .k-orbit-y,
 .reduce-motion .k-orbit-z,
 .reduce-motion .k-prism-3d,
-.reduce-motion .k-island-breathe {
+.reduce-motion .k-island-breathe,
+.reduce-motion .k-indicator-flux,
+.reduce-motion .k-indicator-life,
+.reduce-motion .k-indicator-signal-line {
   animation: none !important;
 }
 .reduce-motion .k-btn,
@@ -1943,6 +2018,20 @@ body {
   .k-input,
   .k-select {
     font-size: 16px;
+    scroll-margin-bottom: 96px;
+    scroll-margin-top: 84px;
+  }
+
+  .k-modal-sheet,
+  [role='dialog'] > div {
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1rem);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 }
+
+.k-sheet-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}
+
 

@@ -19,13 +19,13 @@ const SIZE_CLASSES = {
 };
 
 const STATUS_CONFIG: Record<StatusDotProps['status'], { color: string; glow: string; label: string }> = {
-  optimal: { color: 'var(--k-cyan)', glow: 'rgba(34, 211, 238, 0.6)', label: 'Optimal' },
+  optimal: { color: 'var(--k-cyan)', glow: 'rgba(56,204,220,0.6)', label: 'Optimal' },
   warning: { color: 'var(--k-amber)', glow: 'rgba(251, 191, 36, 0.6)', label: 'Warning' },
   critical: { color: 'var(--k-rose)', glow: 'rgba(251, 113, 133, 0.6)', label: 'Critical' },
   idle: { color: 'var(--k-t3)', glow: 'transparent', label: 'Idle' },
-  active: { color: 'var(--k-cyan)', glow: 'rgba(34, 211, 238, 0.6)', label: 'Active' },
+  active: { color: 'var(--k-cyan)', glow: 'rgba(56,204,220,0.6)', label: 'Active' },
   pending: { color: 'var(--k-violet)', glow: 'rgba(129, 140, 248, 0.6)', label: 'Pending' },
-  success: { color: 'var(--k-cyan)', glow: 'rgba(34, 211, 238, 0.6)', label: 'Success' },
+  success: { color: 'var(--k-cyan)', glow: 'rgba(56,204,220,0.6)', label: 'Success' },
   error: { color: 'var(--k-rose)', glow: 'rgba(251, 113, 133, 0.6)', label: 'Error' },
   syncing: { color: 'var(--k-violet)', glow: 'rgba(129, 140, 248, 0.6)', label: 'Syncing' },
   offline: { color: 'var(--k-t3)', glow: 'transparent', label: 'Offline' },

@@ -3,7 +3,7 @@ import { Building2, KeyRound, PencilLine, Plus, RefreshCw } from 'lucide-react';
 import { api } from '../api';
 import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
-import { Amount, Button, Chip, PageHeader, Panel, SearchField } from '../ui';
+import { Amount, Button, Chip, PageHeader, Panel, SearchField, Tabs } from '../ui';
 import { WaitingLoader, RetryStateBanner } from '../../motion/Loaders';
 import { formatAsOfLabel } from '../format';
 import { ZohoContactModal, type EditableZohoContact } from '../components/money/ZohoContactModal';
@@ -16,6 +16,8 @@ interface ZohoContactRow extends EditableZohoContact {
   unused_credits_receivable_amount_formatted?: string;
 }
 
+type CustomersTab = 'directory' | 'receivables';
+
 export const CustomersScreen: React.FC = () => {
   const { navigate } = useRouter();
   const { source, notify } = useWorkspace();
@@ -25,6 +27,7 @@ export const CustomersScreen: React.FC = () => {
   const [needsConnect, setNeedsConnect] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<CustomersTab>('directory');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<EditableZohoContact | null>(null);
 
@@ -68,6 +71,17 @@ export const CustomersScreen: React.FC = () => {
     );
   }, [contacts, query]);
 
+  const openReceivables = useMemo(
+    () =>
+      filtered.filter((c) => {
+        const raw = String(c.outstanding_receivable_amount ?? '').trim();
+        return raw !== '' && raw !== '0' && raw !== '0.00' && raw !== '0.0';
+      }),
+    [filtered],
+  );
+
+  const visibleRows = tab === 'receivables' ? openReceivables : filtered;
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -77,7 +91,7 @@ export const CustomersScreen: React.FC = () => {
             Customers &amp; <em>live receivables</em>.
           </>
         }
-        description="Always loaded directly from your connected Zoho Books account — never silently replaced with fake sample contacts."
+        description="Unified customer directory and receivables view loaded directly from Zoho Books — zero synthetic sample contacts or local totals."
         meta={
           <>
             <Chip tone={needsConnect ? 'amber' : 'cyan'} dot>
@@ -139,71 +153,88 @@ export const CustomersScreen: React.FC = () => {
           </div>
         </Panel>
       ) : (
-        <Panel className="overflow-hidden p-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--k-line)] p-4">
-            <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-[var(--k-t1)]">
-              <Building2 size={14} className="text-[var(--k-cyan)]" /> Zoho Customer Directory
-            </span>
-            <SearchField value={query} onChange={setQuery} placeholder="Search customer or GSTIN…" className="w-64" />
-          </div>
-          <div className="k-scroll-x">
-            <table className="k-table">
-              <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>GSTIN</th>
-                  <th className="text-right">Outstanding Receivable (Zoho)</th>
-                  <th className="text-right">Unused Credits (Zoho)</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((c) => (
-                  <tr key={c.contact_id}>
-                    <td>
-                      <div className="text-[12px] font-semibold text-[var(--k-t1)]">{c.contact_name}</div>
-                      {c.email || c.phone ? (
-                        <div className="text-[10.5px] text-[var(--k-t3)]">{c.email || c.phone}</div>
-                      ) : null}
-                    </td>
-                    <td className="k-mono text-[11px] text-[var(--k-t3)]">{c.gst_no || '—'}</td>
-                    <td className="text-right">
-                      <Amount
-                        value={c.outstanding_receivable_amount_formatted ?? c.outstanding_receivable_amount ?? '0.00'}
-                        className="text-[12px] font-semibold text-[var(--k-t1)]"
-                      />
-                    </td>
-                    <td className="text-right">
-                      <Amount
-                        value={c.unused_credits_receivable_amount_formatted ?? c.unused_credits_receivable_amount ?? '0.00'}
-                        className="text-[11.5px] text-[var(--k-cyan)]"
-                      />
-                    </td>
-                    <td className="text-right">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setEditing(c);
-                          setModalOpen(true);
-                        }}
-                      >
-                        <PencilLine size={12} /> Edit
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-                {filtered.length === 0 && !loading ? (
+        <div className="space-y-4">
+          <Tabs
+            active={tab}
+            onChange={(id) => setTab(id as CustomersTab)}
+            items={[
+              { id: 'directory', label: 'All customers', count: filtered.length },
+              { id: 'receivables', label: 'Open receivables', count: openReceivables.length },
+            ]}
+          />
+
+          <Panel className="overflow-hidden p-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--k-line)] p-4">
+              <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-[var(--k-t1)]">
+                <Building2 size={14} className="text-[var(--k-cyan)]" />{' '}
+                {tab === 'receivables' ? 'Accounts with Open Balances (Verbatim)' : 'Zoho Customer Directory'}
+              </span>
+              <SearchField value={query} onChange={setQuery} placeholder="Search customer or GSTIN…" className="w-64" />
+            </div>
+            <div className="k-scroll-x">
+              <table className="k-table">
+                <thead>
                   <tr>
-                    <td colSpan={5} className="py-10 text-center text-[12px] text-[var(--k-t3)]">
-                      No customer contacts found in your Zoho Books account.
-                    </td>
+                    <th>Customer</th>
+                    <th>GSTIN</th>
+                    <th className="text-right">Outstanding Receivable (Zoho)</th>
+                    <th className="text-right">Unused Credits (Zoho)</th>
+                    <th className="text-right">Actions</th>
                   </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
+                </thead>
+                <tbody>
+                  {visibleRows.map((c) => (
+                    <tr key={c.contact_id}>
+                      <td>
+                        <div className="text-[12px] font-semibold text-[var(--k-t1)]">{c.contact_name}</div>
+                        {c.email || c.phone ? (
+                          <div className="text-[10.5px] text-[var(--k-t3)]">{c.email || c.phone}</div>
+                        ) : null}
+                      </td>
+                      <td className="k-mono text-[11px] text-[var(--k-t3)]">{c.gst_no || '—'}</td>
+                      <td className="text-right">
+                        <Amount
+                          value={c.outstanding_receivable_amount_formatted ?? c.outstanding_receivable_amount ?? '0.00'}
+                          className="text-[12px] font-semibold text-[var(--k-t1)]"
+                        />
+                      </td>
+                      <td className="text-right">
+                        <Amount
+                          value={c.unused_credits_receivable_amount_formatted ?? c.unused_credits_receivable_amount ?? '0.00'}
+                          className="text-[11.5px] text-[var(--k-cyan)]"
+                        />
+                      </td>
+                      <td className="text-right">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setEditing(c);
+                            setModalOpen(true);
+                          }}
+                        >
+                          <PencilLine size={12} /> Edit
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                  {visibleRows.length === 0 && !loading ? (
+                    <tr>
+                      <td colSpan={5} className="py-10 text-center text-[12px] text-[var(--k-t3)]">
+                        {tab === 'receivables'
+                          ? 'No customers with open receivables reported by Zoho Books.'
+                          : 'No customer contacts found in your Zoho Books account.'}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+            <div className="border-t border-[var(--k-line)] px-4 py-2.5 text-[11px] text-[var(--k-t3)]">
+              Balances are shown verbatim per customer from Zoho Books — never summed locally. Open Ageing reports inside Zoho Books for period totals.
+            </div>
+          </Panel>
+        </div>
       )}
 
       <ZohoContactModal

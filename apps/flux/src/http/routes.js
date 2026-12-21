@@ -9,6 +9,7 @@ import { ADVISORS } from '../agents/advisors.js';
 import { Board, estimateCalls } from '../agents/board.js';
 import { buildExtendedRoutes } from './extendedRoutes.js';
 import { buildSourcingRoutes } from '../sourcing/routes.js';
+import { buildAgenticRoutes } from '../agentic/routes.js';
 import { HttpError } from './server.js';
 
 const SESSION_SEC = 12 * 3600;
@@ -170,5 +171,6 @@ export function buildRoutes(f) {
   ];
   routes.push(...buildExtendedRoutes(f));
   routes.push(...buildSourcingRoutes(f));
+  routes.push(...buildAgenticRoutes(f));
   return { routes, authenticate };
 }

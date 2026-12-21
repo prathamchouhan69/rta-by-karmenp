@@ -33,7 +33,7 @@ export const NatureLibraryScreen: React.FC = () => {
           <h1 className="type-h1 tracking-tight text-white">
             IMPOSSIBLE NATURE & BIOMIMICRY LIBRARY
           </h1>
-          <span className="type-label px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/40">
+          <span className="type-label px-2 py-0.5 rounded bg-indigo-950 text-blue-300 border border-indigo-500/40">
             169 PRINCIPLES
           </span>
         </div>
@@ -51,7 +51,7 @@ export const NatureLibraryScreen: React.FC = () => {
             placeholder="Search 169 references by name, principle, or business workflow..."
             value={query}
             onChange={e => setQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/60 border border-white/10 text-xs font-interface text-white placeholder-slate-600 outline-none focus:border-cyan-400 transition-colors"
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/60 border border-white/10 text-xs font-interface text-white placeholder-slate-600 outline-none focus:border-blue-400 transition-colors"
             aria-label="Search nature references"
           />
         </div>
@@ -62,7 +62,7 @@ export const NatureLibraryScreen: React.FC = () => {
               onClick={() => setSelectedCat(c)}
               className={`px-3 py-1.5 rounded-xl text-xs font-numeric whitespace-nowrap type-button transition-all ${
                 selectedCat === c
-                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-[0_0_12px_rgba(0,242,254,0.15)]'
+                  ? 'bg-indigo-500/20 text-blue-300 border border-indigo-500/40 shadow-[0_0_12px_rgba(56,204,220,0.15)]'
                   : 'bg-white/5 text-slate-400 hover:text-white'
               }`}
             >
@@ -80,13 +80,13 @@ export const NatureLibraryScreen: React.FC = () => {
             <div
               key={r.num}
               onClick={() => navigateTo('reference_detail', String(r.num))}
-              className="p-4 rounded-2xl bg-[#06080d]/90 border border-white/10 hover:border-cyan-400/50 cursor-pointer transition-all space-y-3 group shadow-lg"
+              className="p-4 rounded-2xl bg-[#06080d]/90 border border-white/10 hover:border-blue-400/50 cursor-pointer transition-all space-y-3 group shadow-lg"
               role="button"
               tabIndex={0}
               aria-label={`Reference ${r.num}: ${r.name}`}
             >
               <div className="flex items-center justify-between">
-                <span className="type-label px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/30">
+                <span className="type-label px-2 py-0.5 rounded bg-indigo-950 text-blue-300 border border-indigo-500/30">
                   Ref #{r.num}
                 </span>
                 <button
@@ -102,13 +102,13 @@ export const NatureLibraryScreen: React.FC = () => {
                 </button>
               </div>
 
-              <h3 className="type-h3 text-white group-hover:text-cyan-300 transition-colors">
+              <h3 className="type-h3 text-white group-hover:text-blue-300 transition-colors">
                 {r.name}
               </h3>
               <p className="type-body-sm text-slate-400 line-clamp-2 text-xs">
                 {r.business}
               </p>
-              <div className="type-timestamp text-cyan-400/80 pt-2 border-t border-white/5 font-numeric flex items-center justify-between">
+              <div className="type-timestamp text-blue-400/80 pt-2 border-t border-white/5 font-numeric flex items-center justify-between">
                 <span>Workflow: {r.workflow}</span>
                 <span className="text-slate-500">{r.category}</span>
               </div>

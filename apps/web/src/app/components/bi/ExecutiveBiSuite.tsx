@@ -59,14 +59,14 @@ const QUICK_QA_PROMPTS = [
   'How are we pacing against our monthly revenue target?',
 ];
 
-const FUNNEL_COLORS = ['#64748b', '#0ea5e9', '#22d3ee', '#a78bfa', '#34d399'];
+const FUNNEL_COLORS = ['#64748b', '#226ca8', '#38ccdc', '#9d86f5', '#6ea8e5'];
 
 const HEATMAP_STYLES: Record<0 | 1 | 2 | 3 | 4, string> = {
   0: 'bg-[var(--k-inset)] border-[var(--k-line)]',
-  1: 'bg-cyan-500/20 border-cyan-500/25',
-  2: 'bg-cyan-500/40 border-cyan-400/40',
-  3: 'bg-cyan-400/65 border-cyan-300/60',
-  4: 'bg-cyan-300 border-cyan-200',
+  1: 'bg-indigo-500/20 border-indigo-500/25',
+  2: 'bg-indigo-500/40 border-blue-400/40',
+  3: 'bg-blue-400/65 border-blue-300/60',
+  4: 'bg-blue-300 border-blue-200',
 };
 
 function formatLakhs(value: number): string {
@@ -440,8 +440,8 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
               <AreaChart data={summary.revenueTrend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="biInflowGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#22d3ee" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#38ccdc" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#38ccdc" stopOpacity={0.02} />
                   </linearGradient>
                   <linearGradient id="biNetGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#a78bfa" stopOpacity={0.35} />
@@ -457,8 +457,8 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
                   tickLine={false}
                   width={62}
                 />
-                <Area type="monotone" dataKey="inflowInr" name="Inflow" stroke="#22d3ee" strokeWidth={2} fill="url(#biInflowGrad)" isAnimationActive={false} />
-                <Area type="monotone" dataKey="outflowInr" name="Outflow" stroke="#fbbf68" strokeWidth={1.5} fill="transparent" isAnimationActive={false} />
+                <Area type="monotone" dataKey="inflowInr" name="Inflow" stroke="#38ccdc" strokeWidth={2} fill="url(#biInflowGrad)" isAnimationActive={false} />
+                <Area type="monotone" dataKey="outflowInr" name="Outflow" stroke="#dda256" strokeWidth={1.5} fill="transparent" isAnimationActive={false} />
                 <Area type="monotone" dataKey="netInr" name="Net Margin" stroke="#a78bfa" strokeWidth={2} fill="url(#biNetGrad)" isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
@@ -502,8 +502,8 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
                   width={62}
                 />
                 <Line type="monotone" dataKey="conservativeInr" name="Conservative" stroke="#94a3b8" strokeDasharray="4 4" strokeWidth={1.6} dot={false} isAnimationActive={false} />
-                <Line type="monotone" dataKey="baseInr" name="Base" stroke="#22d3ee" strokeWidth={scenario === 'base' ? 3 : 1.8} dot={{ r: 3 }} isAnimationActive={false} />
-                <Line type="monotone" dataKey="upsideInr" name="Upside" stroke="#34d399" strokeWidth={scenario === 'upside' ? 3 : 1.8} dot={false} isAnimationActive={false} />
+                <Line type="monotone" dataKey="baseInr" name="Base" stroke="#38ccdc" strokeWidth={scenario === 'base' ? 3 : 1.8} dot={{ r: 3 }} isAnimationActive={false} />
+                <Line type="monotone" dataKey="upsideInr" name="Upside" stroke="#9d86f5" strokeWidth={scenario === 'upside' ? 3 : 1.8} dot={false} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -653,7 +653,7 @@ export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({
               <BarChart data={summary.channelComparison} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                 <defs>
                   <linearGradient id="biOutReplyGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.95} />
+                    <stop offset="0%" stopColor="#38ccdc" stopOpacity={0.95} />
                     <stop offset="100%" stopColor="#0891b2" stopOpacity={0.4} />
                   </linearGradient>
                   <linearGradient id="biOutMeetingGrad" x1="0" y1="0" x2="0" y2="1">

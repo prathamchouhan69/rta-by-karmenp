@@ -17,14 +17,14 @@ const SIZE_CLASSES = {
 };
 
 const STATUS_STYLES = {
-  optimal: 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.6)]',
-  warning: 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.6)]',
-  critical: 'bg-rose-400 shadow-[0_0_8px_rgba(251,113,113,0.6)]',
-  idle: 'bg-slate-500',
-  active: 'bg-cyan-400 shadow-[0_0_8px_rgba(0,242,254,0.6)]',
-  pending: 'bg-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.6)]',
-  success: 'bg-sky-400 shadow-[0_0_8px_rgba(34,211,238,0.6)]',
-  error: 'bg-red-400 shadow-[0_0_8px_rgba(239,68,68,0.6)]',
+  optimal: 'bg-[#38ccdc] shadow-[0_0_8px_rgba(56,204,220,0.55)]',
+  warning: 'bg-[#dda256] shadow-[0_0_8px_rgba(221,162,86,0.55)]',
+  critical: 'bg-[#d9637c] shadow-[0_0_8px_rgba(217,99,124,0.55)]',
+  idle: 'bg-[#7e8ca6]',
+  active: 'bg-[#38ccdc] shadow-[0_0_8px_rgba(56,204,220,0.55)]',
+  pending: 'bg-[#9d86f5] shadow-[0_0_8px_rgba(157,134,245,0.55)]',
+  success: 'bg-[#38ccdc] shadow-[0_0_8px_rgba(56,204,220,0.55)]',
+  error: 'bg-[#d9637c] shadow-[0_0_8px_rgba(217,99,124,0.55)]',
 };
 
 const STATUS_LABELS: Record<string, string> = {

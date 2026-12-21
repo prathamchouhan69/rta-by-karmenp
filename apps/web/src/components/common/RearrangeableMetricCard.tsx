@@ -123,11 +123,11 @@ export const RearrangeableMetricCard: React.FC<RearrangeableMetricCardProps> = (
         relative rounded-2xl p-4 transition-all cursor-grab
         bg-[#07090e]/90 border-2
         ${statusColors[data.status || 'optimal']}
-        ${isDraggingLocal ? 'opacity-50 rotate-1 scale-105 shadow-[0_20px_40px_rgba(0,242,254,0.15)] z-50' : ''}
+        ${isDraggingLocal ? 'opacity-50 rotate-1 scale-105 shadow-[0_20px_40px_rgba(56,204,220,0.15)] z-50' : ''}
         ${isHovered && !isDraggingLocal ? 'shadow-[0_12px_24px_rgba(0,0,0,0.4)] border-opacity-50' : ''}
-        drag-over-top border-t-4 border-cyan-500
-        drag-over-bottom border-b-4 border-cyan-500
-        focus-within:ring-2 focus-within:ring-cyan-500/50 focus-within:ring-offset-2 focus-within:ring-offset-[#05070a]
+        drag-over-top border-t-4 border-indigo-500
+        drag-over-bottom border-b-4 border-indigo-500
+        focus-within:ring-2 focus-within:ring-indigo-500/50 focus-within:ring-offset-2 focus-within:ring-offset-[#05070a]
       `}
       style={{
         transform: isReducedMotion ? undefined : (isDraggingLocal ? 'rotate(1deg)' : 'none'),
@@ -140,7 +140,7 @@ export const RearrangeableMetricCard: React.FC<RearrangeableMetricCardProps> = (
       {/* Drag Handle */}
       <button
         ref={dragHandleRef}
-        className="absolute -top-2 -right-2 w-8 h-8 rounded-xl bg-white/5 border border-white/10 text-slate-500 hover:text-cyan-400 hover:bg-white/10 hover:border-cyan-500/30 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100"
+        className="absolute -top-2 -right-2 w-8 h-8 rounded-xl bg-white/5 border border-white/10 text-slate-500 hover:text-blue-400 hover:bg-white/10 hover:border-indigo-500/30 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100"
         aria-label="Drag to reorder"
         onMouseDown={(e) => e.stopPropagation()}
         tabIndex={-1}
@@ -175,7 +175,7 @@ export const RearrangeableMetricCard: React.FC<RearrangeableMetricCardProps> = (
         {onAction && actionLabel && (
           <button
             onClick={onAction}
-            className="shrink-0 px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-[10px] font-bold uppercase transition-all active:scale-95"
+            className="shrink-0 px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-blue-300 text-[10px] font-bold uppercase transition-all active:scale-95"
             aria-label={actionLabel}
           >
             {actionLabel}
@@ -184,7 +184,7 @@ export const RearrangeableMetricCard: React.FC<RearrangeableMetricCardProps> = (
       </div>
 
       {/* Drop indicator */}
-      <div className="absolute left-0 right-0 h-1 bg-cyan-500/50 opacity-0 pointer-events-none transition-opacity" />
+      <div className="absolute left-0 right-0 h-1 bg-indigo-500/50 opacity-0 pointer-events-none transition-opacity" />
     </div>
   );
 };

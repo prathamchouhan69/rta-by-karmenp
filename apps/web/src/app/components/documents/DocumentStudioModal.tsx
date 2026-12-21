@@ -1065,7 +1065,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                     onClick={() => setPreviewScale(z)}
                     className={cx(
                       'rounded px-2 py-0.5 text-[10px] font-semibold',
-                      previewScale === z ? 'bg-cyan-500 text-slate-950' : 'bg-white/10 text-slate-200 hover:bg-white/20',
+                      previewScale === z ? 'bg-indigo-500 text-slate-950' : 'bg-white/10 text-slate-200 hover:bg-white/20',
                     )}
                   >
                     {Math.round(z * 100)}%

@@ -59,7 +59,6 @@ const FleetScreen = lazyWithRetry(() => import('./app/screens/Fleet').then((mod)
 const MaterialsScreen = lazyWithRetry(() => import('./app/screens/Materials').then((mod) => ({ default: mod.MaterialsScreen })));
 const GatesScreen = lazyWithRetry(() => import('./app/screens/Gates').then((mod) => ({ default: mod.GatesScreen })));
 const PeopleScreen = lazyWithRetry(() => import('./app/screens/People').then((mod) => ({ default: mod.PeopleScreen })));
-const ClientsScreen = lazyWithRetry(() => import('./app/screens/Clients').then((mod) => ({ default: mod.ClientsScreen })));
 const CustomersScreen = lazyWithRetry(() => import('./app/screens/Customers').then((mod) => ({ default: mod.CustomersScreen })));
 const VendorsScreen = lazyWithRetry(() => import('./app/screens/Vendors').then((mod) => ({ default: mod.VendorsScreen })));
 const DocumentsScreen = lazyWithRetry(() => import('./app/screens/Documents').then((mod) => ({ default: mod.DocumentsScreen })));
@@ -80,7 +79,7 @@ const BootSplash: React.FC = () => {
   return (
     <div
       className="relative flex min-h-screen items-center justify-center overflow-hidden px-6"
-      style={{ background: studio ? '#eee8f5' : '#050508', color: studio ? '#1a1424' : '#f2f2f7' }}
+      style={{ background: studio ? '#f2f5fa' : '#0c1018', color: studio ? '#0f172a' : '#eef3fc' }}
       role="status"
       aria-live="polite"
       aria-label="Opening the ṚTA by KARM workspace"
@@ -127,7 +126,6 @@ const ScreenSwitch: React.FC = () => {
     case 'people':
       return <PeopleScreen />;
     case 'clients':
-      return <ClientsScreen />;
     case 'customers':
       return <CustomersScreen />;
     case 'vendors':

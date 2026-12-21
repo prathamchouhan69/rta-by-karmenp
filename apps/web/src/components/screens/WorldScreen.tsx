@@ -63,7 +63,7 @@ export const WorldScreen: React.FC = () => {
       <div className="p-6 rounded-3xl bg-[#080d16] border border-white/10 space-y-4 shadow-xl">
         <div className="flex items-center justify-between">
           <div>
-            <span className="type-label text-cyan-400 block mb-0.5">SEARCH & DISCOVERY LAUNCHPAD</span>
+            <span className="type-label text-blue-400 block mb-0.5">SEARCH & DISCOVERY LAUNCHPAD</span>
             <h3 className="type-h3 text-white">Flagship Biomimetic Models in Production</h3>
           </div>
           <span className="type-timestamp text-slate-400">169 Scientific Principles</span>

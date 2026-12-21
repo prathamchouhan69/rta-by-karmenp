@@ -28,9 +28,9 @@ interface MapTilesProps {
 }
 
 const DEFAULT_COLORS = {
-  node: '#00f2fe',
+  node: '#38ccdc',
   nodeActive: '#a855f7',
-  connection: '#00f2fe40',
+  connection: '#38ccdc40',
   connectionActive: '#a855f780',
 };
 
@@ -213,7 +213,7 @@ export const MapTiles: React.FC<MapTilesProps> = ({
             onClick={() => node.onClick?.()}
             onMouseEnter={() => setHoveredNode(node.id)}
             onMouseLeave={() => setHoveredNode(null)}
-            className="absolute transform -translate-x-1/2 -translate-y-1/2 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 focus:ring-offset-2 focus:ring-offset-[#05070a]"
+            className="absolute transform -translate-x-1/2 -translate-y-1/2 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:ring-offset-2 focus:ring-offset-[#05070a]"
             style={{
               left: `${node.x}%`,
               top: `${node.y}%`,

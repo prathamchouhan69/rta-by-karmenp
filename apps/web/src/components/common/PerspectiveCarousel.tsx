@@ -125,7 +125,7 @@ export const PerspectiveCarousel: React.FC<PerspectiveCarouselProps> = ({
                     : 'linear-gradient(145deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02))',
                   border: `1px solid ${item.accentColor ? `${item.accentColor}30` : 'rgba(255,255,255,0.08)'}`,
                   boxShadow: isSelected
-                    ? `0 30px 60px rgba(0,0,0,0.4), 0 0 80px ${item.accentColor || '#00f2fe'}20, inset 0 1px 0 rgba(255,255,255,0.1)`
+                    ? `0 30px 60px rgba(0,0,0,0.4), 0 0 80px ${item.accentColor || '#38ccdc'}20, inset 0 1px 0 rgba(255,255,255,0.1)`
                     : '0 20px 40px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)',
                   transition: isReducedMotion ? 'none' : 'box-shadow 500ms ease, border-color 500ms ease',
                 }}
@@ -166,7 +166,7 @@ export const PerspectiveCarousel: React.FC<PerspectiveCarouselProps> = ({
                           e.stopPropagation();
                           item.onAction?.();
                         }}
-                        className="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-black font-bold text-sm transition-all active:scale-[0.98] shadow-[0_8_24px_rgba(0,242,254,0.3)] flex items-center justify-center gap-2"
+                        className="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 text-black font-bold text-sm transition-all active:scale-[0.98] shadow-[0_8_24px_rgba(56,204,220,0.3)] flex items-center justify-center gap-2"
                         aria-label={item.actionLabel}
                       >
                         <span>{item.actionLabel}</span>
@@ -191,7 +191,7 @@ export const PerspectiveCarousel: React.FC<PerspectiveCarouselProps> = ({
                     <div
                       className="absolute inset-0 rounded-3xl pointer-events-none"
                       style={{
-                        boxShadow: `inset 0 0 0 2px ${item.accentColor || '#00f2fe'}60`,
+                        boxShadow: `inset 0 0 0 2px ${item.accentColor || '#38ccdc'}60`,
                       }}
                     />
                   )}
@@ -211,7 +211,7 @@ export const PerspectiveCarousel: React.FC<PerspectiveCarouselProps> = ({
             className={`
               relative w-3 h-3 rounded-full transition-all
               ${index === selectedIndex
-                ? 'bg-cyan-400 w-10 shadow-[0_0_12px_rgba(0,242,254,0.6)]'
+                ? 'bg-blue-400 w-10 shadow-[0_0_12px_rgba(56,204,220,0.6)]'
                 : 'bg-white/20 hover:bg-white/40'
               }
             `}
@@ -220,7 +220,7 @@ export const PerspectiveCarousel: React.FC<PerspectiveCarouselProps> = ({
             aria-label={`Go to ${item.title}`}
           >
             {index === selectedIndex && (
-              <span className="absolute inset-0 rounded-full bg-cyan-400/30 animate-ping" aria-hidden="true" />
+              <span className="absolute inset-0 rounded-full bg-blue-400/30 animate-ping" aria-hidden="true" />
             )}
           </button>
         ))}

@@ -18,8 +18,8 @@ export const ReferenceVideoPlayer: React.FC<Props> = ({ currentRefNum, className
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f2fe]" />
-            <span className="type-label text-cyan-400">ORIGINAL MOTION & SPATIAL RECORDING</span>
+            <span className="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#38ccdc]" />
+            <span className="type-label text-blue-400">ORIGINAL MOTION & SPATIAL RECORDING</span>
           </div>
           <h3 className="type-h4 text-white mt-1">{selectedVideo.title}</h3>
         </div>
@@ -31,7 +31,7 @@ export const ReferenceVideoPlayer: React.FC<Props> = ({ currentRefNum, className
             const vid = REFERENCE_VIDEOS.find(v => v.id === e.target.value);
             if (vid) setSelectedVideo(vid);
           }}
-          className="bg-black/60 border border-white/10 rounded-xl px-3 py-1.5 text-xs font-mono text-cyan-300 outline-none focus:border-cyan-400"
+          className="bg-black/60 border border-white/10 rounded-xl px-3 py-1.5 text-xs font-mono text-blue-300 outline-none focus:border-blue-400"
         >
           {REFERENCE_VIDEOS.map(v => (
             <option key={v.id} value={v.id} className="bg-[#0b0f17] text-white">
@@ -60,7 +60,7 @@ export const ReferenceVideoPlayer: React.FC<Props> = ({ currentRefNum, className
       {/* Metadata & Analysis Footer */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono pt-2 border-t border-white/5 text-slate-400">
         <p className="type-body-sm text-slate-300">
-          <span className="text-cyan-400 font-semibold">Motion Analysis: </span>
+          <span className="text-blue-400 font-semibold">Motion Analysis: </span>
           {selectedVideo.description}
         </p>
         <span className="type-timestamp shrink-0 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-300">

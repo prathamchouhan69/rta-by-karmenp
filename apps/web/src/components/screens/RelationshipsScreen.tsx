@@ -17,7 +17,7 @@ export const RelationshipsScreen: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="type-label text-cyan-400">CANONICAL SECTION 8</span>
+            <span className="type-label text-blue-400">CANONICAL SECTION 8</span>
             <span className="text-[10px] text-slate-500 font-mono">/</span>
             <span className="text-[10px] text-slate-400 font-mono">CLIENT & SUBCONTRACTOR NETWORK</span>
           </div>
@@ -29,7 +29,7 @@ export const RelationshipsScreen: React.FC = () => {
 
         <button
           onClick={() => {}}
-          className="type-button px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-black font-semibold text-xs transition-all active:scale-95 shadow-[0_0_15px_rgba(0,242,254,0.3)] self-start md:self-auto"
+          className="type-button px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 text-black font-semibold text-xs transition-all active:scale-95 shadow-[0_0_15px_rgba(56,204,220,0.3)] self-start md:self-auto"
         >
           + Add Client Account
         </button>
@@ -42,7 +42,7 @@ export const RelationshipsScreen: React.FC = () => {
           <span className="type-financial text-xl md:text-2xl text-white font-bold block">
             {formatRupees(totalPipeline, true)}
           </span>
-          <p className="type-timestamp text-cyan-400">{clients.length} Enterprise Clients</p>
+          <p className="type-timestamp text-blue-400">{clients.length} Enterprise Clients</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-[#080d16] border border-white/10 space-y-1">
@@ -108,21 +108,21 @@ export const RelationshipsScreen: React.FC = () => {
             <div
               key={c.id}
               onClick={() => navigateTo('client_detail', c.id)}
-              className="p-5 rounded-2xl bg-[#080d16] border border-white/10 hover:border-cyan-400/50 cursor-pointer transition-all space-y-3 shadow-lg group select-none"
+              className="p-5 rounded-2xl bg-[#080d16] border border-white/10 hover:border-blue-400/50 cursor-pointer transition-all space-y-3 shadow-lg group select-none"
               role="button"
               tabIndex={0}
               aria-label={`Client account ${c.name}`}
             >
               <div className="flex justify-between items-start gap-2">
                 <div>
-                  <h4 className="text-sm font-interface font-semibold text-white group-hover:text-cyan-300 transition-colors">
+                  <h4 className="text-sm font-interface font-semibold text-white group-hover:text-blue-300 transition-colors">
                     {c.name}
                   </h4>
                   <p className="type-timestamp text-slate-400 mt-0.5">{c.contact_person}</p>
                 </div>
                 <span className={`type-label px-2 py-0.5 rounded text-[10px] ${
                   c.health_score > 90 
-                    ? 'bg-cyan-950 text-cyan-300 border border-cyan-500/30' 
+                    ? 'bg-indigo-950 text-blue-300 border border-indigo-500/30' 
                     : 'bg-amber-950 text-amber-300 border border-amber-500/30'
                 }`}>
                   {c.health_score}% Health
@@ -136,7 +136,7 @@ export const RelationshipsScreen: React.FC = () => {
                 </div>
                 <div className="flex justify-between pt-1 border-t border-white/5">
                   <span className="text-slate-400">Deal Pipeline:</span>
-                  <span className="type-financial text-cyan-300 font-bold">{formatRupees(c.deal_value, true)}</span>
+                  <span className="type-financial text-blue-300 font-bold">{formatRupees(c.deal_value, true)}</span>
                 </div>
               </div>
 
@@ -145,7 +145,7 @@ export const RelationshipsScreen: React.FC = () => {
                   <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shadow-[0_0_6px_#38bdf8]" />
                   Verified Partner
                 </span>
-                <span className="group-hover:text-cyan-400 transition-colors">Inspect Ledger →</span>
+                <span className="group-hover:text-blue-400 transition-colors">Inspect Ledger →</span>
               </div>
             </div>
           ))}

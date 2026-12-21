@@ -244,7 +244,7 @@ export const AmbientCanvas: React.FC<{
         style={{
           background: isLightTheme
             ? 'radial-gradient(ellipse 70% 50% at 22% 18%, rgba(93, 58, 255, 0.075), transparent 62%), radial-gradient(ellipse 65% 48% at 78% 78%, rgba(14, 116, 144, 0.065), transparent 62%)'
-            : 'radial-gradient(ellipse 75% 55% at 22% 14%, rgba(56, 232, 255, 0.11), transparent 62%), radial-gradient(ellipse 65% 50% at 80% 82%, rgba(167, 139, 250, 0.12), transparent 64%)',
+            : 'radial-gradient(ellipse 75% 55% at 22% 14%, rgba(56, 204, 220, 0.11), transparent 62%), radial-gradient(ellipse 65% 50% at 80% 82%, rgba(167, 139, 250, 0.12), transparent 64%)',
         }}
       />
     );

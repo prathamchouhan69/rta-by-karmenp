@@ -43,6 +43,7 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
   const [order, setOrder] = useState<string[]>(() => readStoredOrder(storageKey, defaultIds));
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
 
   useEffect(() => {
     setOrder((prev) => {
@@ -84,6 +85,7 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
       next[index] = targetId;
       next[target] = currentId;
       persist(next);
+      setAnnouncement(`Moved ${orderedItems[index]?.label ?? 'card'} to position ${target + 1} of ${orderedItems.length}.`);
     },
     [orderedItems, persist],
   );
@@ -112,6 +114,9 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
 
   return (
     <div className="space-y-2.5">
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div className="flex flex-wrap items-center gap-2">
           {heading ? <span className="k-eyebrow">{heading}</span> : null}
@@ -177,8 +182,8 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
               <div
                 className="
                   absolute right-2.5 top-2.5 z-20 flex items-center gap-0.5 rounded-lg border border-[var(--k-line)]
-                  bg-[var(--k-panel-solid)]/90 px-1 py-0.5 shadow-sm backdrop-blur-sm
-                  opacity-0 transition-opacity duration-150 group-hover/reorder:opacity-100 group-focus-within/reorder:opacity-100
+                  bg-[var(--k-panel-solid)]/92 px-1 py-0.5 shadow-sm backdrop-blur-sm
+                  opacity-95 transition-opacity duration-150 sm:opacity-0 sm:group-hover/reorder:opacity-100 sm:group-focus-within/reorder:opacity-100
                 "
               >
                 <span className="k-mono px-1 text-[9.5px] text-[var(--k-t3)]" aria-hidden="true">
@@ -193,7 +198,7 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
                   }}
                   aria-label={`Move ${item.label} earlier`}
                   title={`Move ${item.label} earlier`}
-                  className="flex h-5 w-5 items-center justify-center rounded text-[var(--k-t3)] transition-colors hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)] disabled:opacity-30"
+                  className="flex h-7 w-7 items-center justify-center rounded text-[var(--k-t3)] transition-colors hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)] disabled:opacity-30 sm:h-5 sm:w-5"
                 >
                   <ArrowLeft size={10} />
                 </button>
@@ -206,7 +211,7 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
                   }}
                   aria-label={`Move ${item.label} later`}
                   title={`Move ${item.label} later`}
-                  className="flex h-5 w-5 items-center justify-center rounded text-[var(--k-t3)] transition-colors hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)] disabled:opacity-30"
+                  className="flex h-7 w-7 items-center justify-center rounded text-[var(--k-t3)] transition-colors hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)] disabled:opacity-30 sm:h-5 sm:w-5"
                 >
                   <ArrowRight size={10} />
                 </button>

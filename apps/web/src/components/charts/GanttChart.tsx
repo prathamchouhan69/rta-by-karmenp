@@ -1,7 +1,7 @@
 import React from 'react';
 
 const mockGanttTasks = [
-  { name: 'Autonomous EV Fleet Integration', start: 5, span: 45, color: 'from-cyan-500 to-blue-600', status: 'In Progress' },
+  { name: 'Autonomous EV Fleet Integration', start: 5, span: 45, color: 'from-indigo-500 to-blue-600', status: 'In Progress' },
   { name: 'KARM OS Architecture v2.4 Rebuild', start: 10, span: 60, color: 'from-purple-500 to-pink-600', status: 'In Progress' },
   { name: 'Zoho Books Double-Entry Live Sync', start: 30, span: 35, color: 'from-sky-500 to-indigo-600', status: 'Pending Review' },
   { name: 'Q4 Financial Close & Audit Preparation', start: 65, span: 30, color: 'from-amber-500 to-orange-600', status: 'Planned' },
@@ -22,7 +22,7 @@ export const GanttChart: React.FC = () => {
           </div>
           <p className="text-[11px] text-slate-400">Slime-mold optimized dependencies & timeline horizons</p>
         </div>
-        <span className="text-[10px] font-mono text-cyan-400">Slime Mold Pruned</span>
+        <span className="text-[10px] font-mono text-blue-400">Slime Mold Pruned</span>
       </div>
 
       {/* Gantt Timeline Bar Canvas */}
