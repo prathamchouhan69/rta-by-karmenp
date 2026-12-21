@@ -2,6 +2,31 @@
 const num = (v, d) => { const n = Number(v); return v != null && v !== '' && Number.isFinite(n) ? n : d; };
 const flag = (v, d = false) => (v == null || v === '' ? d : /^(1|true|yes|on)$/i.test(String(v).trim()));
 const list = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean);
+const isPlaceholder = (v, envKey) => {
+  const t = String(v || '').trim();
+  return !t || t.startsWith('replace-') || t === `MY_${envKey}` || t.startsWith(`MY_${envKey}_`);
+};
+const collectProviderKeys = (env, primaryEnvKey, extraEnvKeys = []) => {
+  const out = [];
+  const seen = new Set();
+  const push = (raw, keyName) => {
+    const t = String(raw || '').trim();
+    if (!t || isPlaceholder(t, keyName) || seen.has(t)) return;
+    seen.add(t);
+    out.push(t);
+  };
+  push(env[primaryEnvKey], primaryEnvKey);
+  for (let i = 2; i <= 10; i++) push(env[`${primaryEnvKey}_${i}`], `${primaryEnvKey}_${i}`);
+  if (env[`${primaryEnvKey}S`]) {
+    for (const part of String(env[`${primaryEnvKey}S`]).split(/[,\s]+/)) push(part, primaryEnvKey);
+  }
+  for (const extra of extraEnvKeys) push(env[extra], extra);
+  return Object.freeze(out);
+};
+const providerEntry = (env, baseEnvKey, defaultBase, keyEnvKey, extraKeyEnvs = []) => {
+  const keys = collectProviderKeys(env, keyEnvKey, extraKeyEnvs);
+  return Object.freeze({ base: env[baseEnvKey] || defaultBase, key: keys[0] || '', keys });
+};
 const domainList = (v) => {
   const domains = list(v).map((domain) => domain.toLowerCase());
   const invalid = domains.filter((domain) => !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain));
@@ -50,30 +75,30 @@ export function loadConfig(env = process.env) {
       write: Object.freeze(write), writeEnabled: writeEnabled && complete(write),
     }),
     providers: Object.freeze({
-      openrouter: Object.freeze({ base: env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1', key: env.OPENROUTER_API_KEY || '' }),
-      omniroute: Object.freeze({ base: env.OMNIROUTE_BASE_URL || '', key: env.OMNIROUTE_API_KEY || '' }),
-      groq: Object.freeze({ base: env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1', key: env.GROQ_API_KEY || '' }),
-      google: Object.freeze({ base: env.GOOGLE_AI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta', key: env.GOOGLE_AI_API_KEY || '' }),
-      mistral: Object.freeze({ base: env.MISTRAL_BASE_URL || 'https://api.mistral.ai/v1', key: env.MISTRAL_API_KEY || '' }),
-      deepseek: Object.freeze({ base: env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com/v1', key: env.DEEPSEEK_API_KEY || '' }),
-      together: Object.freeze({ base: env.TOGETHER_AI_BASE_URL || 'https://api.together.xyz/v1', key: env.TOGETHER_AI_API_KEY || '' }),
-      cerebras: Object.freeze({ base: env.CEREBRAS_BASE_URL || 'https://api.cerebras.ai/v1', key: env.CEREBRAS_API_KEY || '' }),
-      cohere: Object.freeze({ base: env.COHERE_BASE_URL || 'https://api.cohere.ai/compatibility/v1', key: env.COHERE_API_KEY || '' }),
-      openai: Object.freeze({ base: env.OPENAI_BASE_URL || 'https://api.openai.com/v1', key: env.OPENAI_API_KEY || '' }),
-      anthropic: Object.freeze({ base: env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1', key: env.ANTHROPIC_API_KEY || '' }),
-      xai: Object.freeze({ base: env.XAI_BASE_URL || 'https://api.x.ai/v1', key: env.XAI_API_KEY || '' }),
-      perplexity: Object.freeze({ base: env.PERPLEXITY_BASE_URL || 'https://api.perplexity.ai', key: env.PERPLEXITY_API_KEY || '' }),
-      fireworks: Object.freeze({ base: env.FIREWORKS_BASE_URL || 'https://api.fireworks.ai/inference/v1', key: env.FIREWORKS_API_KEY || '' }),
-      sambanova: Object.freeze({ base: env.SAMBANOVA_BASE_URL || 'https://api.sambanova.ai/v1', key: env.SAMBANOVA_API_KEY || '' }),
-      nvidia: Object.freeze({ base: env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1', key: env.NVIDIA_API_KEY || '' }),
-      huggingface: Object.freeze({ base: env.HF_BASE_URL || 'https://router.huggingface.co/v1', key: env.HF_TOKEN || '' }),
-      moonshot: Object.freeze({ base: env.MOONSHOT_BASE_URL || 'https://api.moonshot.ai/v1', key: env.MOONSHOT_API_KEY || '' }),
-      dashscope: Object.freeze({ base: env.DASHSCOPE_BASE_URL || 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', key: env.DASHSCOPE_API_KEY || '' }),
-      siliconflow: Object.freeze({ base: env.SILICONFLOW_BASE_URL || 'https://api.siliconflow.com/v1', key: env.SILICONFLOW_API_KEY || '' }),
-      novita: Object.freeze({ base: env.NOVITA_BASE_URL || 'https://api.novita.ai/v3/openai', key: env.NOVITA_API_KEY || '' }),
-      ai21: Object.freeze({ base: env.AI21_BASE_URL || 'https://api.ai21.com/studio/v1', key: env.AI21_API_KEY || '' }),
-      deepinfra: Object.freeze({ base: env.DEEPINFRA_BASE_URL || 'https://api.deepinfra.com/v1/openai', key: env.DEEPINFRA_API_KEY || '' }),
-      sarvam: Object.freeze({ base: env.SARVAM_BASE_URL || 'https://api.sarvam.ai/v1', key: env.SARVAM_API_KEY || '' }),
+      openrouter: providerEntry(env, 'OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1', 'OPENROUTER_API_KEY'),
+      omniroute: providerEntry(env, 'OMNIROUTE_BASE_URL', '', 'OMNIROUTE_API_KEY'),
+      groq: providerEntry(env, 'GROQ_BASE_URL', 'https://api.groq.com/openai/v1', 'GROQ_API_KEY'),
+      google: providerEntry(env, 'GOOGLE_AI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta', 'GOOGLE_AI_API_KEY', ['GEMINI_API_KEY', 'GEMINI_API_KEY_2', 'GEMINI_API_KEY_3', 'GEMINI_API_KEY_4']),
+      mistral: providerEntry(env, 'MISTRAL_BASE_URL', 'https://api.mistral.ai/v1', 'MISTRAL_API_KEY'),
+      deepseek: providerEntry(env, 'DEEPSEEK_BASE_URL', 'https://api.deepseek.com/v1', 'DEEPSEEK_API_KEY'),
+      together: providerEntry(env, 'TOGETHER_AI_BASE_URL', 'https://api.together.xyz/v1', 'TOGETHER_AI_API_KEY'),
+      cerebras: providerEntry(env, 'CEREBRAS_BASE_URL', 'https://api.cerebras.ai/v1', 'CEREBRAS_API_KEY'),
+      cohere: providerEntry(env, 'COHERE_BASE_URL', 'https://api.cohere.ai/compatibility/v1', 'COHERE_API_KEY'),
+      openai: providerEntry(env, 'OPENAI_BASE_URL', 'https://api.openai.com/v1', 'OPENAI_API_KEY'),
+      anthropic: providerEntry(env, 'ANTHROPIC_BASE_URL', 'https://api.anthropic.com/v1', 'ANTHROPIC_API_KEY'),
+      xai: providerEntry(env, 'XAI_BASE_URL', 'https://api.x.ai/v1', 'XAI_API_KEY'),
+      perplexity: providerEntry(env, 'PERPLEXITY_BASE_URL', 'https://api.perplexity.ai', 'PERPLEXITY_API_KEY'),
+      fireworks: providerEntry(env, 'FIREWORKS_BASE_URL', 'https://api.fireworks.ai/inference/v1', 'FIREWORKS_API_KEY'),
+      sambanova: providerEntry(env, 'SAMBANOVA_BASE_URL', 'https://api.sambanova.ai/v1', 'SAMBANOVA_API_KEY'),
+      nvidia: providerEntry(env, 'NVIDIA_BASE_URL', 'https://integrate.api.nvidia.com/v1', 'NVIDIA_API_KEY'),
+      huggingface: providerEntry(env, 'HF_BASE_URL', 'https://router.huggingface.co/v1', 'HF_TOKEN'),
+      moonshot: providerEntry(env, 'MOONSHOT_BASE_URL', 'https://api.moonshot.ai/v1', 'MOONSHOT_API_KEY'),
+      dashscope: providerEntry(env, 'DASHSCOPE_BASE_URL', 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', 'DASHSCOPE_API_KEY'),
+      siliconflow: providerEntry(env, 'SILICONFLOW_BASE_URL', 'https://api.siliconflow.com/v1', 'SILICONFLOW_API_KEY'),
+      novita: providerEntry(env, 'NOVITA_BASE_URL', 'https://api.novita.ai/v3/openai', 'NOVITA_API_KEY'),
+      ai21: providerEntry(env, 'AI21_BASE_URL', 'https://api.ai21.com/studio/v1', 'AI21_API_KEY'),
+      deepinfra: providerEntry(env, 'DEEPINFRA_BASE_URL', 'https://api.deepinfra.com/v1/openai', 'DEEPINFRA_API_KEY'),
+      sarvam: providerEntry(env, 'SARVAM_BASE_URL', 'https://api.sarvam.ai/v1', 'SARVAM_API_KEY'),
     }),
     costPolicy,
     freeDailyCap: env.FLUX_FREE_DAILY_CAP ? num(env.FLUX_FREE_DAILY_CAP, null) : null,

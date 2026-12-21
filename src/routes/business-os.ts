@@ -42,13 +42,17 @@ import {
 } from '../lib/ai-intelligence.ts';
 import {
   AI_PROVIDER_SPECS,
+  clearFailoverEvents,
+  getAiFailoverHealth,
   getProviderKeys,
   getPublicRoutingSnapshot,
   isPlaceholderEnvValue,
   probeAllConfiguredAiProviders,
   probeSingleAiProvider,
+  resetAiCooldowns,
   runUnifiedAiCompletion,
   saveAiRoutingConfig,
+  simulateFailoverScenario,
 } from '../lib/ai-router.ts';
 
 const GEMINI_SPEC = AI_PROVIDER_SPECS.find((p) => p.id === 'gemini')!;
@@ -1445,6 +1449,13 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
     priorityOrder: z.array(z.string().min(1).max(40)).max(30).optional(),
     disabledProviders: z.array(z.string().min(1).max(40)).max(30).optional(),
     preferFreeFirst: z.boolean().optional(),
+    rotationStrategy: z.enum(['priority', 'round-robin', 'least-used', 'lowest-latency']).optional(),
+    defaultCooldownSec: z.number().int().min(5).max(3600).optional(),
+    maxCooldownSec: z.number().int().min(5).max(7200).optional(),
+    circuitBreakerThreshold: z.number().int().min(1).max(20).optional(),
+    circuitBreakerOpenSec: z.number().int().min(10).max(3600).optional(),
+    allowStaleKeyFallback: z.boolean().optional(),
+    hedgeTimeoutMs: z.number().int().min(0).max(15000).optional(),
   });
 
   router.put('/ai/routing', (req: Request, res: Response) => {
@@ -1457,8 +1468,46 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
     if (parsed.data.priorityOrder !== undefined) patch.priorityOrder = parsed.data.priorityOrder;
     if (parsed.data.disabledProviders !== undefined) patch.disabledProviders = parsed.data.disabledProviders;
     if (parsed.data.preferFreeFirst !== undefined) patch.preferFreeFirst = parsed.data.preferFreeFirst;
+    if (parsed.data.rotationStrategy !== undefined) patch.rotationStrategy = parsed.data.rotationStrategy;
+    if (parsed.data.defaultCooldownSec !== undefined) patch.defaultCooldownSec = parsed.data.defaultCooldownSec;
+    if (parsed.data.maxCooldownSec !== undefined) patch.maxCooldownSec = parsed.data.maxCooldownSec;
+    if (parsed.data.circuitBreakerThreshold !== undefined) patch.circuitBreakerThreshold = parsed.data.circuitBreakerThreshold;
+    if (parsed.data.circuitBreakerOpenSec !== undefined) patch.circuitBreakerOpenSec = parsed.data.circuitBreakerOpenSec;
+    if (parsed.data.allowStaleKeyFallback !== undefined) patch.allowStaleKeyFallback = parsed.data.allowStaleKeyFallback;
+    if (parsed.data.hedgeTimeoutMs !== undefined) patch.hedgeTimeoutMs = parsed.data.hedgeTimeoutMs;
     saveAiRoutingConfig(patch);
     res.json(getPublicRoutingSnapshot());
+  });
+
+  // Live failover health, slot cooldowns, circuit state, and recent rotation events (zero secrets)
+  router.get('/ai/failover/health', (_req: Request, res: Response) => {
+    res.json(getAiFailoverHealth());
+  });
+
+  const resetCooldownSchema = z.object({
+    providerId: z.string().trim().regex(/^[a-zA-Z0-9_-]{2,48}$/).optional(),
+  });
+
+  router.post('/ai/failover/reset', (req: Request, res: Response) => {
+    const parsed = resetCooldownSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'Invalid provider identifier.' });
+      return;
+    }
+    res.json(resetAiCooldowns(parsed.data.providerId));
+  });
+
+  router.post('/ai/failover/simulate', (req: Request, res: Response) => {
+    const parsed = resetCooldownSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'Invalid provider identifier.' });
+      return;
+    }
+    res.json(simulateFailoverScenario(parsed.data.providerId));
+  });
+
+  router.delete('/ai/failover/events', (_req: Request, res: Response) => {
+    res.json(clearFailoverEvents());
   });
 
   const aiChatSchema = z.object({

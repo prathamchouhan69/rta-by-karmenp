@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { AiFailoverEngine } from './ai-failover.ts';
 import {
   AI_PROVIDER_SPECS,
   extractJsonObjectFromText,
@@ -8,6 +9,7 @@ import {
   isPlaceholderEnvValue,
   rankProvidersForCall,
   runUnifiedAiCompletion,
+  simulateFailoverScenario,
 } from './ai-router.ts';
 
 function withEnv(vars: Record<string, string | undefined>, fn: () => void | Promise<void>) {
@@ -44,6 +46,13 @@ test('rankProvidersForCall respects preferFreeFirst and disabledProviders', () =
         priorityOrder: ['openai', 'groq'],
         disabledProviders: [],
         preferFreeFirst: true,
+        rotationStrategy: 'priority',
+        defaultCooldownSec: 60,
+        maxCooldownSec: 900,
+        circuitBreakerThreshold: 3,
+        circuitBreakerOpenSec: 90,
+        allowStaleKeyFallback: true,
+        hedgeTimeoutMs: 0,
         updatedAt: new Date().toISOString(),
       },
     });
@@ -56,6 +65,13 @@ test('rankProvidersForCall respects preferFreeFirst and disabledProviders', () =
         priorityOrder: ['openai', 'groq'],
         disabledProviders: ['groq'],
         preferFreeFirst: true,
+        rotationStrategy: 'priority',
+        defaultCooldownSec: 60,
+        maxCooldownSec: 900,
+        circuitBreakerThreshold: 3,
+        circuitBreakerOpenSec: 90,
+        allowStaleKeyFallback: true,
+        hedgeTimeoutMs: 0,
         updatedAt: new Date().toISOString(),
       },
     });
@@ -92,15 +108,17 @@ test('getProviderKeys collects numbered slots and comma-separated list while ded
   );
 });
 
-test('runUnifiedAiCompletion rotates across Gemini key slots on HTTP 429/403', async () => {
+test('runUnifiedAiCompletion rotates across Gemini key slots on HTTP 429/403 and skips cooling slots next call', async () => {
   const originalFetch = globalThis.fetch;
   const seenKeyHeaders: string[] = [];
+  const engine = new AiFailoverEngine({ rng: () => 0.5 });
+
   globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
     const headers = init?.headers as Record<string, string> | undefined;
     const keyHeader = headers?.['x-goog-api-key'] ?? '';
     seenKeyHeaders.push(keyHeader);
     if (keyHeader === 'fake-key-1') {
-      return new Response('{}', { status: 429 });
+      return new Response('{}', { status: 429, headers: { 'Retry-After': '45' } });
     }
     if (keyHeader === 'fake-key-2') {
       return new Response('{}', { status: 403 });
@@ -128,22 +146,45 @@ test('runUnifiedAiCompletion rotates across Gemini key slots on HTTP 429/403', a
           prompt: 'hello',
           preferredProvider: 'gemini',
           maxAttempts: 1,
+          engine,
         });
         assert.ok(result);
         assert.equal(result.provider, 'gemini');
         assert.equal(result.text, 'Rotated OK');
         assert.equal(result.fallbackUsed, true);
+        assert.equal(result.keySlot, 3);
         assert.deepEqual(seenKeyHeaders, ['fake-key-1', 'fake-key-2', 'fake-key-3']);
-        assert.deepEqual(result.attempted, [
-          { provider: 'gemini', ok: false, status: 429, reason: 'HTTP 429', keySlot: 1 },
-          { provider: 'gemini', ok: false, status: 403, reason: 'HTTP 403', keySlot: 2 },
-          { provider: 'gemini', ok: true, keySlot: 3 },
-        ]);
+        assert.equal(result.attempted[0]?.status, 429);
+        assert.equal(result.attempted[0]?.cooldownSec, 45);
+        assert.equal(result.attempted[1]?.status, 403);
+        assert.equal(result.attempted[2]?.ok, true);
+
+        // Next call skips cooling slot 1 & quarantined slot 2 and goes directly to slot 3
+        const second = await runUnifiedAiCompletion({
+          prompt: 'hello again',
+          preferredProvider: 'gemini',
+          maxAttempts: 1,
+          engine,
+        });
+        assert.ok(second);
+        assert.equal(second.keySlot, 3);
+        assert.equal(second.fallbackUsed, false);
+        assert.deepEqual(seenKeyHeaders, ['fake-key-1', 'fake-key-2', 'fake-key-3', 'fake-key-3']);
       },
     );
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('simulateFailoverScenario produces a secret-free dry-run trace', () => {
+  const engine = new AiFailoverEngine({ rng: () => 0.5 });
+  const sim = simulateFailoverScenario('groq', engine);
+  assert.equal(sim.ok, true);
+  assert.equal(sim.simulated, true);
+  assert.equal(sim.providerId, 'groq');
+  assert.ok(sim.cooldownSec >= 1);
+  assert.ok(sim.snapshot.events.some((e) => e.simulated === true));
 });
 
 test('extractJsonObjectFromText handles markdown fences and surrounding prose', () => {

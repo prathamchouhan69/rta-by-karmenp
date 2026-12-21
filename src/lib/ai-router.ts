@@ -1,5 +1,25 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import {
+  AiFailoverEngine,
+  DEFAULT_FAILOVER_POLICY,
+  fingerprintKey,
+  parseRetryAfterMs,
+  sanitizeFailoverPolicy,
+  type FailoverEvent,
+  type FailoverPolicy,
+  type ProviderFailoverSnapshot,
+  type RotationStrategy,
+} from './ai-failover.ts';
+
+export type {
+  CircuitState,
+  FailoverEvent,
+  FailoverPolicy,
+  KeySlotTelemetry,
+  ProviderFailoverSnapshot,
+  RotationStrategy,
+} from './ai-failover.ts';
 
 export type AiCostTier = 'free' | 'credits' | 'paid';
 
@@ -17,7 +37,7 @@ export interface AiProviderSpec {
   probeHeaders: (key: string) => Record<string, string>;
 }
 
-export interface AiRoutingConfig {
+export interface AiRoutingConfig extends FailoverPolicy {
   priorityOrder: string[];
   disabledProviders: string[];
   preferFreeFirst: boolean;
@@ -31,7 +51,17 @@ export interface AiCompletionResult {
   model: string;
   latencyMs: number;
   fallbackUsed: boolean;
-  attempted: Array<{ provider: string; ok: boolean; status?: number; reason?: string; keySlot?: number }>;
+  keySlot?: number;
+  hedged?: boolean;
+  attempted: Array<{
+    provider: string;
+    ok: boolean;
+    status?: number;
+    reason?: string;
+    keySlot?: number;
+    cooldownSec?: number;
+    skippedReason?: string;
+  }>;
 }
 
 export const AI_PROVIDER_SPECS: readonly AiProviderSpec[] = [
@@ -275,6 +305,8 @@ const ROUTING_FILE = resolve(process.cwd(), 'data', 'ai-routing.json');
 
 const DEFAULT_ORDER = AI_PROVIDER_SPECS.map((p) => p.id);
 
+export const failoverEngine = new AiFailoverEngine();
+
 export function isPlaceholderEnvValue(raw: string | undefined, envKey: string): boolean {
   const trimmed = raw?.trim();
   if (!trimmed) return true;
@@ -329,6 +361,7 @@ export function loadAiRoutingConfig(): AiRoutingConfig {
     priorityOrder: [...DEFAULT_ORDER],
     disabledProviders: [],
     preferFreeFirst: true,
+    ...DEFAULT_FAILOVER_POLICY,
     updatedAt: new Date().toISOString(),
   };
   try {
@@ -343,10 +376,12 @@ export function loadAiRoutingConfig(): AiRoutingConfig {
     const disabledProviders = Array.isArray(raw.disabledProviders)
       ? [...new Set(raw.disabledProviders.filter((id): id is string => typeof id === 'string' && validIds.has(id)))]
       : [];
+    const policy = sanitizeFailoverPolicy(raw, DEFAULT_FAILOVER_POLICY);
     return {
       priorityOrder: mergedOrder,
       disabledProviders,
       preferFreeFirst: typeof raw.preferFreeFirst === 'boolean' ? raw.preferFreeFirst : true,
+      ...policy,
       updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : fallback.updatedAt,
     };
   } catch {
@@ -354,7 +389,23 @@ export function loadAiRoutingConfig(): AiRoutingConfig {
   }
 }
 
-export function saveAiRoutingConfig(patch: Partial<Pick<AiRoutingConfig, 'priorityOrder' | 'disabledProviders' | 'preferFreeFirst'>>): AiRoutingConfig {
+export function saveAiRoutingConfig(
+  patch: Partial<
+    Pick<
+      AiRoutingConfig,
+      | 'priorityOrder'
+      | 'disabledProviders'
+      | 'preferFreeFirst'
+      | 'rotationStrategy'
+      | 'defaultCooldownSec'
+      | 'maxCooldownSec'
+      | 'circuitBreakerThreshold'
+      | 'circuitBreakerOpenSec'
+      | 'allowStaleKeyFallback'
+      | 'hedgeTimeoutMs'
+    >
+  >,
+): AiRoutingConfig {
   const current = loadAiRoutingConfig();
   const validIds = new Set(DEFAULT_ORDER);
   const nextOrderInput = Array.isArray(patch.priorityOrder)
@@ -365,10 +416,12 @@ export function saveAiRoutingConfig(patch: Partial<Pick<AiRoutingConfig, 'priori
   const disabledProviders = Array.isArray(patch.disabledProviders)
     ? [...new Set(patch.disabledProviders.filter((id): id is string => typeof id === 'string' && validIds.has(id)))]
     : current.disabledProviders;
+  const policy = sanitizeFailoverPolicy(patch, current);
   const next: AiRoutingConfig = {
     priorityOrder,
     disabledProviders,
     preferFreeFirst: typeof patch.preferFreeFirst === 'boolean' ? patch.preferFreeFirst : current.preferFreeFirst,
+    ...policy,
     updatedAt: new Date().toISOString(),
   };
   try {
@@ -385,6 +438,9 @@ export function rankProvidersForCall(options?: {
   config?: AiRoutingConfig;
   preferredProvider?: string | undefined;
   configuredOnly?: boolean;
+  skipOpenCircuits?: boolean;
+  engine?: AiFailoverEngine;
+  nowMs?: number;
 }): AiProviderSpec[] {
   const cfg = options?.config ?? loadAiRoutingConfig();
   const disabled = new Set(cfg.disabledProviders);
@@ -406,44 +462,150 @@ export function rankProvidersForCall(options?: {
     const hit = ranked.find((p) => p.id === options.preferredProvider);
     if (hit) ranked = [hit, ...ranked.filter((p) => p.id !== hit.id)];
   }
+  const engine = options?.engine ?? failoverEngine;
   return ranked.filter((p) => {
     if (disabled.has(p.id)) return false;
     if (options?.configuredOnly !== false && !getProviderKey(p)) return false;
+    if (options?.skipOpenCircuits && !engine.isProviderAvailable(p.id, options.nowMs)) return false;
     return true;
   });
 }
 
-export function getPublicRoutingSnapshot() {
+export function getPublicRoutingSnapshot(engine: AiFailoverEngine = failoverEngine) {
   const config = loadAiRoutingConfig();
   const disabled = new Set(config.disabledProviders);
   const byId = new Map(AI_PROVIDER_SPECS.map((p) => [p.id, p]));
+  const nowMs = Date.now();
   const providers = config.priorityOrder
     .map((id) => byId.get(id))
     .filter((p): p is AiProviderSpec => Boolean(p))
     .map((p, idx) => {
-      const keyCount = getProviderKeys(p).length;
+      const keys = getProviderKeys(p);
+      const fingerprints = keys.map(fingerprintKey);
+      const failover = engine.getProviderSnapshot(p.id, fingerprints, nowMs);
       return {
         id: p.id,
         name: p.name,
         envKey: p.envKey,
-        configured: keyCount > 0,
-        keyCount,
+        configured: keys.length > 0,
+        keyCount: keys.length,
         enabled: !disabled.has(p.id),
         priorityRank: idx + 1,
         costTier: p.costTier,
         strengths: p.strengths,
         defaultModel: p.defaultModel,
         consoleUrl: p.consoleUrl,
+        failover,
       };
     });
+
+  const configuredProviders = providers.filter((p) => p.configured);
+  const totals = {
+    healthySlots: configuredProviders.reduce((acc, p) => acc + p.failover.healthySlots, 0),
+    coolingSlots: configuredProviders.reduce((acc, p) => acc + p.failover.coolingSlots, 0),
+    quarantinedSlots: configuredProviders.reduce((acc, p) => acc + p.failover.quarantinedSlots, 0),
+    openCircuits: configuredProviders.filter((p) => p.failover.circuitState === 'open').length,
+    totalRateLimits: configuredProviders.reduce((acc, p) => acc + p.failover.rateLimits, 0),
+    totalFailovers: configuredProviders.reduce((acc, p) => acc + p.failover.failovers, 0),
+    totalRequests: configuredProviders.reduce((acc, p) => acc + p.failover.requests, 0),
+  };
 
   return {
     ok: true,
     preferFreeFirst: config.preferFreeFirst,
+    policy: {
+      rotationStrategy: config.rotationStrategy,
+      defaultCooldownSec: config.defaultCooldownSec,
+      maxCooldownSec: config.maxCooldownSec,
+      circuitBreakerThreshold: config.circuitBreakerThreshold,
+      circuitBreakerOpenSec: config.circuitBreakerOpenSec,
+      allowStaleKeyFallback: config.allowStaleKeyFallback,
+      hedgeTimeoutMs: config.hedgeTimeoutMs,
+    } satisfies FailoverPolicy,
     updatedAt: config.updatedAt,
-    configuredCount: providers.filter((p) => p.configured).length,
-    enabledLiveCount: providers.filter((p) => p.configured && p.enabled).length,
+    configuredCount: configuredProviders.length,
+    enabledLiveCount: configuredProviders.filter((p) => p.enabled).length,
+    totals,
+    events: engine.getEvents(30),
     providers,
+  };
+}
+
+export function getAiFailoverHealth(engine: AiFailoverEngine = failoverEngine) {
+  const snap = getPublicRoutingSnapshot(engine);
+  const providerHealth: Record<string, ProviderFailoverSnapshot> = {};
+  for (const p of snap.providers) {
+    if (p.configured || p.failover.requests > 0 || p.failover.circuitState !== 'closed') {
+      providerHealth[p.id] = p.failover;
+    }
+  }
+  return {
+    ok: true,
+    checkedAt: new Date().toISOString(),
+    policy: snap.policy,
+    totals: snap.totals,
+    events: snap.events,
+    providerHealth,
+  };
+}
+
+export function resetAiCooldowns(providerId?: string, engine: AiFailoverEngine = failoverEngine) {
+  const cleared = engine.resetCooldowns(providerId);
+  return { ok: true, cleared, ...getPublicRoutingSnapshot(engine) };
+}
+
+export function clearFailoverEvents(engine: AiFailoverEngine = failoverEngine) {
+  engine.clearEvents();
+  return { ok: true, events: [] as FailoverEvent[] };
+}
+
+/**
+ * Runs a zero-cost, local dry-run 429 failover rotation simulation using synthetic
+ * slot fingerprints so operators can verify rotation, cooldowns, and telemetry
+ * without sending live requests or touching real API keys.
+ */
+export function simulateFailoverScenario(
+  providerId?: string,
+  engine: AiFailoverEngine = failoverEngine,
+) {
+  const config = loadAiRoutingConfig();
+  const target =
+    AI_PROVIDER_SPECS.find((p) => p.id === providerId) ??
+    rankProvidersForCall({ config, configuredOnly: true, engine })[0] ??
+    AI_PROVIDER_SPECS[0]!;
+  const backup =
+    rankProvidersForCall({ config, configuredOnly: true, engine }).find((p) => p.id !== target.id) ??
+    AI_PROVIDER_SPECS.find((p) => p.id !== target.id)!;
+
+  const keys = getProviderKeys(target);
+  const simFingerprints =
+    keys.length > 0 ? keys.map(fingerprintKey) : [fingerprintKey(`sim-${target.id}-slot-1`), fingerprintKey(`sim-${target.id}-slot-2`)];
+
+  const primaryFp = simFingerprints[0]!;
+  const nextSlotNum = simFingerprints.length > 1 ? 2 : undefined;
+
+  const cls = engine.recordFailure(target.id, primaryFp, 1, 429, config, {
+    retryAfterMs: Math.min(config.defaultCooldownSec, 25) * 1000,
+    nextSlotNumber: nextSlotNum,
+    allSlotsExhausted: simFingerprints.length === 1,
+    simulated: true,
+  });
+
+  if (simFingerprints.length > 1) {
+    engine.recordSuccess(target.id, simFingerprints[1]!, 2, 184, { wasFallback: true, status: 200 });
+  } else {
+    engine.recordProviderFailover(target.id, backup.id, 'simulated HTTP 429');
+  }
+
+  return {
+    ok: true,
+    simulated: true,
+    providerId: target.id,
+    providerName: target.name,
+    rotatedToProvider: simFingerprints.length > 1 ? target.id : backup.id,
+    rotatedToSlot: simFingerprints.length > 1 ? 2 : 1,
+    cooldownSec: Math.ceil(cls.cooldownMs / 1000),
+    snapshot: getPublicRoutingSnapshot(engine),
   };
 }
 
@@ -498,14 +660,27 @@ async function discoverOpenAiModel(spec: AiProviderSpec, apiKey: string): Promis
   }
 }
 
+type SingleCallResult =
+  | { ok: true; text: string; model: string }
+  | { ok: false; status: number; reason: string; retryAfterMs: number | null };
+
 async function callSingleProvider(
   spec: AiProviderSpec,
   apiKey: string,
-  params: { system?: string | undefined; prompt: string; json?: boolean; maxTokens?: number; temperature?: number; timeoutMs?: number },
-): Promise<{ ok: true; text: string; model: string } | { ok: false; status: number; reason: string }> {
+  params: {
+    system?: string | undefined;
+    prompt: string;
+    json?: boolean;
+    maxTokens?: number;
+    temperature?: number;
+    timeoutMs?: number;
+    maxCooldownMs?: number;
+  },
+): Promise<SingleCallResult> {
   const timeoutMs = params.timeoutMs ?? 12_000;
   const maxTokens = params.maxTokens ?? 1000;
   const temperature = params.temperature ?? 0.2;
+  const maxCooldownMs = params.maxCooldownMs ?? DEFAULT_FAILOVER_POLICY.maxCooldownSec * 1000;
 
   try {
     if (spec.protocol === 'openai') {
@@ -548,14 +723,19 @@ async function callSingleProvider(
       }
 
       if (!res.ok) {
-        return { ok: false, status: res.status, reason: `HTTP ${res.status}` };
+        return {
+          ok: false,
+          status: res.status,
+          reason: `HTTP ${res.status}`,
+          retryAfterMs: parseRetryAfterMs(res.headers, Date.now(), maxCooldownMs),
+        };
       }
       const data = (await res.json().catch(() => ({}))) as {
         model?: string;
         choices?: Array<{ message?: { content?: string } }>;
       };
       const text = data.choices?.[0]?.message?.content?.trim();
-      if (!text) return { ok: false, status: 502, reason: 'Empty response' };
+      if (!text) return { ok: false, status: 502, reason: 'Empty response', retryAfterMs: null };
       return { ok: true, text, model: data.model || usedModel };
     }
 
@@ -575,13 +755,20 @@ async function callSingleProvider(
         }),
         signal: AbortSignal.timeout(timeoutMs),
       });
-      if (!res.ok) return { ok: false, status: res.status, reason: `HTTP ${res.status}` };
+      if (!res.ok) {
+        return {
+          ok: false,
+          status: res.status,
+          reason: `HTTP ${res.status}`,
+          retryAfterMs: parseRetryAfterMs(res.headers, Date.now(), maxCooldownMs),
+        };
+      }
       const data = (await res.json().catch(() => ({}))) as {
         model?: string;
         content?: Array<{ text?: string }>;
       };
       const text = data.content?.[0]?.text?.trim();
-      if (!text) return { ok: false, status: 502, reason: 'Empty response' };
+      if (!text) return { ok: false, status: 502, reason: 'Empty response', retryAfterMs: null };
       return { ok: true, text, model: data.model || spec.defaultModel };
     }
 
@@ -604,20 +791,115 @@ async function callSingleProvider(
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!res.ok) return { ok: false, status: res.status, reason: `HTTP ${res.status}` };
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        reason: `HTTP ${res.status}`,
+        retryAfterMs: parseRetryAfterMs(res.headers, Date.now(), maxCooldownMs),
+      };
+    }
     const data = (await res.json().catch(() => ({}))) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!text) return { ok: false, status: 502, reason: 'Empty response' };
+    if (!text) return { ok: false, status: 502, reason: 'Empty response', retryAfterMs: null };
     return { ok: true, text, model: spec.defaultModel };
   } catch (err) {
     return {
       ok: false,
       status: 0,
       reason: err instanceof Error ? err.name || 'Network error' : 'Network error',
+      retryAfterMs: null,
     };
   }
+}
+
+async function runProviderSlots(
+  spec: AiProviderSpec,
+  params: {
+    system?: string | undefined;
+    prompt: string;
+    json?: boolean;
+    maxTokens?: number;
+    temperature?: number;
+    timeoutMs?: number;
+  },
+  config: AiRoutingConfig,
+  engine: AiFailoverEngine,
+  isFallbackProvider: boolean,
+  attempted: AiCompletionResult['attempted'],
+): Promise<Omit<AiCompletionResult, 'attempted'> | null> {
+  const keys = getProviderKeys(spec);
+  if (keys.length === 0) return null;
+
+  const fingerprints = keys.map(fingerprintKey);
+  const slotIndices = engine.selectOrderedSlotIndices(spec.id, fingerprints, config.rotationStrategy, {
+    allowStaleFallback: config.allowStaleKeyFallback,
+  });
+
+  if (slotIndices.length === 0) {
+    attempted.push({
+      provider: spec.id,
+      ok: false,
+      skippedReason: 'all_slots_cooling_or_quarantined',
+      reason: 'All key slots cooling or quarantined',
+    });
+    return null;
+  }
+
+  for (let orderIdx = 0; orderIdx < slotIndices.length; orderIdx += 1) {
+    const keyIdx = slotIndices[orderIdx]!;
+    const key = keys[keyIdx]!;
+    const fp = fingerprints[keyIdx]!;
+    const slotNum = keyIdx + 1;
+    const t0 = Date.now();
+    const res = await callSingleProvider(spec, key, {
+      ...params,
+      maxCooldownMs: config.maxCooldownSec * 1000,
+    });
+    const latencyMs = Date.now() - t0;
+    const slotMeta = keys.length > 1 ? { keySlot: slotNum } : {};
+
+    if (res.ok) {
+      engine.recordSuccess(spec.id, fp, slotNum, latencyMs, {
+        wasFallback: isFallbackProvider || orderIdx > 0,
+        status: 200,
+      });
+      attempted.push({ provider: spec.id, ok: true, ...slotMeta });
+      return {
+        text: res.text,
+        provider: spec.id,
+        providerName: spec.name,
+        model: res.model,
+        latencyMs,
+        fallbackUsed: isFallbackProvider || orderIdx > 0,
+        ...(keys.length > 1 ? { keySlot: slotNum } : {}),
+      };
+    }
+
+    const nextSlotIdx = slotIndices[orderIdx + 1];
+    const nextSlotNum = nextSlotIdx !== undefined ? nextSlotIdx + 1 : undefined;
+    const cls = engine.recordFailure(spec.id, fp, slotNum, res.status, config, {
+      retryAfterMs: res.retryAfterMs,
+      nextSlotNumber: nextSlotNum,
+      allSlotsExhausted: orderIdx === slotIndices.length - 1,
+    });
+    const cooldownSec = cls.cooldownMs > 0 ? Math.ceil(cls.cooldownMs / 1000) : undefined;
+    attempted.push({
+      provider: spec.id,
+      ok: false,
+      status: res.status,
+      reason: res.reason,
+      ...slotMeta,
+      ...(cooldownSec ? { cooldownSec } : {}),
+    });
+
+    // Fatal 4xx errors other than 401/402/403/408/429 won't succeed on another key of the same provider
+    if (!cls.rotateKey) break;
+  }
+
+  return null;
 }
 
 export async function runUnifiedAiCompletion(params: {
@@ -626,45 +908,120 @@ export async function runUnifiedAiCompletion(params: {
   json?: boolean;
   maxTokens?: number;
   temperature?: number;
+  timeoutMs?: number;
   preferredProvider?: string | undefined;
   maxAttempts?: number;
+  engine?: AiFailoverEngine;
+  config?: AiRoutingConfig;
+  rotationStrategy?: RotationStrategy;
 }): Promise<AiCompletionResult | null> {
-  const candidates = rankProvidersForCall({
+  const baseConfig = params.config ?? loadAiRoutingConfig();
+  const config: AiRoutingConfig = params.rotationStrategy
+    ? { ...baseConfig, rotationStrategy: params.rotationStrategy }
+    : baseConfig;
+  const engine = params.engine ?? failoverEngine;
+
+  const allCandidates = rankProvidersForCall({
+    config,
     preferredProvider: params.preferredProvider,
     configuredOnly: true,
-  }).slice(0, params.maxAttempts ?? 6);
+    skipOpenCircuits: false,
+    engine,
+  });
 
   const attempted: AiCompletionResult['attempted'] = [];
+  const candidates = allCandidates
+    .filter((spec) => {
+      if (!engine.isProviderAvailable(spec.id)) {
+        attempted.push({
+          provider: spec.id,
+          ok: false,
+          skippedReason: 'circuit_open',
+          reason: 'Circuit breaker open',
+        });
+        return false;
+      }
+      return true;
+    })
+    .slice(0, params.maxAttempts ?? 6);
+
+  if (candidates.length === 0) return null;
+
+  // Optional hedged execution: if primary is slower than hedgeTimeoutMs, launch secondary in parallel
+  if (config.hedgeTimeoutMs > 0 && candidates.length >= 2) {
+    const primary = candidates[0]!;
+    const secondary = candidates[1]!;
+    const hedgeResult = await new Promise<AiCompletionResult | null>((resolvePromise) => {
+      let settled = false;
+      let primaryDone = false;
+      let secondaryStarted = false;
+      let secondaryDone = false;
+
+      const finish = (val: AiCompletionResult | null) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(hedgeTimer);
+        resolvePromise(val);
+      };
+
+      const startSecondary = (asFallback = false) => {
+        if (secondaryStarted || settled) return;
+        secondaryStarted = true;
+        void runProviderSlots(secondary, params, config, engine, true, attempted).then((res) => {
+          secondaryDone = true;
+          if (res) {
+            if (!asFallback && !primaryDone) {
+              engine.recordHedgeWinner(secondary.id, res.latencyMs, primary.id);
+              finish({ ...res, hedged: true, attempted });
+            } else {
+              engine.recordProviderFailover(primary.id, secondary.id, 'primary failed');
+              finish({ ...res, attempted });
+            }
+          } else if (primaryDone) {
+            finish(null);
+          }
+        });
+      };
+
+      const hedgeTimer = setTimeout(() => startSecondary(false), config.hedgeTimeoutMs);
+
+      void runProviderSlots(primary, params, config, engine, false, attempted).then((res) => {
+        primaryDone = true;
+        if (res) {
+          clearTimeout(hedgeTimer);
+          finish({ ...res, attempted });
+        } else if (secondaryStarted) {
+          if (secondaryDone) finish(null);
+        } else {
+          // Primary failed before the hedge timer fired — immediately fail over to secondary
+          clearTimeout(hedgeTimer);
+          startSecondary(true);
+        }
+      });
+    });
+
+    if (hedgeResult) return hedgeResult;
+    // Continue through any remaining candidates (index >= 2)
+    for (let i = 2; i < candidates.length; i += 1) {
+      const spec = candidates[i]!;
+      const res = await runProviderSlots(spec, params, config, engine, true, attempted);
+      if (res) {
+        engine.recordProviderFailover(candidates[i - 1]!.id, spec.id, 'hedge fallback');
+        return { ...res, attempted };
+      }
+    }
+    return null;
+  }
 
   for (let i = 0; i < candidates.length; i += 1) {
     const spec = candidates[i]!;
-    const keys = getProviderKeys(spec);
-    if (keys.length === 0) continue;
-
-    for (let keyIdx = 0; keyIdx < keys.length; keyIdx += 1) {
-      const key = keys[keyIdx]!;
-      const t0 = Date.now();
-      const res = await callSingleProvider(spec, key, params);
-      const slotMeta = keys.length > 1 ? { keySlot: keyIdx + 1 } : {};
-      if (res.ok) {
-        attempted.push({ provider: spec.id, ok: true, ...slotMeta });
-        return {
-          text: res.text,
-          provider: spec.id,
-          providerName: spec.name,
-          model: res.model,
-          latencyMs: Date.now() - t0,
-          fallbackUsed: i > 0 || keyIdx > 0,
-          attempted,
-        };
+    const res = await runProviderSlots(spec, params, config, engine, i > 0, attempted);
+    if (res) {
+      if (i > 0) {
+        const prev = candidates[i - 1]!;
+        engine.recordProviderFailover(prev.id, spec.id, 'automatic failover');
       }
-      attempted.push({
-        provider: spec.id,
-        ok: false,
-        status: res.status,
-        reason: res.reason,
-        ...slotMeta,
-      });
+      return { ...res, attempted };
     }
   }
 
@@ -688,7 +1045,13 @@ export interface AiProviderProbeResult {
 async function probeKeyAgainstSpec(
   s: AiProviderSpec,
   apiKey: string,
-): Promise<{ status: AiProviderProbeResult['status']; httpStatus: number; latencyMs: number }> {
+  maxCooldownMs: number,
+): Promise<{
+  status: AiProviderProbeResult['status'];
+  httpStatus: number;
+  latencyMs: number;
+  retryAfterMs: number | null;
+}> {
   const t0 = Date.now();
   try {
     const response = await fetch(s.probeUrl, {
@@ -697,16 +1060,17 @@ async function probeKeyAgainstSpec(
       signal: AbortSignal.timeout(5000),
     });
     const latencyMs = Date.now() - t0;
-    if (response.ok) return { status: 'ok', httpStatus: response.status, latencyMs };
+    const retryAfterMs = parseRetryAfterMs(response.headers, Date.now(), maxCooldownMs);
+    if (response.ok) return { status: 'ok', httpStatus: response.status, latencyMs, retryAfterMs: null };
     if (response.status === 401 || response.status === 403) {
-      return { status: 'rejected', httpStatus: response.status, latencyMs };
+      return { status: 'rejected', httpStatus: response.status, latencyMs, retryAfterMs };
     }
     if (response.status === 402 || response.status === 429) {
-      return { status: 'limited', httpStatus: response.status, latencyMs };
+      return { status: 'limited', httpStatus: response.status, latencyMs, retryAfterMs };
     }
-    return { status: 'error', httpStatus: response.status, latencyMs };
+    return { status: 'error', httpStatus: response.status, latencyMs, retryAfterMs };
   } catch {
-    return { status: 'unreachable', httpStatus: 0, latencyMs: Date.now() - t0 };
+    return { status: 'unreachable', httpStatus: 0, latencyMs: Date.now() - t0, retryAfterMs: null };
   }
 }
 
@@ -733,7 +1097,22 @@ export async function probeSingleAiProvider(providerIdOrKey: string): Promise<Ai
     };
   }
 
-  const probes = await Promise.all(keys.map((k) => probeKeyAgainstSpec(s, k)));
+  const config = loadAiRoutingConfig();
+  const maxCooldownMs = config.maxCooldownSec * 1000;
+  const probes = await Promise.all(keys.map((k) => probeKeyAgainstSpec(s, k, maxCooldownMs)));
+  // Sync live probe outcomes into failover slot telemetry (never stores raw keys)
+  probes.forEach((p, idx) => {
+    const fp = fingerprintKey(keys[idx]!);
+    if (p.status === 'ok') {
+      failoverEngine.recordSuccess(s.id, fp, idx + 1, p.latencyMs, { status: p.httpStatus });
+    } else if (p.status === 'limited' || p.status === 'rejected') {
+      failoverEngine.recordFailure(s.id, fp, idx + 1, p.httpStatus, config, {
+        retryAfterMs: p.retryAfterMs,
+        allSlotsExhausted: false,
+      });
+    }
+  });
+
   const working = probes.filter((p) => p.status === 'ok');
   const limited = probes.filter((p) => p.status === 'limited');
   const rejected = probes.filter((p) => p.status === 'rejected');

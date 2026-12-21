@@ -1,11 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowDown,
-  ArrowUp,
   CheckCircle2,
   Copy,
-  ExternalLink,
   KeyRound,
   Lock,
   RefreshCw,
@@ -19,6 +16,7 @@ import { Button, Chip, Panel, SectionHead } from '../../ui';
 import { cx } from '../../format';
 import { useAuth } from '../../auth';
 import { ZohoCredentialsModal } from './ZohoCredentialsModal';
+import { AiFailoverConsole, type FailoverPolicy, type RoutingSnapshot } from './AiFailoverConsole';
 
 export interface SecretVarStatus {
   key: string;
@@ -126,23 +124,7 @@ export const SecretsManagementPanel: React.FC<{
       message: string;
     }> | null
   >(null);
-  const [routing, setRouting] = useState<{
-    preferFreeFirst: boolean;
-    configuredCount: number;
-    enabledLiveCount: number;
-    providers: Array<{
-      id: string;
-      name: string;
-      envKey: string;
-      configured: boolean;
-      enabled: boolean;
-      priorityRank: number;
-      costTier: 'free' | 'credits' | 'paid';
-      strengths: string;
-      defaultModel: string;
-      consoleUrl: string;
-    }>;
-  } | null>(null);
+  const [routing, setRouting] = useState<RoutingSnapshot | null>(null);
   const [savingRouting, setSavingRouting] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string>('all');
   const [query, setQuery] = useState('');
@@ -391,11 +373,25 @@ export const SecretsManagementPanel: React.FC<{
     }
   };
 
-  const updateRouting = async (patch: {
-    priorityOrder?: string[];
-    disabledProviders?: string[];
-    preferFreeFirst?: boolean;
-  }) => {
+  const refreshRoutingTelemetry = useCallback(async () => {
+    try {
+      const routeRes = await fetch('/api/business-os/ai/routing');
+      if (routeRes.ok) {
+        const rData = await routeRes.json();
+        if (rData?.ok) setRouting(rData);
+      }
+    } catch {
+      notify('Could not refresh AI failover telemetry.', 'warning');
+    }
+  }, [notify]);
+
+  const updateRouting = async (
+    patch: Partial<FailoverPolicy> & {
+      priorityOrder?: string[];
+      disabledProviders?: string[];
+      preferFreeFirst?: boolean;
+    },
+  ) => {
     setSavingRouting(true);
     try {
       const res = await fetch('/api/business-os/ai/routing', {
@@ -417,26 +413,60 @@ export const SecretsManagementPanel: React.FC<{
     }
   };
 
-  const moveProvider = (id: string, delta: -1 | 1) => {
-    if (!routing) return;
-    const order = routing.providers.map((p) => p.id);
-    const idx = order.indexOf(id);
-    const target = idx + delta;
-    if (idx < 0 || target < 0 || target >= order.length) return;
-    const next = [...order];
-    const tmp = next[idx]!;
-    next[idx] = next[target]!;
-    next[target] = tmp;
-    void updateRouting({ priorityOrder: next });
+  const resetCooldowns = async (providerId?: string) => {
+    try {
+      const res = await fetch('/api/business-os/ai/failover/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(providerId ? { providerId } : {}),
+      });
+      const data = await res.json();
+      if (res.ok && data?.ok) {
+        setRouting(data);
+        notify(
+          providerId ? `Cleared cooldowns for ${providerId}.` : 'Cleared all cooldowns & reset circuit breakers.',
+          'success',
+        );
+      } else {
+        notify('Could not reset cooldowns.', 'warning');
+      }
+    } catch {
+      notify('Could not reach server to reset cooldowns.', 'warning');
+    }
   };
 
-  const toggleProviderEnabled = (id: string, currentlyEnabled: boolean) => {
-    if (!routing) return;
-    const currentDisabled = routing.providers.filter((p) => !p.enabled).map((p) => p.id);
-    const nextDisabled = currentlyEnabled
-      ? [...new Set([...currentDisabled, id])]
-      : currentDisabled.filter((x) => x !== id);
-    void updateRouting({ disabledProviders: nextDisabled });
+  const simulateFailover = async (providerId?: string) => {
+    try {
+      const res = await fetch('/api/business-os/ai/failover/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(providerId ? { providerId } : {}),
+      });
+      const data = await res.json();
+      if (res.ok && data?.ok && data.snapshot) {
+        setRouting(data.snapshot);
+        notify(
+          `Simulated HTTP 429 on ${data.providerName} → rotated to ${data.rotatedToProvider} slot #${data.rotatedToSlot} (cooling ${data.cooldownSec}s).`,
+          'info',
+        );
+      } else {
+        notify('Could not run failover simulation.', 'warning');
+      }
+    } catch {
+      notify('Could not reach server to simulate failover.', 'warning');
+    }
+  };
+
+  const clearFailoverEvents = async () => {
+    try {
+      const res = await fetch('/api/business-os/ai/failover/events', { method: 'DELETE' });
+      if (res.ok) {
+        setRouting((prev) => (prev ? { ...prev, events: [] } : prev));
+        notify('Failover event log cleared.', 'info');
+      }
+    } catch {
+      notify('Could not clear failover event log.', 'warning');
+    }
   };
 
   const activeZoho = testResult ?? status?.zohoConnection ?? null;
@@ -751,117 +781,18 @@ export const SecretsManagementPanel: React.FC<{
       </Panel>
 
       {routing ? (
-        <Panel className="p-5">
-          <SectionHead
-            eyebrow="Multi-Provider Auto-Failover"
-            title="Live AI Routing & Key Rotation"
-            subtitle="Reorder priority or pause any provider used across the app and Flux. Key values are always rotated in each provider's console and pasted into AI Studio → Settings → Secrets (never in browser forms)."
-            action={
-              <Button
-                size="sm"
-                variant={routing.preferFreeFirst ? 'primary' : 'default'}
-                disabled={savingRouting}
-                onClick={() => void updateRouting({ preferFreeFirst: !routing.preferFreeFirst })}
-              >
-                {routing.preferFreeFirst ? 'Free-tier first: ON' : 'Free-tier first: OFF'}
-              </Button>
-            }
-          />
-          <div className="mt-4 space-y-2">
-            {routing.providers
-              .filter((p) => p.configured)
-              .map((p, idx, arr) => {
-                const health = providerHealthById[p.id] ?? providerHealthById[p.envKey];
-                const isPinging = Boolean(pingingIds[p.id]);
-                return (
-                  <div
-                    key={p.id}
-                    className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="k-mono text-[10.5px] text-[var(--k-t3)]">#{idx + 1}</span>
-                        <span className="text-[12.5px] font-semibold text-[var(--k-t1)]">{p.name}</span>
-                        <Chip tone={p.costTier === 'free' ? 'cyan' : p.costTier === 'credits' ? 'violet' : 'neutral'}>
-                          {p.costTier}
-                        </Chip>
-                        {health ? (
-                          <Chip
-                            tone={
-                              health.status === 'ok'
-                                ? 'cyan'
-                                : health.status === 'limited'
-                                  ? 'amber'
-                                  : 'rose'
-                            }
-                          >
-                            {health.status === 'ok'
-                              ? `LIVE${health.latencyMs ? ` · ${health.latencyMs} ms` : ''}`
-                              : health.status === 'limited'
-                                ? `LIMITED · HTTP ${health.httpStatus}`
-                                : health.status === 'rejected'
-                                  ? `REJECTED · HTTP ${health.httpStatus}`
-                                  : health.status === 'missing'
-                                    ? 'NOT SET'
-                                    : `HTTP ${health.httpStatus || 'ERR'}`}
-                          </Chip>
-                        ) : null}
-                        <span className="k-mono text-[10px] text-[var(--k-t3)]">{p.defaultModel}</span>
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-[var(--k-t3)]">
-                        {health ? health.message : p.strengths}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Button
-                        size="sm"
-                        aria-label={`Ping ${p.name}`}
-                        disabled={isPinging}
-                        onClick={() => void pingSingleProvider(p.id, p.name)}
-                      >
-                        <Wifi size={12} className={isPinging ? 'k-spin' : ''} />{' '}
-                        {isPinging ? 'Pinging…' : 'Ping'}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Move ${p.name} up`}
-                        disabled={savingRouting || idx === 0}
-                        onClick={() => moveProvider(p.id, -1)}
-                      >
-                        <ArrowUp size={12} />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Move ${p.name} down`}
-                        disabled={savingRouting || idx === arr.length - 1}
-                        onClick={() => moveProvider(p.id, 1)}
-                      >
-                        <ArrowDown size={12} />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant={p.enabled ? 'default' : 'ghost'}
-                        disabled={savingRouting}
-                        onClick={() => toggleProviderEnabled(p.id, p.enabled)}
-                      >
-                        {p.enabled ? 'Enabled' : 'Paused'}
-                      </Button>
-                      <a
-                        href={p.consoleUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--k-line)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--k-cyan)] hover:bg-[var(--k-panel)]"
-                      >
-                        Rotate key <ExternalLink size={11} />
-                      </a>
-                    </div>
-                  </div>
-                );
-              })}
-          </div>
-        </Panel>
+        <AiFailoverConsole
+          routing={routing}
+          savingRouting={savingRouting}
+          pingingIds={pingingIds}
+          providerHealthById={providerHealthById}
+          onUpdateRouting={updateRouting}
+          onPingProvider={pingSingleProvider}
+          onResetCooldowns={resetCooldowns}
+          onSimulateFailover={simulateFailover}
+          onClearEvents={clearFailoverEvents}
+          onRefreshHealth={refreshRoutingTelemetry}
+        />
       ) : null}
 
       <Panel className="p-5">

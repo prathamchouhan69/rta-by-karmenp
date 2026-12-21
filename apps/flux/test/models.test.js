@@ -106,3 +106,48 @@ test('the API key is sent only as a server-side header and never lands in audit 
   const { router, llm, audit, usage } = await build(); await router.run({ role: 'fast', messages: msg('hi'), privacy: 'D0' });
   assert.equal(llm.calls[0].auth, 'Bearer sk-test-KEY'); assert.ok(!JSON.stringify(audit.rows).includes('sk-test-KEY') && !JSON.stringify(usage.today()).includes('sk-test-KEY'));
 });
+
+test('Gateway rotates immediately across multiple keys on HTTP 429 with Retry-After and skips cooling key', async () => {
+  const seenAuth = [];
+  let clock = 5_000_000;
+  const mockFetch = async (_url, init) => {
+    const auth = init.headers?.Authorization || '';
+    seenAuth.push(auth);
+    if (auth === 'Bearer key-slot-1') {
+      return new Response(JSON.stringify({ error: { message: 'Rate limit exceeded' } }), {
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': '45' },
+      });
+    }
+    return new Response(JSON.stringify({
+      model: 'v/free-a',
+      choices: [{ message: { content: 'Served from backup key' } }],
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const gw = new Gateway({
+    name: 'groq',
+    base: 'https://example.invalid/v1',
+    keys: ['key-slot-1', 'key-slot-2'],
+    fetchFn: mockFetch,
+    now: () => clock,
+  });
+  const first = await gw.chat({ model: 'v/free-a', messages: msg('hello') });
+  assert.equal(first.text, 'Served from backup key');
+  assert.equal(first.keySlot, 2);
+  assert.equal(first.rotated, true);
+  assert.deepEqual(seenAuth, ['Bearer key-slot-1', 'Bearer key-slot-2']);
+
+  // Second call within 45s cooldown should go straight to slot 2 without touching slot 1
+  const second = await gw.chat({ model: 'v/free-a', messages: msg('hello again') });
+  assert.equal(second.keySlot, 2);
+  assert.equal(second.rotated, false);
+  assert.deepEqual(seenAuth, ['Bearer key-slot-1', 'Bearer key-slot-2', 'Bearer key-slot-2']);
+
+  const snap = gw.healthSnapshot();
+  assert.equal(snap.rateLimits, 1);
+  assert.equal(snap.rotations, 1);
+  assert.equal(snap.coolingSlots, 1);
+  assert.equal(snap.healthySlots, 1);
+  assert.ok(!JSON.stringify(snap).includes('key-slot-1'));
+});
+
