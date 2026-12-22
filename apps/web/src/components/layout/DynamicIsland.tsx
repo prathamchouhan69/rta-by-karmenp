@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Activity, ArrowUpRight, Sparkles, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -18,7 +18,7 @@ interface NavigatorWithStandalone extends Navigator {
  * Intentionally NOT a connection/live-status indicator — the single app-wide
  * LiveStatus indicator lives exclusively in the shared header (SyncStatusBadge).
  */
-export const DynamicIsland: React.FC = () => {
+export const DynamicIsland: React.FC<{ inline?: boolean }> = ({ inline = false }) => {
   const {
     isIslandExpanded,
     setIsIslandExpanded,
@@ -36,6 +36,13 @@ export const DynamicIsland: React.FC = () => {
     level: 0,
     shortLabel: 'L0 Normal',
   });
+  const [scanSummary, setScanSummary] = useState<{
+    lastEventId: number;
+    enabledAgents: number;
+    totalAgents: number;
+    killSwitchActive: boolean;
+  } | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
   const [isLandscapeCompact, setIsLandscapeCompact] = useState(() => {
     if (typeof window === 'undefined') return false;
     return window.innerWidth > window.innerHeight && window.innerHeight <= 520;
@@ -67,7 +74,7 @@ export const DynamicIsland: React.FC = () => {
         ? 'Busy'
         : fluxState === 'paused'
           ? 'Paused'
-          : 'Assistant';
+          : 'Ready';
   const fluxAccent =
     fluxState === 'paused'
       ? 'var(--k-amber)'
@@ -114,6 +121,42 @@ export const DynamicIsland: React.FC = () => {
     return () => window.removeEventListener('rta:ladder-changed', onChanged);
   }, []);
 
+  const loadScanSummary = useCallback(async () => {
+    try {
+      const [evRes, agRes] = await Promise.all([
+        fetch('/v1/events/status').then((r) => (r.ok ? r.json() : null)),
+        fetch('/v1/agents').then((r) => (r.ok ? r.json() : null)),
+      ]);
+      setScanSummary({
+        lastEventId: Number(evRes?.lastEventId ?? 0),
+        enabledAgents: Number(agRes?.enabledCount ?? 0),
+        totalAgents: Number(agRes?.totalCount ?? 12),
+        killSwitchActive: Boolean(agRes?.killSwitchActive),
+      });
+    } catch {
+      // keep previous summary silently
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isIslandExpanded) void loadScanSummary();
+  }, [isIslandExpanded, loadScanSummary]);
+
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const handleLongPressStart = () => {
+    cancelLongPress();
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      setIsIslandExpanded(true);
+    }, 450);
+  };
+
   const handleFluxClick = () => {
     setIsIslandExpanded(false);
     navigate('flux');
@@ -129,7 +172,7 @@ export const DynamicIsland: React.FC = () => {
     void askFlux(q);
   };
 
-  const orbSize = isLandscapeCompact ? 20 : 24;
+  const orbSize = inline ? 22 : isLandscapeCompact ? 20 : 24;
 
   const cockpitPortal =
     cockpitMounted && typeof document !== 'undefined'
@@ -150,7 +193,7 @@ export const DynamicIsland: React.FC = () => {
               aria-modal="true"
               aria-label="Flux Cockpit"
               data-testid="dynamic-island-cockpit"
-              className={`k-island-popover fixed left-1/2 z-[120] w-[min(calc(100vw-max(1.5rem,env(safe-area-inset-left)+env(safe-area-inset-right))),440px)] -translate-x-1/2 rounded-3xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] p-4 text-[var(--k-t1)] shadow-[var(--k-shadow)] ${
+              className={`k-island-popover fixed left-1/2 top-[68px] z-[120] w-[min(calc(100vw-max(1.5rem,env(safe-area-inset-left)+env(safe-area-inset-right))),440px)] -translate-x-1/2 rounded-3xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] p-4 text-[var(--k-t1)] shadow-[var(--k-shadow)] ${
                 cockpitClosing ? 'k-popover-out' : 'k-popover-in'
               }`}
             >
@@ -207,6 +250,27 @@ export const DynamicIsland: React.FC = () => {
                 </button>
               </div>
 
+              <div className="mt-2.5 rounded-2xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2.5 text-[11px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="k-eyebrow !text-[9.5px]">What Flux is scanning now</span>
+                  <span className="k-mono text-[10px] font-semibold text-[var(--k-cyan)]">
+                    {scanSummary ? `#${scanSummary.lastEventId} · ${ladderBadge.shortLabel}` : ladderBadge.shortLabel}
+                  </span>
+                </div>
+                <div className="mt-1.5 text-[11.5px] text-[var(--k-t2)]">
+                  {loading || asking
+                    ? 'Actively refreshing ledger & workspace signals.'
+                    : !isOnline
+                      ? 'Paused offline — monitoring resumes on reconnect.'
+                      : scanSummary?.killSwitchActive
+                        ? 'A1–A12 agents paused by global kill switch.'
+                        : `${source === 'live' ? 'Zoho Books live' : source === 'practice' ? 'Practice ledger' : 'Demo workspace'} · ${scanSummary?.enabledAgents ?? 0}/${scanSummary?.totalAgents ?? 12} A1–A12 agents active.`}
+                </div>
+                <div className="mt-1 font-numeric text-[10px] text-[var(--k-t3)]">
+                  Hardware iPhone 16 Pro Dynamic Island requires the native Xcode build in apps/mobile/ios-live-activity.
+                </div>
+              </div>
+
               <form onSubmit={handleQuickSubmit} className="mt-3 flex items-center gap-2 rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-inset)] p-2">
                 <Activity size={14} className="ml-1 shrink-0 text-[var(--k-cyan)]" />
                 <input
@@ -230,6 +294,44 @@ export const DynamicIsland: React.FC = () => {
           document.body,
         )
       : null;
+
+  if (inline) {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setIsIslandExpanded(!isIslandExpanded)}
+          onPointerDown={handleLongPressStart}
+          onPointerUp={cancelLongPress}
+          onPointerLeave={cancelLongPress}
+          onPointerCancel={cancelLongPress}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setIsIslandExpanded(true);
+          }}
+          data-testid="flux-capsule-pill"
+          data-state={fluxState}
+          aria-expanded={isIslandExpanded}
+          aria-label={`Flux assistant (${fluxStateLabel}) — tap or long-press to see what Flux is scanning`}
+          title={`Flux · ${fluxStateLabel} (tap or hold to inspect live scan)`}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--k-violet)]/35 bg-[var(--k-violet-soft)]/55 px-2 text-left shadow-[var(--k-shadow-soft)] backdrop-blur-xl transition-[border-color,background-color,transform] duration-200 hover:-translate-y-px hover:border-[var(--k-violet)]/60 hover:bg-[var(--k-violet-soft)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--k-violet)] active:scale-[0.98] sm:px-2.5"
+        >
+          <FluxMotionOrb
+            active={isFluxLooping}
+            intense={isFluxLooping}
+            offline={fluxState === 'paused'}
+            reducedMotion={reducedMotion}
+            lightTheme={isLightTheme}
+            size={orbSize}
+          />
+          <span className="k-mono hidden text-[10.5px] font-bold uppercase tracking-[0.1em] sm:inline" style={{ color: fluxAccent }}>
+            Flux
+          </span>
+        </button>
+        {cockpitPortal}
+      </>
+    );
+  }
 
   return (
     <div

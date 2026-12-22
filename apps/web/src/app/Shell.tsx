@@ -714,37 +714,40 @@ const Topbar: React.FC<{
   }, [alerts]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--k-line)] bg-[var(--k-bg)]/90 backdrop-blur-md">
-      <DynamicIsland />
-      <div className="k-landscape-header flex h-[58px] items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))]">
+    <header className="sticky top-0 z-40 border-b border-[var(--k-line)] bg-[var(--k-bg)]/92 backdrop-blur-md">
+      <div className="k-landscape-header flex h-[58px] flex-nowrap items-center gap-1.5 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:gap-2.5 md:pl-[max(1.25rem,env(safe-area-inset-left))] md:pr-[max(1.25rem,env(safe-area-inset-right))]">
+        {/* Menu / sidebar toggle */}
         <button
           onClick={onMenu}
-          className="k-icon-btn lg:!hidden"
-          aria-label="Open navigation"
+          className="k-icon-btn shrink-0 lg:!hidden"
+          aria-label="Open navigation menu"
         >
           <Menu size={17} />
         </button>
         <button
           onClick={onToggleSidebar}
-          className="k-icon-btn !hidden lg:!inline-flex"
+          className="k-icon-btn !hidden shrink-0 lg:!inline-flex"
           aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
         </button>
 
-        <div className="hidden min-w-0 items-center gap-2 sm:flex">
-          <span className="k-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--k-t3)]">ṚTA</span>
-          <ChevronRight size={11} className="text-[var(--k-t4)]" />
-          <span className="k-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--k-t3)]">{organization?.name ?? 'Karm Enterprises'}</span>
-          <ChevronRight size={11} className="text-[var(--k-t4)]" />
+        {/* Single-line breadcrumb (never wraps) */}
+        <div className="hidden min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:flex">
+          <span className="k-mono shrink-0 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--k-t3)]">ṚTA</span>
+          <ChevronRight size={11} className="shrink-0 text-[var(--k-t4)]" />
           <span className="font-display truncate text-[13px] font-bold tracking-[-0.018em] text-[var(--k-t1)]">{ROUTE_LABELS[route.key]}</span>
+          <span className="k-mono ml-2 hidden shrink-0 text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--k-t3)] xl:inline">
+            {clock} IST
+          </span>
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        {/* Right single-line action rail: Flux · LiveStatus · Search icon · Notification · Menu/Account */}
+        <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">
           <div
             role="group"
             aria-label="Language"
-            className="hidden sm:flex items-center rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-0.5"
+            className="hidden shrink-0 items-center rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-0.5 lg:flex"
           >
             {LOCALE_OPTIONS.map((opt) => (
               <button
@@ -753,7 +756,7 @@ const Topbar: React.FC<{
                 onClick={() => setLocale(opt.id)}
                 title={opt.label}
                 className={cx(
-                  'rounded-lg px-2 py-1 text-[10.5px] font-semibold transition-colors',
+                  'whitespace-nowrap rounded-lg px-2 py-1 text-[10.5px] font-semibold transition-colors',
                   locale === opt.id
                     ? 'bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]'
                     : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]',
@@ -763,35 +766,20 @@ const Topbar: React.FC<{
               </button>
             ))}
           </div>
+
+          <DynamicIsland inline />
           <SyncStatusBadge />
 
-          <button
+          <IconButton
             onClick={onSearch}
-            className="group flex h-9 items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 text-[var(--k-t3)] transition-colors hover:border-[var(--k-line-strong)] hover:text-[var(--k-t2)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--k-cyan)]"
-            aria-label="Search the workspace, Command K"
+            aria-label="Search workspace (⌘K)"
+            title="Search workspace (⌘K)"
+            className="shrink-0"
           >
-            <Search size={14} />
-            <span className="hidden text-[12px] font-medium md:inline">Search the workspace</span>
-            <span className="k-kbd ml-2 !hidden md:!inline-flex">⌘K</span>
-          </button>
+            <Search size={16} />
+          </IconButton>
 
-          <div className="hidden items-center gap-2 xl:flex">
-            <SourceBadge source={source} />
-            <span className="k-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-[var(--k-t3)]">{clock} IST</span>
-          </div>
-
-          <Button
-            variant="ghost"
-            onClick={() => void refresh()}
-            disabled={loading}
-            aria-label="Sync workspace"
-            className="hidden !min-h-[40px] !min-w-[40px] !px-2.5 !text-[12px] !rounded-[10px] justify-center sm:inline-flex !border-[var(--k-line)]"
-          >
-            <RefreshCw size={14} className={loading ? 'k-spin' : ''} />
-            <span className="hidden md:inline">Sync</span>
-          </Button>
-
-          <div className="relative">
+          <div className="relative shrink-0">
             <IconButton
               onClick={() => {
                 setNotificationsOpen((value) => !value);
@@ -799,6 +787,7 @@ const Topbar: React.FC<{
               }}
               aria-label={`Notifications, ${alerts} attention items`}
               aria-expanded={notificationsOpen}
+              title="Notifications"
               className="relative"
             >
               <Bell size={16} />
@@ -816,19 +805,18 @@ const Topbar: React.FC<{
             <NotificationsPanel open={notificationsOpen} onClose={() => setNotificationsOpen(false)} />
           </div>
 
-          <div className="relative">
+          <div className="relative shrink-0">
             <button
               onClick={() => {
                 setProfileOpen((value) => !value);
                 setNotificationsOpen(false);
               }}
-              className="flex items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-1 pr-2 transition-colors hover:border-[var(--k-line-strong)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--k-cyan)]"
+              className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] p-1 transition-colors hover:border-[var(--k-line-strong)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--k-cyan)] xl:pr-2.5"
               aria-label="Open account menu"
               aria-expanded={profileOpen}
             >
-              <Avatar name={snapshot.operator} size={28} tone="violet" />
-              <span className="hidden text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-t2)] md:block">{snapshot.operator}</span>
-              <ChevronRight size={11} className={cx('hidden text-[var(--k-t3)] transition-transform md:block', profileOpen && 'rotate-90')} />
+              <Avatar name={snapshot.operator} size={26} tone="violet" />
+              <span className="hidden text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-t2)] xl:inline">{snapshot.operator}</span>
             </button>
             {profileMounted ? (
               <>
@@ -849,6 +837,16 @@ const Topbar: React.FC<{
                       <SourceBadge source={source} />
                     </div>
                   </div>
+                  <button
+                    onClick={() => {
+                      void refresh();
+                      setProfileOpen(false);
+                    }}
+                    disabled={loading}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] font-medium text-[var(--k-t2)] hover:bg-[var(--k-raised)] hover:text-[var(--k-t1)]"
+                  >
+                    <RefreshCw size={14} className={loading ? 'k-spin' : ''} /> Sync workspace
+                  </button>
                   <button onClick={() => { navigate('settings'); setProfileOpen(false); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] font-medium text-[var(--k-t2)] hover:bg-[var(--k-raised)] hover:text-[var(--k-t1)]">
                     <Settings size={14} /> Workspace settings
                   </button>
