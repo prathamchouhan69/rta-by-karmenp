@@ -331,6 +331,7 @@ export const ProjectsScreen: React.FC = () => {
         <PerspectiveCarousel
           items={snapshot.projects.map((p) => ({ ...p, label: p.name }))}
           eyebrow="Site portfolio"
+          variant="perspective"
           defaultMode="carousel"
           height={316}
           onSelectActive={(project) => navigate('projects', { id: project.id })}
@@ -346,13 +347,13 @@ export const ProjectsScreen: React.FC = () => {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="k-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--k-cyan)]">{project.code}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="k-mono break-all text-xs uppercase tracking-[0.1em] text-[var(--k-cyan)]">{project.code}</span>
                       <StatusChip status={project.status} />
                     </div>
-                    <h2 className="k-title mt-2 text-[15.5px] leading-tight">{project.name}</h2>
-                    <div className="mt-1 flex items-center gap-2 text-[11px] k-faint">
-                      <MapPin size={9} /> {project.location} · {project.client}
+                    <h2 className="k-title mt-2 break-words text-base leading-snug">{project.name}</h2>
+                    <div className="k-caption mt-1 flex items-start gap-2">
+                      <MapPin size={12} className="mt-1 shrink-0" /> <span className="min-w-0 break-words">{project.location} · {project.client}</span>
                     </div>
                   </div>
                   <div className="text-right">
@@ -366,7 +367,7 @@ export const ProjectsScreen: React.FC = () => {
                     value={project.progress}
                     tone={project.status === 'delayed' ? 'rose' : project.status === 'at_risk' ? 'amber' : 'cyan'}
                   />
-                  <div className="mt-1.5 flex justify-between text-[10.5px] k-faint">
+                  <div className="k-caption mt-1.5 flex flex-wrap justify-between gap-x-3">
                     <span>Physical progress</span>
                     <span>{status.detail}</span>
                   </div>
@@ -390,9 +391,9 @@ export const ProjectsScreen: React.FC = () => {
                 </div>
 
                 <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-2.5 py-2">
-                  <span className="flex min-w-0 items-center gap-1.5 text-[11px] k-muted">
+                  <span className="k-caption flex min-w-0 items-center gap-1.5">
                     <CalendarDays size={10} className="shrink-0" />
-                    <span className="truncate">{next ? next.title : 'Ready for handover'}</span>
+                    <span className="break-words">{next ? next.title : 'Ready for handover'}</span>
                   </span>
                   <span className="k-mono shrink-0 text-[10.5px] k-faint">{next ? shortDate(next.due) : '—'}</span>
                 </div>

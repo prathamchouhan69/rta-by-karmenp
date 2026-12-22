@@ -131,13 +131,13 @@ export const LockScreen: React.FC = () => {
         <div className="flex justify-center">
           <img 
             src="/karm-logo-original.png" 
-            alt="KARM OS" 
+            alt=""
             className="w-24 h-24 object-contain filter drop-shadow-[0_0_20px_rgba(56,204,220,0.3)]" 
           />
         </div>
 
         <div className="text-center space-y-2">
-          <h1 id="lock-title" className="text-2xl font-bold tracking-tight">KARM OS</h1>
+          <h1 id="lock-title" className="k-brand text-2xl font-bold tracking-tight">ṚTA by KARM</h1>
           <p className="text-slate-400 text-sm">Locked — Enter passcode to continue</p>
         </div>
 
@@ -237,7 +237,7 @@ export const LockScreen: React.FC = () => {
 
         {/* Footer */}
         <p className="text-center text-[10px] font-mono text-slate-500">
-          KARM OS v1.0 — Locked at {new Date().toLocaleTimeString('en-IN', { hour12: false, timeZone: 'Asia/Kolkata' })} IST
+          ṚTA by KARM · v1.0 — Locked at {new Date().toLocaleTimeString('en-IN', { hour12: false, timeZone: 'Asia/Kolkata' })} IST
         </p>
       </div>
     </div>

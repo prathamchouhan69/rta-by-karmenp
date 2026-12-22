@@ -60,10 +60,10 @@ export interface SequencedMove {
 }
 
 const BUCKET_META: Array<{ name: string; color: string }> = [
-  { name: '0–30 days', color: '#38ccdc' },
-  { name: '31–60 days', color: '#a78bfa' },
-  { name: '61–90 days', color: '#dda256' },
-  { name: '90+ days', color: '#fb7185' },
+  { name: '0–30 days', color: 'var(--k-cyan)' },
+  { name: '31–60 days', color: 'var(--k-violet)' },
+  { name: '61–90 days', color: 'var(--k-amber)' },
+  { name: '90+ days', color: 'var(--k-rose)' },
 ];
 
 function parseAmount(raw: string | number | undefined): number {

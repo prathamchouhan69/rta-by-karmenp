@@ -206,7 +206,7 @@ export const SettingsScreen: React.FC = () => {
             <Chip tone={source === 'live' ? 'cyan' : source === 'practice' ? 'violet' : 'neutral'} dot>
               {source === 'live' ? 'Zoho live' : source === 'practice' ? 'Practice mode' : 'Demo workspace'}
             </Chip>
-            <Chip tone="neutral">ṚTA OS 2.4</Chip>
+            <Chip tone="neutral">ṚTA by KARM · 2.4</Chip>
             <Chip tone="violet">{studio ? 'Studio theme' : 'Signal theme'}</Chip>
           </>
         }
@@ -969,7 +969,7 @@ export const SettingsScreen: React.FC = () => {
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 k-caption">
         <span className="flex items-center gap-1.5"><ShieldCheck size={10} /> Settings apply to this session and device.</span>
-        <span className="k-mono uppercase tracking-[0.12em]">ṚTA OS 2.4 · Bhopal · IST</span>
+        <span className="k-mono tracking-wide">ṚTA by KARM · 2.4 · Bhopal · IST</span>
       </div>
 
       <Modal

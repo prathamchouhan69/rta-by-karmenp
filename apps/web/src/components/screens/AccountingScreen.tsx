@@ -377,7 +377,7 @@ export const AccountingScreen: React.FC = () => {
           <LivesInZohoBooksTile
             title="Balance Sheet & Profit & Loss"
             reportName="Balance Sheet & P&L"
-            description="KARM OS never invents statutory accounting sums. Balance sheet and profit & loss figures are exclusively governed, balanced and maintained in Zoho Books."
+            description="ṚTA by KARM never invents statutory accounting sums. Balance sheet and profit & loss figures are exclusively governed, balanced and maintained in Zoho Books."
           />
           <LivesInZohoBooksTile
             title="Trial Balance & Audit Trail"

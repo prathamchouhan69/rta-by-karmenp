@@ -31,23 +31,23 @@ const TONE_STYLES: Record<
   cyan: {
     accent: 'var(--k-cyan)',
     soft: 'var(--k-cyan-soft)',
-    glow: 'rgba(56, 204, 220, 0.2)',
-    sheetGrad: 'linear-gradient(135deg, rgba(56, 204, 220, 0.4), rgba(31, 155, 176, 0.22) 55%, rgba(157, 134, 245, 0.32))',
-    sheetBorder: 'rgba(56, 204, 220, 0.34)',
+    glow: 'var(--k-cyan-soft)',
+    sheetGrad: 'linear-gradient(135deg, var(--k-cyan-soft), var(--k-panel-solid) 60%, var(--k-violet-soft))',
+    sheetBorder: 'var(--k-depth-line)',
   },
   violet: {
     accent: 'var(--k-violet)',
     soft: 'var(--k-violet-soft)',
-    glow: 'rgba(157, 134, 245, 0.22)',
-    sheetGrad: 'linear-gradient(135deg, rgba(157, 134, 245, 0.42), rgba(110, 76, 224, 0.24) 55%, rgba(56, 204, 220, 0.28))',
-    sheetBorder: 'rgba(157, 134, 245, 0.34)',
+    glow: 'var(--k-violet-soft)',
+    sheetGrad: 'linear-gradient(135deg, var(--k-violet-soft), var(--k-raised) 55%, var(--k-cyan-soft))',
+    sheetBorder: 'var(--k-depth-line)',
   },
   amber: {
-    accent: 'var(--k-amber)',
-    soft: 'var(--k-amber-soft)',
-    glow: 'rgba(221, 162, 86, 0.2)',
-    sheetGrad: 'linear-gradient(135deg, rgba(221, 162, 86, 0.38), rgba(158, 93, 16, 0.22) 55%, rgba(157, 134, 245, 0.26))',
-    sheetBorder: 'rgba(221, 162, 86, 0.34)',
+    accent: 'var(--k-brass)',
+    soft: 'var(--k-brass-soft)',
+    glow: 'var(--k-brass-soft)',
+    sheetGrad: 'linear-gradient(135deg, var(--k-brass-soft), var(--k-panel-solid) 55%, var(--k-violet-soft))',
+    sheetBorder: 'var(--k-depth-line)',
   },
 };
 
@@ -95,13 +95,6 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
     setTilt({ x: 0, y: 0 });
   };
 
-  const handleKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      onOpen?.(doc);
-    }
-  };
-
   const transformStyle = reducedMotion
     ? undefined
     : `perspective(920px) rotateX(${tilt.x.toFixed(2)}deg) rotateY(${tilt.y.toFixed(2)}deg) ${isHovered ? 'translateY(-3px)' : ''}`;
@@ -115,7 +108,7 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
       <div
         ref={cardRef}
         className={cx(
-          'group relative select-none cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)]',
+          'group relative rounded-2xl focus-within:ring-2 focus-within:ring-[var(--k-cyan)]',
           className,
         )}
         style={{
@@ -126,13 +119,6 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
         onPointerEnter={() => setIsHovered(true)}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        onClick={() => onOpen?.(doc)}
-        onKeyDown={handleKeyDown}
-        tabIndex={0}
-        role="button"
-        aria-label={`${activeOpen ? 'Collapse' : 'Open'} folder ${name}`}
-        aria-expanded={activeOpen}
-        aria-pressed={isSelected}
       >
         {/* SVG clip paths for authentic curved folder backplate & stepped frosted front pocket */}
         <svg width="0" height="0" className="absolute pointer-events-none" aria-hidden="true">
@@ -170,7 +156,7 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
               transition: reducedMotion ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
-            <div className="flex items-center justify-between text-[9px] k-mono text-[var(--k-t1)] opacity-85">
+            <div className="flex items-center justify-between text-xs k-mono text-[var(--k-t1)]">
               <span>{badge ?? 'FOLDER'}</span>
               <span>{date ?? 'Synced'}</span>
             </div>
@@ -217,22 +203,27 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
               }}
             />
 
+            {onOpen && (
+              <button type="button" className="absolute inset-0 z-10 cursor-pointer rounded-xl"
+                aria-label={`Open folder ${name}`}
+                aria-expanded={activeOpen} onClick={() => onOpen(doc)} />
+            )}
             <div className="relative flex items-start justify-between gap-2">
               <div className="min-w-0">
                 {badge ? (
-                  <div className="k-mono text-[10px] font-semibold uppercase tracking-[0.12em]" style={{ color: palette.accent }}>
+                  <div className="k-mono text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: palette.accent }}>
                     {badge}
                   </div>
                 ) : null}
-                <h4 className="k-title mt-0.5 truncate text-[14.5px] font-bold text-[var(--k-t1)]">{name}</h4>
+                <h4 className="k-title mt-0.5 break-words text-base font-bold text-[var(--k-t1)]">{name}</h4>
                 {subtitle ? (
-                  <p className="mt-0.5 line-clamp-1 text-[11px] text-[var(--k-t3)]">{subtitle}</p>
+                  <p className="k-caption mt-0.5 break-words">{subtitle}</p>
                 ) : null}
               </div>
             </div>
 
             <div className="relative mt-4 flex items-end justify-between gap-2">
-              <div className="k-mono text-[11px] text-[var(--k-t2)]">
+              <div className="k-mono text-sm text-[var(--k-t2)]">
                 {count !== undefined ? (
                   <span>
                     <strong className="text-[var(--k-t1)]">{count}</strong> {count === 1 ? 'item' : 'items'}
@@ -249,11 +240,13 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
                   if (onAdd) onAdd(doc);
                   else onOpen?.(doc);
                 }}
-                aria-label={onAdd ? `Create new item in ${name}` : `${activeOpen ? 'Collapse' : 'Open'} ${name}`}
+                aria-label={onAdd ? `Create new item in ${name}` : undefined}
+                aria-hidden={!onAdd}
+                tabIndex={onAdd ? 0 : -1}
                 className={cx(
-                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-[transform,opacity,background-color,border-color,color,box-shadow] active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
+                  'relative z-20 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
                   activeOpen
-                    ? 'border-[var(--k-cyan)] bg-[var(--k-cyan)] text-[#05141a] shadow-md'
+                    ? 'border-[var(--k-cyan)] bg-[var(--k-btn-primary-to)] text-[var(--k-btn-primary-fg)] shadow-md'
                     : 'border-[var(--k-line-strong)] text-[var(--k-t1)] hover:border-[var(--k-cyan)] hover:text-[var(--k-cyan)]',
                 )}
                 style={!activeOpen ? { background: 'var(--k-inset)' } : undefined}
@@ -277,7 +270,7 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
     <div
       ref={cardRef}
       className={cx(
-        'group relative flex flex-col overflow-hidden rounded-2xl border p-4 backdrop-blur-2xl outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)]',
+        'group relative flex flex-col overflow-hidden rounded-2xl border p-4 focus-within:ring-2 focus-within:ring-[var(--k-cyan)]',
         isSelected
           ? 'border-[var(--k-cyan)] bg-[var(--k-cyan-soft)]'
           : 'border-[var(--k-line)] bg-[var(--k-panel)]/85 hover:border-[var(--k-line-strong)]',
@@ -293,13 +286,11 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
       onPointerEnter={() => setIsHovered(true)}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      onClick={() => onOpen?.(doc)}
-      onKeyDown={handleKeyDown}
-      tabIndex={0}
-      role="button"
-      aria-label={`Open file ${name}`}
-      aria-pressed={isSelected}
     >
+      {onOpen && (
+        <button type="button" className="absolute inset-0 z-10 cursor-pointer rounded-xl"
+          aria-label={`Open file ${name}`} aria-pressed={isSelected} onClick={() => onOpen(doc)} />
+      )}
       {/* Frosted textured top document strip */}
       <div
         aria-hidden="true"
@@ -315,11 +306,11 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
           <IconFile size={18} />
         </div>
         <div className="min-w-0 flex-1 pr-2">
-          <h4 className="k-title line-clamp-2 text-[13px] leading-snug text-[var(--k-t1)]">{name}</h4>
+          <h4 className="k-title break-words text-base leading-snug text-[var(--k-t1)]">{name}</h4>
           {subtitle ? (
-            <p className="mt-0.5 truncate text-[11px] text-[var(--k-t2)]">{subtitle}</p>
+            <p className="k-caption mt-0.5 break-words">{subtitle}</p>
           ) : null}
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 k-mono text-[10.5px] text-[var(--k-t3)]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 k-mono text-xs text-[var(--k-t3)]">
             {badge ? <span style={{ color: palette.accent }}>{badge}</span> : null}
             {size ? <span>{size}</span> : null}
             {date ? <span>{date}</span> : null}
@@ -329,7 +320,7 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
 
       <div className="mt-auto pt-3.5">
         <div className="flex items-center justify-between border-t border-[var(--k-line)]/55 pt-2.5">
-          <span className="k-mono text-[10.5px] text-[var(--k-t3)]">Inspect file</span>
+          <span className="k-caption">Inspect file</span>
           {onDownload ? (
             <button
               type="button"
@@ -338,7 +329,7 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
                 onDownload(doc);
               }}
               aria-label={`Open PDF for ${name}`}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)]/90 text-[var(--k-t2)] transition-colors hover:border-[var(--k-cyan)] hover:text-[var(--k-cyan)]"
+              className="relative z-20 flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] text-[var(--k-t2)] hover:border-[var(--k-cyan)] hover:text-[var(--k-cyan)]"
             >
               <IconDownload size={13} />
             </button>

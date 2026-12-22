@@ -48,7 +48,7 @@ const SEVERITY_LABEL: Record<GateItem['severity'], string> = {
 };
 
 export const GatesScreen: React.FC = () => {
-  const { snapshot, setGateStatus, addGate, notify } = useWorkspace();
+  const { snapshot, source, setGateStatus, addGate, notify } = useWorkspace();
   const [tab, setTab] = useState<GateTab>('all');
   const [selectedSeverity, setSelectedSeverity] = useState<GateItem['severity'] | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -98,50 +98,50 @@ export const GatesScreen: React.FC = () => {
     setGateDetail('');
   };
 
-  const filtered = useMemo(
+  const tabGates = useMemo(
     () =>
       snapshot.gates.filter((gate) => {
-        if (selectedSeverity && gate.severity !== selectedSeverity) return false;
         if (tab === 'critical') return gate.severity === 'critical';
         if (tab === 'progress') return gate.status === 'in_progress' || gate.status === 'action_required' || gate.status === 'monitoring';
         if (tab === 'cleared') return gate.status === 'cleared';
         return true;
       }),
-    [selectedSeverity, snapshot.gates, tab],
+    [snapshot.gates, tab],
   );
+  const filtered = selectedSeverity ? tabGates.filter((gate) => gate.severity === selectedSeverity) : tabGates;
 
   const severitySegments = useMemo(
     () => [
       {
         id: 'critical',
         label: 'Critical',
-        value: snapshot.gates.filter((g) => g.severity === 'critical').length,
+        value: tabGates.filter((g) => g.severity === 'critical').length,
         tone: 'rose' as const,
         pattern: 'hatch' as const,
       },
       {
         id: 'warning',
         label: 'Warning',
-        value: snapshot.gates.filter((g) => g.severity === 'warning').length,
+        value: tabGates.filter((g) => g.severity === 'warning').length,
         tone: 'amber' as const,
         pattern: 'cross' as const,
       },
       {
         id: 'info',
         label: 'Info',
-        value: snapshot.gates.filter((g) => g.severity === 'info').length,
+        value: tabGates.filter((g) => g.severity === 'info').length,
         tone: 'cyan' as const,
         pattern: 'dots' as const,
       },
       {
         id: 'clear',
         label: 'Clear',
-        value: snapshot.gates.filter((g) => g.severity === 'clear').length,
+        value: tabGates.filter((g) => g.severity === 'clear').length,
         tone: 'sage' as const,
         pattern: 'solid' as const,
       },
     ],
-    [snapshot.gates],
+    [tabGates],
   );
 
   return (
@@ -199,7 +199,10 @@ export const GatesScreen: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs
           active={tab}
-          onChange={(id) => setTab(id as GateTab)}
+          onChange={(id) => {
+            setTab(id as GateTab);
+            setSelectedSeverity(null);
+          }}
           items={[
             { id: 'all', label: 'All gates', count: snapshot.gates.length },
             { id: 'critical', label: 'Critical', count: critical.length },
@@ -296,7 +299,7 @@ export const GatesScreen: React.FC = () => {
         <div className="space-y-3">
           <SeverityDonut
             title="Severity breakdown"
-            subtitle="Select a segment to filter compliance gates"
+            subtitle={source === 'demo' ? 'Demo data · Filter gates in this view by severity' : source === 'practice' ? 'Practice records · Filter gates in this view by severity' : 'Filter gates in this view by severity'}
             segments={severitySegments}
             selectedId={selectedSeverity}
             onSelectChange={(id) => setSelectedSeverity((id as GateItem['severity'] | null) ?? null)}

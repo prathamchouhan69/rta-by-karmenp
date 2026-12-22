@@ -222,20 +222,20 @@ export const FleetScreen: React.FC = () => {
                         setFilterByRoute(true);
                       }}
                       className={cx(
-                        'rounded-xl border p-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
+                        'min-h-11 rounded-xl border p-3 text-left motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
                         isActive
                           ? 'border-[var(--k-cyan)] bg-[var(--k-cyan-soft)]'
                           : 'border-[var(--k-line)] bg-[var(--k-inset)] hover:border-[var(--k-line-strong)]',
                       )}
                     >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="k-eyebrow">{item.label}</span>
-                        <span className="k-mono text-[10px] font-semibold" style={{ color: toneVar(item.tone) }}>
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="k-label">{item.label}</span>
+                        <span className="k-mono text-xs font-semibold" style={{ color: toneVar(item.tone) }}>
                           {item.statusLabel}
                         </span>
                       </div>
-                      <div className="mt-1 text-[11px] font-semibold text-[var(--k-t1)]">{item.distance}</div>
-                      <div className="mt-0.5 k-mono text-[10px] k-faint">{item.units} units · {item.challans} challans</div>
+                      <div className="mt-1 text-sm font-semibold text-[var(--k-t1)]">{item.distance}</div>
+                      <div className="k-caption mt-0.5">{item.units} units · {item.challans} challans{isActive && filterByRoute ? ' · Selected' : ''}</div>
                     </button>
                   );
                 })}

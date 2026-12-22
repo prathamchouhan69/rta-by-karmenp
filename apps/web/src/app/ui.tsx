@@ -50,7 +50,7 @@ export const PageHeader: React.FC<{
     <div className="min-w-0">
       {eyebrow ? (
         <div className="mb-3 flex items-center gap-2.5">
-          <span className="h-px w-7" style={{ background: 'var(--k-cyan)' }} />
+          <span className="h-px w-7 shrink-0 bg-[var(--k-brass)]" aria-hidden="true" />
           <span className="k-eyebrow">{eyebrow}</span>
         </div>
       ) : null}
@@ -77,7 +77,7 @@ export const SectionHead: React.FC<{
     <div className="min-w-0">
       {eyebrow ? <div className="k-eyebrow mb-2">{eyebrow}</div> : null}
       <h2 className="k-title text-[20px] md:text-[22px] leading-[1.18]">{title}</h2>
-      {subtitle ? <p className="mt-1 max-w-2xl text-[13.5px] leading-[1.62] k-muted">{subtitle}</p> : null}
+      {subtitle ? <p className="mt-1 max-w-2xl text-sm leading-[1.62] k-muted">{subtitle}</p> : null}
     </div>
     {action ? <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">{action}</div> : null}
   </div>
@@ -97,42 +97,10 @@ export const Chip: React.FC<{
       background: TONE_SOFT[tone],
     }}
   >
-    {dot ? <span className="k-dot" /> : null}
+    {dot ? <span className="k-dot" aria-hidden="true" /> : null}
     {children}
   </span>
 );
-
-function renderKineticContent(children: React.ReactNode): React.ReactNode {
-  if (typeof children === 'string' || typeof children === 'number') {
-    const text = String(children);
-    if (!text.trim()) return children;
-    return (
-      <span className="k-btn-kinetic">
-        <span className="k-btn-face">{text}</span>
-        <span className="k-btn-face k-btn-face-alt" aria-hidden="true">
-          {text}
-        </span>
-      </span>
-    );
-  }
-  if (Array.isArray(children)) {
-    return children.map((child, idx) => {
-      if ((typeof child === 'string' || typeof child === 'number') && String(child).trim().length > 0) {
-        const text = String(child);
-        return (
-          <span key={`kt-${idx}`} className="k-btn-kinetic">
-            <span className="k-btn-face">{text}</span>
-            <span className="k-btn-face k-btn-face-alt" aria-hidden="true">
-              {text}
-            </span>
-          </span>
-        );
-      }
-      return child;
-    });
-  }
-  return children;
-}
 
 export const Button: React.FC<
   React.ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -146,12 +114,13 @@ export const Button: React.FC<
       variant === 'primary' && 'k-btn-primary',
       variant === 'violet' && 'k-btn-violet',
       variant === 'ghost' && 'k-btn-ghost',
-      size === 'sm' && '!min-h-[32px] !px-2.5 !text-[12px] !rounded-[9px]',
+      '!min-h-11 !text-sm',
+      size === 'sm' && '!px-2.5 !rounded-[9px]',
       className,
     )}
     {...rest}
   >
-    {renderKineticContent(children)}
+    {children}
   </button>
 );
 
@@ -160,7 +129,7 @@ export const IconButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>>
   children,
   ...rest
 }) => (
-  <button className={cx('k-icon-btn', className)} {...rest}>
+  <button className={cx('k-icon-btn !min-h-11 !min-w-11', className)} {...rest}>
     {children}
   </button>
 );
@@ -539,6 +508,22 @@ export const Tabs: React.FC<{
       className,
     )}
     role="tablist"
+    onKeyDown={(event) => {
+      const focused = event.target as HTMLButtonElement;
+      if (focused.getAttribute('role') !== 'tab') return;
+      const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+      const index = tabs.indexOf(focused);
+      const next = ({
+        ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1,
+      } as Record<string, number>)[event.key];
+      if (next === undefined || !items[next]) return;
+      event.preventDefault();
+      onChange(items[next].id);
+      tabs[next]?.focus();
+    }}
   >
     {items.map((item) => (
       <button
@@ -546,9 +531,10 @@ export const Tabs: React.FC<{
         type="button"
         role="tab"
         aria-selected={active === item.id}
+        tabIndex={active === item.id || (!items.some(({ id }) => id === active) && items[0]?.id === item.id) ? 0 : -1}
         onClick={() => onChange(item.id)}
         className={cx(
-          'relative flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold tracking-[-0.008em] transition-[color,transform] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] focus-visible:outline-offset-1 active:scale-[0.98]',
+          'relative flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-[color,transform] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] focus-visible:outline-offset-1 motion-safe:active:scale-[0.98]',
           active === item.id ? 'text-[var(--k-t1)]' : 'text-[var(--k-t3)] hover:text-[var(--k-t2)]',
         )}
       >
@@ -564,7 +550,7 @@ export const Tabs: React.FC<{
         ) : null}
         <span className="relative">{item.label}</span>
         {typeof item.count === 'number' ? (
-          <span className="relative k-mono text-[11px] opacity-75">{item.count}</span>
+          <span className="relative k-mono text-xs text-[var(--k-t2)]">{item.count}</span>
         ) : null}
       </button>
     ))}

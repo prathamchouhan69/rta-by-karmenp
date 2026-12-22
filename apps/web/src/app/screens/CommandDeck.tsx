@@ -355,7 +355,7 @@ export const CommandDeckScreen: React.FC = () => {
           <SectionHead
             eyebrow="Liquidity"
             title="Cash in, cash out, net position."
-            subtitle={`${visibleCashflow.length} months of Zoho operating flow. Values in lakhs; Zoho Books remains the ledger of record.`}
+            subtitle={`${visibleCashflow.length} months of ${source === 'live' ? 'Zoho operating flow' : source === 'practice' ? 'practice cash flow' : 'demo cash flow'}. Values in lakhs.`}
             action={
               <div className="flex flex-wrap items-center gap-2">
                 <div
@@ -451,7 +451,7 @@ export const CommandDeckScreen: React.FC = () => {
           <SectionHead
             eyebrow="Receivables"
             title="Where the money is ageing."
-            subtitle="Balances from loaded invoices. The workspace total is shown separately."
+            subtitle={`${source === 'live' ? 'Balances from loaded invoices' : source === 'practice' ? 'Balances from practice invoices' : 'Demo invoice balances'}. The workspace total is shown separately.`}
             action={
               <Chip tone="amber" dot>
                 {overdue.length} past due
@@ -612,7 +612,7 @@ export const CommandDeckScreen: React.FC = () => {
               <button
                 key={dispatch.id}
                 onClick={() => navigate('fleet')}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-[var(--k-inset)]"
+                className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] motion-safe:transition-colors hover:bg-[var(--k-inset)]"
               >
                 <span
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
@@ -624,8 +624,8 @@ export const CommandDeckScreen: React.FC = () => {
                   <Truck size={13} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="truncate text-[12.5px] font-semibold text-[var(--k-t1)]">{dispatch.vehicle}</span>
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="break-words text-sm font-semibold text-[var(--k-t1)]">{dispatch.vehicle}</span>
                     <StatusChip status={dispatch.status} />
                   </span>
                   <span className="mt-0.5 flex items-center gap-1 truncate k-caption">

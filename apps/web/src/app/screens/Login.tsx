@@ -111,20 +111,21 @@ export const LoginScreen: React.FC = () => {
               )}
             </div>
             <div className="leading-none">
-              <div className={cx('k-brand text-[16px]', studio ? 'text-[#0f172a]' : 'text-[#eef3fc]')}>
-                ṚTA <span className="k-brand-by opacity-65">by</span> KARM
+              <div className="k-brand text-lg text-[var(--k-t1)]">
+                ṚTA <span className="k-brand-by text-[var(--k-brass)]">by</span> KARM
               </div>
-              <div className={cx('mt-1 k-mono text-[10px] font-semibold uppercase tracking-[0.16em]', studio ? 'text-[#0d7c8f]' : 'text-[#9d86f5]')}>
-                living business OS
+              <div className="k-caption mt-1">
+                Living business OS
               </div>
             </div>
           </div>
 
-          <div className={cx('flex items-center gap-1 rounded-full border p-1', studio ? 'border-[#0f172a]/12 bg-[#ffffff]/90' : 'border-white/12 bg-[#121622]/78')}>
+          <div aria-label="Appearance" role="group" className="flex items-center gap-1 rounded-full border border-[var(--k-line-strong)] bg-[var(--k-panel)] p-1">
             <button
               onClick={() => setTheme('signal')}
+              aria-pressed={!studio}
               className={cx(
-                'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-semibold tracking-[-0.008em] transition-[transform,opacity,background-color,border-color,color,box-shadow]',
+                'flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] motion-safe:transition-colors',
                 !studio ? 'bg-[var(--k-btn-primary-to)] text-[var(--k-btn-primary-fg)] font-bold' : 'text-[var(--k-t2)] hover:text-[var(--k-t1)]',
               )}
             >
@@ -133,8 +134,9 @@ export const LoginScreen: React.FC = () => {
             </button>
             <button
               onClick={() => setTheme('studio')}
+              aria-pressed={studio}
               className={cx(
-                'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-semibold tracking-[-0.008em] transition-[transform,opacity,background-color,border-color,color,box-shadow]',
+                'flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] motion-safe:transition-colors',
                 studio ? 'bg-[var(--k-btn-primary-to)] text-[var(--k-btn-primary-fg)]' : 'text-[var(--k-t2)] hover:text-[var(--k-t1)]',
               )}
             >
@@ -149,8 +151,8 @@ export const LoginScreen: React.FC = () => {
           <section className="relative flex flex-col justify-between px-5 pb-8 pt-2 md:px-10 lg:px-14 lg:pb-12 lg:pt-6">
             <div className="max-w-[760px]">
               <div className="flex items-center gap-2">
-                <span className={cx('h-px w-8', studio ? 'bg-[#5a42c4]' : 'bg-[#9d86f5]')} />
-                <span className={cx('k-mono text-[11px] font-semibold uppercase tracking-[0.18em]', studio ? 'text-[#5a42c4]' : 'text-[#9d86f5]')}>
+                <span className="h-px w-8 shrink-0 bg-[var(--k-brass)]" aria-hidden="true" />
+                <span className="k-eyebrow text-[var(--k-brass)]">
                   {studio ? 'A living universe of work' : 'A living business operating system'}
                 </span>
               </div>
@@ -161,7 +163,7 @@ export const LoginScreen: React.FC = () => {
                   <br />
                   a living
                   <br />
-                  <span className="k-serif-italic font-normal tracking-[-0.004em] text-[#5a42c4]">universe.</span>
+                  <span className="k-serif-italic font-normal tracking-[-0.004em] text-[var(--k-brass)]">universe.</span>
                 </h1>
               ) : (
                 <h1 className="k-display mt-7 text-[clamp(2.65rem,5.5vw,5rem)] leading-[0.96] tracking-[-0.04em] text-[#eef3fc]">
@@ -169,7 +171,7 @@ export const LoginScreen: React.FC = () => {
                   <br />
                   Make the decision.
                   <br />
-                  <span className="k-serif-italic font-normal tracking-[-0.004em] text-[#9d86f5]">Move the work.</span>
+                  <span className="k-serif-italic font-normal tracking-[-0.004em] text-[var(--k-brass)]">Move the work.</span>
                 </h1>
               )}
 
@@ -195,7 +197,7 @@ export const LoginScreen: React.FC = () => {
                         : 'border-white/12 bg-[#121622]/74 text-[#b8c4d9]',
                     )}
                   >
-                    <span className={cx('h-1 w-1 rounded-full', studio ? 'bg-[#5a42c4]' : 'bg-[#38ccdc]')} />
+                    <span className="h-1 w-1 rounded-full bg-[var(--k-cyan)]" aria-hidden="true" />
                     {item}
                   </span>
                 ))}
@@ -221,10 +223,10 @@ export const LoginScreen: React.FC = () => {
 
               <div className={cx('flex flex-wrap items-center gap-x-5 gap-y-2 text-[11.5px] font-medium', studio ? 'text-[#334155]' : 'text-[#7e8ca6]')}>
                 <span className="flex items-center gap-1.5">
-                  <Check size={11} className={studio ? 'text-[#0d7c8f]' : 'text-[#38ccdc]'} /> Zoho Books connected
+                  <Check size={11} className="text-[var(--k-cyan)]" /> Zoho Books integration
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Check size={11} className={studio ? 'text-[#0d7c8f]' : 'text-[#38ccdc]'} /> Google Workspace ready
+                  <Check size={11} className="text-[var(--k-cyan)]" /> Google Workspace integration
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Sparkles size={11} className={studio ? 'text-[#5a42c4]' : 'text-[#9d86f5]'} /> Flux intelligence in context
@@ -431,9 +433,9 @@ export const LoginScreen: React.FC = () => {
                 </span>
               </div>
 
-              <div className={cx('mt-8 flex items-center justify-between border-t pt-4 text-[10.5px]', studio ? 'border-[#0f172a]/10 text-[#526079]' : 'border-white/10 text-[#5f6d87]')}>
-                <span className="k-mono uppercase tracking-[0.12em]">ṚTA OS 2.4</span>
-                <span className="k-mono uppercase tracking-[0.12em]">Bhopal · IST</span>
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line-strong)] pt-4 text-sm text-[var(--k-t3)]">
+                <span className="k-mono">ṚTA by KARM · 2.4</span>
+                <span className="k-mono">Bhopal · IST</span>
               </div>
             </div>
           </section>

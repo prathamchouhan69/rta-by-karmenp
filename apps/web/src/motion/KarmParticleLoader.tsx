@@ -22,9 +22,9 @@ interface OrbitalParticle {
 }
 
 const TONE_PALETTE: Record<'cyan' | 'violet' | 'amber', readonly [string, string, string, string]> = {
-  cyan: ['#38ccdc', '#1f9bb0', '#9d86f5', '#eef3fc'],
-  violet: ['#9d86f5', '#6e4ce0', '#38ccdc', '#e1dcfa'],
-  amber: ['#dda256', '#38ccdc', '#9d86f5', '#eef3fc'],
+  cyan: ['--k-cyan', '--k-info', '--k-violet', '--k-t2'],
+  violet: ['--k-violet', '--k-violet-deep', '--k-cyan', '--k-t2'],
+  amber: ['--k-brass', '--k-cyan', '--k-violet', '--k-t2'],
 };
 
 function karmKnotPoint(ribbon: number, angle: number, r: number, tNorm: number): { x: number; y: number; z: number } {
@@ -81,7 +81,7 @@ export const KarmParticleLoader: React.FC<KarmParticleLoaderProps> = ({
   className = '',
   label,
 }) => {
-  const { reducedMotion } = useApp();
+  const { reducedMotion, isForeground, themeMode } = useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [still, setStill] = React.useState(() => globalGovernor.getSnapshot().tier === 'STILL');
 
@@ -104,30 +104,24 @@ export const KarmParticleLoader: React.FC<KarmParticleLoaderProps> = ({
     const cx = size / 2;
     const cy = size / 2;
     const orbitR = size * 0.42;
-    const particles = buildParticles(size, tone);
+    const style = getComputedStyle(document.documentElement);
+    const resolve = (role: string) => style.getPropertyValue(role).trim();
+    const particles = buildParticles(size, tone).map((p) => ({ ...p, color: resolve(p.color) || '#a9b8ff' }));
     const shouldAnimate =
       active &&
+      isForeground &&
       !reducedMotion &&
       !still &&
       !(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+    const coreGlow = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, size * 0.48);
+    coreGlow.addColorStop(0, resolve(tone === 'amber' ? '--k-brass-soft' : tone === 'violet' ? '--k-violet-soft' : '--k-cyan-soft') || 'transparent');
+    coreGlow.addColorStop(1, 'transparent');
 
     const drawFrame = (timeMs: number, animate: boolean) => {
       ctx.clearRect(0, 0, size, size);
       const t = timeMs * 0.0018;
 
-      // Subtle core luminescence (amber / cyan / violet blend matching Video 13)
-      const coreGlow = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, size * 0.48);
-      if (tone === 'amber') {
-        coreGlow.addColorStop(0, 'rgba(221, 162, 86, 0.28)');
-        coreGlow.addColorStop(0.55, 'rgba(56, 204, 220, 0.1)');
-      } else if (tone === 'violet') {
-        coreGlow.addColorStop(0, 'rgba(157, 134, 245, 0.3)');
-        coreGlow.addColorStop(0.55, 'rgba(56, 204, 220, 0.1)');
-      } else {
-        coreGlow.addColorStop(0, 'rgba(56, 204, 220, 0.3)');
-        coreGlow.addColorStop(0.55, 'rgba(157, 134, 245, 0.12)');
-      }
-      coreGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = coreGlow;
       ctx.beginPath();
       ctx.arc(cx, cy, size * 0.48, 0, Math.PI * 2);
@@ -177,7 +171,7 @@ export const KarmParticleLoader: React.FC<KarmParticleLoaderProps> = ({
     return () => {
       cancelAnimationFrame(rafId);
     };
-  }, [active, reducedMotion, size, still, tone]);
+  }, [active, isForeground, reducedMotion, size, still, themeMode, tone]);
 
   return (
     <canvas

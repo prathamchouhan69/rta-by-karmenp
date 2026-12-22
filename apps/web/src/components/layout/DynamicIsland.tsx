@@ -387,8 +387,8 @@ export const DynamicIsland: React.FC<{ inline?: boolean }> = ({ inline = false }
             alt=""
             className={`h-3.5 w-3.5 shrink-0 object-contain sm:h-4 sm:w-4 ${isLightTheme ? 'invert opacity-85' : ''}`}
           />
-          <span className="k-mono truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--k-t1)] sm:text-[10.5px] sm:tracking-[0.13em]">
-            {isStandalone ? 'ṚTA PWA' : 'ṚTA OS'}
+          <span className="k-brand text-xs text-[var(--k-t1)]">
+            ṚTA by KARM
           </span>
         </button>
       </div>

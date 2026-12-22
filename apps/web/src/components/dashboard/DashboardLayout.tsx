@@ -49,8 +49,7 @@ export const DashboardLayout: React.FC = () => {
             src="/karm-symbol-white.png"
           />
           <div className="flex flex-col">
-            <span className="text-headline-sm font-headline text-primary">ṚTA</span>
-            <span className="text-body-sm text-on-surface-variant font-numeric-data">KARM OS</span>
+            <span className="text-headline-sm k-brand text-primary">ṚTA by KARM</span>
           </div>
         </div>
         <nav className="flex-1 px-4 flex flex-col gap-1" data-active-classes="bg-primary-container text-on-primary-container font-bold rounded-xl">

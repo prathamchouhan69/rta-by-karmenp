@@ -16,6 +16,7 @@ export interface PerspectiveCarouselProps<T extends CarouselItem> {
   onSelectActive?: (item: T) => void;
   eyebrow?: string;
   defaultMode?: 'carousel' | 'grid';
+  variant?: 'orbit' | 'perspective';
   height?: number;
   className?: string;
 }
@@ -29,6 +30,8 @@ function signedCircularOffset(index: number, activeIndex: number, length: number
   return diff;
 }
 
+const control = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] px-3 text-sm font-semibold text-[var(--k-t2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-cyan)] hover:text-[var(--k-cyan)] disabled:cursor-default';
+
 export function PerspectiveCarousel<T extends CarouselItem>({
   items,
   renderCard,
@@ -36,6 +39,7 @@ export function PerspectiveCarousel<T extends CarouselItem>({
   onSelectActive,
   eyebrow = 'Selectable deck',
   defaultMode = 'carousel',
+  variant = 'perspective',
   height = 352,
   className,
 }: PerspectiveCarouselProps<T>) {
@@ -44,30 +48,30 @@ export function PerspectiveCarousel<T extends CarouselItem>({
   const [viewMode, setViewMode] = useState<'carousel' | 'grid'>(() =>
     reducedMotion ? 'grid' : defaultMode,
   );
-  const [activeIndex, setActiveIndex] = useState(0);
-  const touchStartX = useRef<number | null>(null);
+  const [selectedId, setSelectedId] = useState(items[0]?.id);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
 
   useEffect(() => {
     const sync = (snap: GovernorSnapshot) => setStill(snap.tier === 'STILL');
     return globalGovernor.subscribe(sync);
   }, []);
 
-  useEffect(() => {
-    if (activeIndex >= items.length && items.length > 0) {
-      setActiveIndex(0);
-    }
-  }, [activeIndex, items.length]);
-
   const flatMotion = reducedMotion || still;
+  const orbit = variant === 'orbit';
   const count = items.length;
+  const activeIndex = Math.max(0, items.findIndex((item) => item.id === selectedId));
   const activeItem = items[activeIndex];
 
   const step = useCallback(
     (delta: number) => {
       if (count <= 1) return;
-      setActiveIndex((prev) => (prev + delta + count) % count);
+      setSelectedId((prev) => {
+        const current = Math.max(0, items.findIndex((item) => item.id === prev));
+        return items[(current + delta + count) % count]?.id;
+      });
     },
-    [count],
+    [count, items],
   );
 
   if (count === 0) return null;
@@ -75,11 +79,11 @@ export function PerspectiveCarousel<T extends CarouselItem>({
   return (
     <div className={cx('space-y-3', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="k-eyebrow">{eyebrow}</span>
           {activeItem ? (
-            <span className="k-mono text-[11px] font-semibold text-[var(--k-cyan)]">
-              {String(activeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')} · {activeItem.label}
+            <span className="k-mono text-sm font-semibold text-[var(--k-brass)]">
+              {String(activeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
             </span>
           ) : null}
         </div>
@@ -94,26 +98,26 @@ export function PerspectiveCarousel<T extends CarouselItem>({
             aria-pressed={viewMode === 'carousel'}
             onClick={() => setViewMode('carousel')}
             className={cx(
-              'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 k-mono text-[10.5px] font-semibold transition-colors',
+              control, 'border-transparent bg-transparent',
               viewMode === 'carousel'
                 ? 'bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]'
                 : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]',
             )}
           >
-            <Layers size={12} /> {flatMotion ? 'Deck' : '3D Deck'}
+            <Layers size={14} aria-hidden="true" /> {flatMotion ? 'Deck' : orbit ? 'Orbit' : '3D Deck'}
           </button>
           <button
             type="button"
             aria-pressed={viewMode === 'grid'}
             onClick={() => setViewMode('grid')}
             className={cx(
-              'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 k-mono text-[10.5px] font-semibold transition-colors',
+              control, 'border-transparent bg-transparent',
               viewMode === 'grid'
                 ? 'bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]'
                 : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]',
             )}
           >
-            <LayoutGrid size={12} /> Grid
+            <LayoutGrid size={14} aria-hidden="true" /> Grid
           </button>
         </div>
       </div>
@@ -135,145 +139,116 @@ export function PerspectiveCarousel<T extends CarouselItem>({
           aria-label={eyebrow}
           tabIndex={0}
           onKeyDown={(e) => {
+            if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
             if (e.key === 'ArrowLeft') {
               e.preventDefault();
               step(-1);
             } else if (e.key === 'ArrowRight') {
               e.preventDefault();
               step(1);
+            } else if (e.key === 'Home' || e.key === 'End') {
+              e.preventDefault();
+              setSelectedId(items[e.key === 'Home' ? 0 : count - 1]?.id);
             } else if (e.key === 'Enter' && activeItem && onSelectActive) {
               e.preventDefault();
               onSelectActive(activeItem);
             }
           }}
           onTouchStart={(e) => {
-            touchStartX.current = e.touches[0]?.clientX ?? null;
+            swiped.current = false;
+            const touch = e.touches.length === 1 ? e.touches[0] : undefined;
+            touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
           }}
           onTouchEnd={(e) => {
-            if (touchStartX.current === null) return;
-            const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
-            const delta = endX - touchStartX.current;
-            touchStartX.current = null;
-            if (Math.abs(delta) > 36) {
+            const start = touchStart.current;
+            touchStart.current = null;
+            const end = e.changedTouches[0];
+            if (!start || !end) return;
+            const delta = end.clientX - start.x;
+            if (Math.abs(delta) > 44 && Math.abs(delta) > Math.abs(end.clientY - start.y) * 1.5) {
+              swiped.current = true;
               step(delta < 0 ? 1 : -1);
             }
           }}
-          className="k-panel relative overflow-hidden p-4 focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] md:p-5"
+          onTouchCancel={() => { touchStart.current = null; }}
+          onClickCapture={(e) => {
+            if (swiped.current && e.detail > 0 && e.nativeEvent instanceof MouseEvent &&
+                (e.nativeEvent as PointerEvent).pointerType === 'touch') {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+            swiped.current = false;
+          }}
+          data-testid={orbit ? 'pattern-orbit' : 'project-perspective'}
+          className="relative isolate min-w-0 overflow-hidden rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-depth-stage)] p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-cyan)] sm:p-5"
         >
-          <div
-            className="relative mx-auto w-full max-w-[920px] select-none"
-            style={{
-              height,
-              perspective: flatMotion ? undefined : '1150px',
-              transformStyle: flatMotion ? undefined : 'preserve-3d',
-            }}
-          >
-            {items.map((item, idx) => {
+          <div className="relative mx-auto grid w-full max-w-[900px] place-items-center [container-type:inline-size] sm:min-h-[var(--deck-height)]"
+            style={{ '--deck-height': `${height}px`, perspective: flatMotion ? undefined : '1080px' } as React.CSSProperties}>
+            {!flatMotion && (
+              <div aria-hidden="true" className={cx(
+                'pointer-events-none absolute hidden border border-[var(--k-depth-line)] sm:block',
+                orbit
+                  ? 'inset-x-[5%] inset-y-[12%] rounded-[50%] shadow-[0_0_0_12px_var(--k-depth-halo),0_0_0_25px_var(--k-depth-halo)]'
+                  : 'inset-x-[6%] bottom-5 h-20 rounded-[50%] [transform:rotateX(50deg)]',
+              )} />
+            )}
+            {!flatMotion && items.map((item, idx) => {
               const offset = signedCircularOffset(idx, activeIndex, count);
-              const abs = Math.abs(offset);
-              const isActive = offset === 0;
-              const visible = flatMotion ? isActive : abs <= 2;
-
-              if (!visible) return null;
-
-              const translateX = offset * 188;
-              const translateY = Math.pow(abs, 1.35) * 14;
-              const translateZ = -abs * 125;
-              const rotateY = flatMotion ? 0 : Math.max(-24, Math.min(24, offset * -14));
-              const scale = isActive ? 1 : Math.max(0.72, 1 - abs * 0.14);
-              const opacity = isActive ? 1 : abs === 1 ? 0.44 : 0.2;
-
+              const distance = Math.abs(offset);
+              if (!distance || distance > 2) return null;
+              const theta = offset * 0.74;
+              const x = orbit ? Math.sin(theta) * 42 : offset * 20;
+              const y = orbit ? (Math.cos(theta) - 1) * 90 : distance * 20;
+              const rotation = orbit ? offset * 7 : offset * -22;
               return (
-                <div
-                  key={item.id}
-                  aria-hidden={!isActive}
-                  onClick={() => {
-                    if (!isActive) setActiveIndex(idx);
-                    else onSelectActive?.(item);
-                  }}
+                <div key={item.id} aria-hidden="true"
+                  className="pointer-events-none absolute hidden w-[34%] max-w-[240px] rounded-2xl border border-[var(--k-depth-line)] bg-[var(--k-raised)] p-4 shadow-[var(--k-shadow-soft)] transition-transform duration-300 motion-reduce:transition-none lg:block"
                   style={{
-                    position: 'absolute',
-                    left: '50%',
-                    top: '50%',
-                    width: 'min(100%, 420px)',
-                    zIndex: 20 - Math.round(abs),
-                    opacity,
-                    cursor: 'pointer',
-                    filter: !isActive && !flatMotion ? 'blur(0.5px)' : undefined,
-                    transform: flatMotion
-                      ? 'translate(-50%, -50%)'
-                      : `translate3d(-50%, -50%, 0) translateX(${translateX}px) translateY(${translateY}px) translateZ(${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
-                    transition: flatMotion
-                      ? 'none'
-                      : 'transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease',
-                  }}
-                >
-                  <div
-                    className={cx(
-                      'overflow-hidden rounded-[22px] transition-shadow',
-                      isActive
-                        ? 'ring-2 ring-[var(--k-cyan)]/75 shadow-[0_24px_60px_rgba(0,0,0,0.65)]'
-                        : 'pointer-events-none shadow-[0_12px_30px_rgba(0,0,0,0.45)]',
-                    )}
-                    style={{
-                      background: 'var(--k-panel-solid)',
-                    }}
-                  >
-                    {renderCard(item, isActive, idx)}
-                  </div>
+                    left: '50%', top: '50%', zIndex: 3 - distance,
+                    transform: `translate(-50%, -50%) translate3d(${x}cqw, ${y}px, ${-distance * 89}px) rotateY(${rotation}deg)`,
+                  }}>
+                  <span className="k-num text-sm text-[var(--k-brass)]">{String(idx + 1).padStart(2, '0')}</span>
+                  <span className="mt-3 block text-balance break-words text-sm font-semibold text-[var(--k-t2)]">{item.label}</span>
                 </div>
               );
             })}
+            {activeItem && (
+              <div className="relative z-10 my-2 w-full max-w-[28rem] min-w-0 rounded-2xl bg-[var(--k-panel-solid)] ring-1 ring-[var(--k-depth-highlight)] shadow-[var(--k-shadow)]"
+                role="group" aria-roledescription="slide" aria-label={`${activeIndex + 1} of ${count}: ${activeItem.label}`}>
+                {renderCard(activeItem, true, activeIndex)}
+              </div>
+            )}
           </div>
 
-          {/* Centered index readout + capsule pagination matching Videos 08 & 14 */}
-          <div className="mt-2 flex flex-col items-center gap-3 border-t border-[var(--k-line)] pt-4">
-            <div className="text-center leading-none" aria-live="polite" aria-atomic="true">
-              <div className="k-number-hero text-[30px] text-[var(--k-t1)]">
-                {String(activeIndex + 1).padStart(2, '0')}
-              </div>
-              <div className="mt-1 k-mono text-[10.5px] tracking-[0.12em] text-[var(--k-t3)]">
-                of {String(count).padStart(2, '0')}
-              </div>
+          <div className="mt-3 flex flex-col items-center gap-3 border-t border-[var(--k-line-strong)] pt-4">
+            <div className="min-w-0 text-center" aria-live="polite" aria-atomic="true">
+              <p className="k-title break-words text-base">{activeItem?.label}</p>
+              <p className="k-mono mt-1 text-sm text-[var(--k-t3)]">{activeIndex + 1} of {count}</p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex w-full flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={() => step(-1)}
                 aria-label="Previous item"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t2)] transition-colors hover:border-[var(--k-cyan)]/45 hover:text-[var(--k-t1)] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
+                className={control}
+                disabled={count < 2}
               >
                 <ChevronLeft size={15} />
               </button>
 
-              <div className="flex items-center gap-1.5 px-1" role="tablist" aria-label="Carousel pagination">
-                {items.map((item, idx) => {
-                  const selected = idx === activeIndex;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      aria-label={`Select ${item.label}`}
-                      onClick={() => setActiveIndex(idx)}
-                      className={cx(
-                        'h-2.5 rounded-full transition-[transform,opacity,background-color,border-color,color,box-shadow]',
-                        selected
-                          ? 'w-7 bg-[var(--k-cyan)] shadow-[0_0_10px_rgba(56,204,220,0.45)]'
-                          : 'w-2.5 bg-[var(--k-line-strong)] hover:bg-[var(--k-t3)]',
-                      )}
-                    />
-                  );
-                })}
-              </div>
+              <select aria-label={`${eyebrow}: jump to item`} value={activeItem?.id}
+                onChange={(e) => setSelectedId(e.target.value)}
+                className={cx(control, 'max-w-full sm:max-w-[18rem]')}>
+                {items.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+              </select>
 
               <button
                 type="button"
                 onClick={() => step(1)}
                 aria-label="Next item"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t2)] transition-colors hover:border-[var(--k-cyan)]/45 hover:text-[var(--k-t1)] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
+                className={control}
+                disabled={count < 2}
               >
                 <ChevronRight size={15} />
               </button>
@@ -282,9 +257,9 @@ export function PerspectiveCarousel<T extends CarouselItem>({
                 <button
                   type="button"
                   onClick={() => onSelectActive(activeItem)}
-                  className="ml-1 rounded-full border border-[var(--k-cyan)]/35 bg-[var(--k-cyan-soft)] px-3.5 py-1.5 k-mono text-[10.5px] font-semibold text-[var(--k-cyan)] transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
+                  className={cx(control, 'max-w-full break-words text-center text-[var(--k-cyan)]')}
                 >
-                  Open {activeItem.label}
+                  <span className="sr-only">{activeItem.label}: </span>{orbit ? 'Open pattern' : 'Open project'}
                 </button>
               ) : null}
             </div>

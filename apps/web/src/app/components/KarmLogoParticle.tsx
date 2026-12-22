@@ -20,7 +20,7 @@ interface Particle {
   color: string;
 }
 
-const KARM_PALETTE = ['#38ccdc', '#6ea8e5', '#9d86f5', '#dda256'] as const;
+const KARM_PALETTE = ['--k-cyan', '--k-info', '--k-violet', '--k-brass'] as const;
 
 function buildFallbackKarmParticles(width: number, height: number): Particle[] {
   const scale = Math.min(width, height) / 100;
@@ -28,9 +28,9 @@ function buildFallbackKarmParticles(width: number, height: number): Particle[] {
   const oy = (height - 100 * scale) / 2;
 
   const segments: Array<{ x1: number; y1: number; x2: number; y2: number; steps: number; color: string }> = [
-    { x1: 28, y1: 24, x2: 28, y2: 76, steps: 20, color: '#38ccdc' },
-    { x1: 28, y1: 50, x2: 72, y2: 26, steps: 18, color: '#6ea8e5' },
-    { x1: 45, y1: 44, x2: 72, y2: 74, steps: 16, color: '#9d86f5' },
+    { x1: 28, y1: 24, x2: 28, y2: 76, steps: 20, color: '--k-cyan' },
+    { x1: 28, y1: 50, x2: 72, y2: 26, steps: 18, color: '--k-info' },
+    { x1: 45, y1: 44, x2: 72, y2: 74, steps: 16, color: '--k-violet' },
   ];
 
   const particles: Particle[] = [];
@@ -69,8 +69,8 @@ function buildFallbackKarmParticles(width: number, height: number): Particle[] {
 
   // Terminal nodes matching KARM icon endpoints
   [
-    { x: 72, y: 26, color: '#38ccdc' },
-    { x: 72, y: 74, color: '#dda256' },
+    { x: 72, y: 26, color: '--k-cyan' },
+    { x: 72, y: 74, color: '--k-brass' },
   ].forEach((node) => {
     const px = ox + node.x * scale;
     const py = oy + node.y * scale;
@@ -134,7 +134,7 @@ function sampleImageParticles(img: HTMLImageElement, width: number, height: numb
           vy: 0,
           radius: baseRadius * (0.82 + ((px + py) % 3) * 0.14),
           opacity: 0.72 + Math.min(0.25, (a / 255) * 0.25),
-          color: KARM_PALETTE[colorIdx] ?? '#38ccdc',
+          color: KARM_PALETTE[colorIdx] ?? '--k-cyan',
         });
       }
     }
@@ -149,21 +149,23 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
   onInteraction = true,
   tilt,
 }) => {
-  const { reducedMotion: appReducedMotion } = useApp();
+  const { reducedMotion: appReducedMotion, themeMode, isForeground } = useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number | undefined>(undefined);
   const particlesRef = useRef<Particle[]>([]);
   const pointerRef = useRef<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false });
+  const lastImpulse = useRef(0);
+  const coloursRef = useRef<Record<string, string>>({});
   const tiltRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const dimsRef = useRef<{ width: number; height: number }>({ width: size, height: size });
 
   const isMotionDisabled = useCallback((): boolean => {
-    if (!onInteraction || appReducedMotion) return true;
+    if (!onInteraction || appReducedMotion || !isForeground) return true;
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       return true;
     }
     return false;
-  }, [appReducedMotion, onInteraction]);
+  }, [appReducedMotion, isForeground, onInteraction]);
 
   const drawStaticFrame = useCallback(() => {
     const canvas = canvasRef.current;
@@ -189,7 +191,7 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
           const my = (a.y + b.y) * 0.5 - (b.x - a.x) * 0.14;
           ctx.moveTo(a.x, a.y);
           ctx.quadraticCurveTo(mx, my, b.x, b.y);
-          ctx.strokeStyle = a.color;
+          ctx.strokeStyle = coloursRef.current[a.color] || '#a9b8ff';
           ctx.lineWidth = Math.max(0.45, a.radius * 0.55);
           ctx.globalAlpha = 0.24;
           ctx.stroke();
@@ -201,7 +203,7 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
           ctx.lineTo(c.x, c.y);
-          ctx.strokeStyle = c.color;
+          ctx.strokeStyle = coloursRef.current[c.color] || '#a9b8ff';
           ctx.lineWidth = Math.max(0.35, a.radius * 0.4);
           ctx.globalAlpha = 0.14;
           ctx.stroke();
@@ -216,13 +218,13 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
       if (i % 9 === 0) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius * 2.1, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
+        ctx.fillStyle = coloursRef.current[p.color] || '#a9b8ff';
         ctx.globalAlpha = p.opacity * 0.14;
         ctx.fill();
       }
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-      ctx.fillStyle = p.color;
+      ctx.fillStyle = coloursRef.current[p.color] || '#a9b8ff';
       ctx.globalAlpha = p.opacity;
       ctx.fill();
     }
@@ -251,6 +253,7 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
 
     const particles = particlesRef.current;
     const pointer = pointerRef.current;
+    if (performance.now() - lastImpulse.current > 110) pointer.active = false;
     const tiltState = tiltRef.current;
     const { width, height } = dimsRef.current;
     const influenceRadius = Math.max(26, Math.min(width, height) * 0.46);
@@ -318,6 +321,12 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
   }, [isMotionDisabled, stepAnimation]);
 
   useEffect(() => {
+    const style = getComputedStyle(document.documentElement);
+    coloursRef.current = Object.fromEntries(KARM_PALETTE.map((key) => [key, style.getPropertyValue(key).trim()]));
+    drawStaticFrame();
+  }, [themeMode, drawStaticFrame]);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -337,7 +346,6 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
 
     let cancelled = false;
     const img = new Image();
-    img.src = '/karm-symbol-white.png';
     img.onload = () => {
       if (cancelled) return;
       const sampled = sampleImageParticles(img, width, height);
@@ -346,12 +354,13 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
         drawStaticFrame();
       }
     };
+    img.src = '/karm-symbol-white.png';
 
     return () => {
       cancelled = true;
       stopRaf();
     };
-  }, [size, drawStaticFrame, stopRaf]);
+  }, [size, drawStaticFrame, stopRaf, isMotionDisabled]);
 
   useEffect(() => {
     if (!tilt) {
@@ -368,6 +377,7 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
+    lastImpulse.current = performance.now();
     pointerRef.current = {
       x: clientX - rect.left,
       y: clientY - rect.top,
@@ -385,7 +395,7 @@ export const KarmLogoParticle: React.FC<KarmLogoParticleProps> = ({
       style={{
         width: size,
         height: size,
-        touchAction: 'none',
+        touchAction: 'pan-y',
       }}
       onPointerEnter={(e) => {
         if (!isMotionDisabled()) updatePointer(e.clientX, e.clientY);

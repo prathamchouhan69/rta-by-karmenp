@@ -12,7 +12,7 @@ export const LivesInZohoBooksTile: React.FC<LivesInZohoBooksTileProps> = ({
   title,
   reportName = 'Statutory Financial Statement',
   zohoUrl = 'https://books.zoho.in',
-  description = 'KARM OS never invents statutory accounting sums. Balance sheet, profit & loss, trial balance and audit trails are exclusively governed and maintained inside Zoho Books.'
+  description = 'ṚTA by KARM never invents statutory accounting sums. Balance sheet, profit & loss, trial balance and audit trails are exclusively governed and maintained inside Zoho Books.'
 }) => {
   return (
     <div className="p-5 md:p-6 rounded-2xl bg-[#070b12] border border-indigo-500/30 shadow-[0_0_20px_rgba(56,204,220,0.05)] space-y-3">

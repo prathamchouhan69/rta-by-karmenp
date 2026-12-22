@@ -399,6 +399,7 @@ export const AtlasScreen: React.FC = () => {
         <PerspectiveCarousel
           items={PATTERNS.map((p) => ({ ...p, label: p.name }))}
           eyebrow="Operating patterns"
+          variant="orbit"
           defaultMode="carousel"
           height={316}
           onSelectActive={(pattern) => setSelected(pattern)}
@@ -419,13 +420,13 @@ export const AtlasScreen: React.FC = () => {
               </div>
               <div className="p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="k-title text-[13.5px]">{pattern.name}</h3>
+                  <h3 className="k-title break-words text-base">{pattern.name}</h3>
                   <ArrowUpRight size={13} className="mt-0.5 shrink-0 text-[var(--k-t4)] transition-transform group-hover:-translate-y-0.5" />
                 </div>
-                <p className="mt-1.5 k-serif-italic text-[12px] leading-snug text-[var(--k-t2)]">{pattern.principle}</p>
+                <p className="mt-1.5 k-serif-italic text-base leading-relaxed text-[var(--k-t2)]">{pattern.principle}</p>
                 <div className="mt-3 flex items-center gap-1.5 border-t border-[var(--k-line)] pt-2.5">
                   <Compass size={10} className="text-[var(--k-t3)]" />
-                  <span className="text-[11px] k-faint">{pattern.applied}</span>
+                  <span className="k-caption">{pattern.applied}</span>
                 </div>
               </div>
             </button>
@@ -447,13 +448,13 @@ export const AtlasScreen: React.FC = () => {
                   </div>
                   <div className="p-4">
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="k-title text-[13.5px]">{pattern.name}</h3>
+                    <h3 className="k-title break-words text-base">{pattern.name}</h3>
                       <ArrowUpRight size={13} className="mt-0.5 shrink-0 text-[var(--k-t4)] transition-transform group-hover:-translate-y-0.5" />
                     </div>
-                    <p className="mt-1.5 k-serif-italic text-[12px] leading-snug text-[var(--k-t2)]">{pattern.principle}</p>
+                  <p className="mt-1.5 k-serif-italic text-base leading-relaxed text-[var(--k-t2)]">{pattern.principle}</p>
                     <div className="mt-3 flex items-center gap-1.5 border-t border-[var(--k-line)] pt-2.5">
                       <Compass size={10} className="text-[var(--k-t3)]" />
-                      <span className="text-[11px] k-faint">{pattern.applied}</span>
+                    <span className="k-caption">{pattern.applied}</span>
                     </div>
                   </div>
                 </button>

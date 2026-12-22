@@ -248,7 +248,7 @@ export const SeverityDonut: React.FC<SeverityDonutProps> = ({
             </div>
           </div>
 
-          <div className="w-full flex-1 space-y-1.5" role="list" aria-label="Severity filter controls">
+          <div className="w-full min-w-0 flex-1 space-y-1.5" role="group" aria-label="Severity filter controls">
             {segments.map((seg, idx) => {
               const isSelected = selectedId === seg.id;
               const pct = total > 0 ? Math.round((Math.max(0, seg.value) / total) * 100) : 0;
@@ -258,12 +258,11 @@ export const SeverityDonut: React.FC<SeverityDonutProps> = ({
                 <button
                   key={seg.id}
                   type="button"
-                  role="listitem"
                   aria-pressed={isSelected}
                   disabled={seg.value <= 0}
                   onClick={() => toggleSegment(seg.id)}
                   className={cx(
-                    'flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] disabled:cursor-not-allowed disabled:opacity-45',
+                    'flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] disabled:cursor-not-allowed',
                     isSelected
                       ? 'border-[var(--k-cyan)] bg-[var(--k-cyan-soft)] text-[var(--k-t1)]'
                       : 'border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t2)] hover:border-[var(--k-line-strong)] hover:text-[var(--k-t1)]',
@@ -276,9 +275,9 @@ export const SeverityDonut: React.FC<SeverityDonutProps> = ({
                       {pattern === 'cross' ? <path d="M2 2 L10 10 M10 2 L2 10" stroke={color} strokeWidth="1.4" /> : null}
                       {pattern === 'dots' ? <circle cx="6" cy="6" r="2.2" fill={color} /> : null}
                     </svg>
-                    <span className="truncate text-[12px] font-semibold">{seg.label}</span>
+                    <span className="break-words text-sm font-semibold">{seg.label}</span>
                   </span>
-                  <span className="flex shrink-0 items-center gap-2 k-mono text-[11px]">
+                  <span className="flex shrink-0 items-center gap-2 k-mono text-sm">
                     <span className="text-[var(--k-t3)]">{pct}%</span>
                     <span className="font-bold text-[var(--k-t1)]">{seg.value}</span>
                   </span>
