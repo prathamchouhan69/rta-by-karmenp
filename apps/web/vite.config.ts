@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { defineConfig } from 'vite';
+import { defineConfig, type PluginOption } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -14,6 +14,8 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    // This plugin supports Vite 5 at runtime, but its hoisted peer resolves to
+    // another Vite major in this workspace, with incompatible declaration types.
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
@@ -69,7 +71,7 @@ export default defineConfig({
           },
         ],
       },
-    }),
+    }) as unknown as PluginOption,
   ],
   server: {
     host: '0.0.0.0',

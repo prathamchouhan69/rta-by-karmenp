@@ -5,8 +5,6 @@ import {
   Fuel,
   MapPin,
   Navigation,
-  Phone,
-  Plus,
   RefreshCw,
   Truck,
   Wrench,
@@ -24,12 +22,11 @@ import {
   Ring,
   SectionHead,
   StatusChip,
-  StatusDot,
   Tabs,
   toneVar,
 } from '../ui';
 import { DispatchMap, type DispatchRouteTile } from '../charts';
-import { cx, inrCompact } from '../format';
+import { cx } from '../format';
 import type { FleetUnit, Tone } from '../types';
 import { toCsv, triggerBrowserDownload } from '../../lib/export-helpers';
 
@@ -49,6 +46,10 @@ const KIND_ICON: Record<FleetUnit['kind'], LucideIcon> = {
   pickup: Navigation,
 };
 
+const routeText = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+const matchesCorridor = (id: string, from: string, to: string) =>
+  [from, to].some((label) => routeText(label).includes(id));
+
 function healthTone(health: number): Tone {
   if (health >= 85) return 'cyan';
   if (health >= 65) return 'amber';
@@ -56,7 +57,7 @@ function healthTone(health: number): Tone {
 }
 
 export const FleetScreen: React.FC = () => {
-  const { snapshot, notify } = useWorkspace();
+  const { snapshot, source, notify, refresh, loading } = useWorkspace();
   const { navigate } = useRouter();
   const [tab, setTab] = useState<FleetTab>('board');
   const [kind, setKind] = useState<'all' | FleetUnit['kind']>('all');
@@ -74,63 +75,33 @@ export const FleetScreen: React.FC = () => {
   );
 
   const routeTiles = useMemo<DispatchRouteTile[]>(() => {
-    const matchCount = (needle: string) =>
-      snapshot.fleet.filter((u) => `${u.destination} ${u.cargo}`.toLowerCase().includes(needle)).length;
-    const challanCount = (needle: string) =>
-      snapshot.dispatches.filter((d) => `${d.from} ${d.to}`.toLowerCase().includes(needle)).length;
-    return [
-      {
-        id: 'kolar',
-        label: 'KOLAR QUARRY',
-        corridor: 'Kolar Quarry → Crusher Gate',
-        coords: '23.1640° N, 77.4190° E',
-        distance: `${snapshot.materials.reduce((sum, m) => sum + (Number.parseFloat(m.stock.replace(/[^0-9.]/g, '')) || 0), 0).toLocaleString('en-IN')} T stock`,
-        units: Math.max(1, matchCount('kolar')),
-        challans: Math.max(1, challanCount('kolar')),
-        statusLabel: 'Loading active',
-        tone: 'cyan',
-        cx: 86,
-        cy: 164,
-        projectId: 'kolar',
-      },
-      {
-        id: 'nh46',
-        label: 'NH-46 · PIER 11',
-        corridor: 'Kolar → NH-46 Flyover',
-        coords: '23.2599° N, 77.4126° E',
-        distance: '62% complete · 28 km',
-        units: Math.max(1, matchCount('nh-46')),
-        challans: Math.max(1, challanCount('nh-46')),
-        statusLabel: 'In transit',
-        tone: 'violet',
-        cx: 284,
-        cy: 150,
-        projectId: 'nh46',
-      },
-      {
-        id: 'metro',
-        label: 'METRO V4',
-        corridor: 'NH-46 → Metro V4 Package',
-        coords: '23.2312° N, 77.4344° E',
-        distance: '78% complete · 41 km',
-        units: Math.max(1, matchCount('metro')),
-        challans: Math.max(1, challanCount('metro')),
-        statusLabel: 'Gate check',
-        tone: 'amber',
-        cx: 434,
-        cy: 170,
-        projectId: 'metro',
-      },
+    const corridors = [
+      { id: 'kolar', label: 'Kolar Quarry', coords: '23.1640° N, 77.4190° E', cx: 86, cy: 164 },
+      { id: 'nh46', label: 'NH-46 · Pier 11', coords: '23.2599° N, 77.4126° E', cx: 284, cy: 150 },
+      { id: 'metro', label: 'Metro V4', coords: '23.2312° N, 77.4344° E', cx: 434, cy: 170 },
     ];
-  }, [snapshot.dispatches, snapshot.fleet, snapshot.materials]);
+    return corridors.map((corridor) => {
+      const records = snapshot.dispatches.filter((row) => matchesCorridor(corridor.id, row.from, row.to));
+      const onHold = records.filter((row) => row.status === 'hold').length;
+      const open = records.filter((row) => row.status !== 'delivered').length;
+      const project = snapshot.projects.find((row) => row.id === corridor.id)
+        ?? snapshot.projects.find((row) => routeText(row.name).includes(corridor.id));
+      return {
+        ...corridor,
+        corridor: corridor.label,
+        distance: project ? `${project.progress}% complete` : 'Route marker',
+        units: snapshot.fleet.filter((unit) => matchesCorridor(corridor.id, unit.origin, unit.destination)).length,
+        challans: records.length,
+        statusLabel: onHold ? `${onHold} on hold` : open ? `${open} open` : 'No open dispatches',
+        tone: onHold ? 'amber' : open ? 'cyan' : 'violet',
+        ...(project ? { projectId: project.id } : {}),
+      };
+    });
+  }, [snapshot.dispatches, snapshot.fleet, snapshot.projects]);
 
   const visibleDispatches = useMemo(() => {
     if (!filterByRoute) return snapshot.dispatches;
-    const needle = selectedRouteId === 'nh46' ? 'nh-46' : selectedRouteId;
-    const matched = snapshot.dispatches.filter((d) =>
-      `${d.from} ${d.to}`.toLowerCase().includes(needle),
-    );
-    return matched.length > 0 ? matched : snapshot.dispatches;
+    return snapshot.dispatches.filter((row) => matchesCorridor(selectedRouteId, row.from, row.to));
   }, [filterByRoute, selectedRouteId, snapshot.dispatches]);
 
   const filtered = useMemo(
@@ -147,23 +118,18 @@ export const FleetScreen: React.FC = () => {
             Every tonne, <em>tracked</em> to the gate.
           </>
         }
-        description="Live dispatch, plant utilisation and workshop health across the tipper fleet and the Kolar crushing plant. Telemetry is stitched from the dispatch app and driver check-ins."
+        description="Dispatch, plant utilisation and workshop health from the loaded workspace records. The corridor map is schematic, not GPS tracking."
         meta={
           <>
             <Chip tone="cyan" dot>{moving.length} units moving</Chip>
             <Chip tone="amber">{workshop.length} in workshop</Chip>
-            <Chip tone="neutral">{snapshot.dispatches.length} challans today</Chip>
+            <Chip tone="neutral">{snapshot.dispatches.length} challans · {source}</Chip>
           </>
         }
         actions={
-          <>
-            <Button onClick={() => notify('Driver check-in request sent to all active units.', 'info')}>
-              <Phone size={14} /> Ping drivers
-            </Button>
-            <Button variant="primary" onClick={() => notify('New dispatch form opened.', 'info')}>
-              <Plus size={14} /> New dispatch
-            </Button>
-          </>
+          <Button variant="primary" onClick={() => void refresh()} disabled={loading}>
+            <RefreshCw size={14} /> {loading ? 'Refreshing…' : 'Refresh workspace'}
+          </Button>
         }
       />
 
@@ -171,8 +137,8 @@ export const FleetScreen: React.FC = () => {
         {[
           { label: 'Active units', value: `${active.length}/${snapshot.fleet.length}`, hint: `${workshop.length} in workshop`, tone: 'cyan' as const, icon: Truck },
           { label: 'Fleet utilisation', value: `${avgUtilisation}%`, hint: 'Weighted across plant', tone: 'violet' as const, icon: CircleGauge },
-          { label: 'Average fuel', value: `${avgFuel}%`, hint: '₹1.86 L diesel this week', tone: 'amber' as const, icon: Fuel },
-          { label: 'Open challans', value: String(snapshot.dispatches.filter((dispatch) => dispatch.status !== 'delivered').length), hint: `${inrCompact(148500)} freight exposure`, tone: 'rose' as const, icon: MapPin },
+          { label: 'Average fuel', value: active.length ? `${avgFuel}%` : '—', hint: 'Active units with loaded telemetry', tone: 'amber' as const, icon: Fuel },
+          { label: 'Open challans', value: String(snapshot.dispatches.filter((dispatch) => dispatch.status !== 'delivered').length), hint: `${snapshot.dispatches.length} loaded challans`, tone: 'rose' as const, icon: MapPin },
         ].map((stat) => (
           <Panel key={stat.label} className="k-reveal p-4">
             <div className="flex items-start justify-between">
@@ -195,18 +161,20 @@ export const FleetScreen: React.FC = () => {
           active={tab}
           onChange={(id) => setTab(id as FleetTab)}
           items={[
-            { id: 'board', label: 'Live board', count: moving.length },
+            { id: 'board', label: 'Routes board', count: moving.length },
             { id: 'vehicles', label: 'Vehicles', count: snapshot.fleet.length },
             { id: 'maintenance', label: 'Maintenance', count: workshop.length },
           ]}
         />
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {(['all', 'tipper', 'excavator', 'loader', 'pickup'] as const).map((value) => (
             <button
               key={value}
+              type="button"
+              aria-pressed={kind === value}
               onClick={() => setKind(value)}
               className={cx(
-                'rounded-full border px-2.5 py-1.5 text-[11px] font-semibold capitalize transition-colors',
+                'min-h-11 rounded-full border px-3 text-sm font-semibold capitalize focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] motion-safe:transition-colors',
                 kind === value
                   ? 'border-[var(--k-cyan)]/30 bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]'
                   : 'border-[var(--k-line)] text-[var(--k-t3)] hover:text-[var(--k-t1)]',
@@ -225,7 +193,7 @@ export const FleetScreen: React.FC = () => {
               <SectionHead
                 eyebrow="Corridor"
                 title="Kolar → Bhopal, in motion."
-                action={<Chip tone="cyan" dot>telemetry live</Chip>}
+                action={<Chip tone="neutral">Schematic map</Chip>}
               />
               <div className="mt-4">
                 <DispatchMap
@@ -277,7 +245,7 @@ export const FleetScreen: React.FC = () => {
             <Panel className="p-5">
               <SectionHead
                 eyebrow="Challans"
-                title={filterByRoute ? `Queue · ${routeTiles.find((r) => r.id === selectedRouteId)?.label ?? 'Route'}` : 'Today’s dispatch queue.'}
+                title={filterByRoute ? `Queue · ${routeTiles.find((r) => r.id === selectedRouteId)?.label ?? 'Route'}` : 'Loaded dispatch queue'}
                 action={
                   <div className="flex items-center gap-2">
                     {filterByRoute ? (
@@ -294,6 +262,11 @@ export const FleetScreen: React.FC = () => {
                 }
               />
               <div className="mt-3 space-y-1.5">
+                {visibleDispatches.length === 0 ? (
+                  <p className="rounded-xl border border-[var(--k-line)] p-3 text-sm text-[var(--k-t2)]">
+                    {filterByRoute ? 'No loaded dispatches match this route.' : 'No dispatches are loaded.'}
+                  </p>
+                ) : null}
                 {visibleDispatches.map((dispatch) => (
                   <div
                     key={dispatch.id}
@@ -375,12 +348,6 @@ export const FleetScreen: React.FC = () => {
                       <span className="flex items-center gap-1 text-[10.5px] k-faint">
                         <CircleGauge size={9} /> {unit.health}% health
                       </span>
-                      <button
-                        onClick={() => notify(`Calling ${unit.driver} on the fleet radio.`, 'info')}
-                        className="flex items-center gap-1 text-[11px] font-semibold text-[var(--k-cyan)] hover:underline"
-                      >
-                        <Phone size={9} /> Call
-                      </button>
                     </div>
                   </Panel>
                 );
@@ -418,7 +385,7 @@ export const FleetScreen: React.FC = () => {
                   <th>Fuel</th>
                   <th>Odometer</th>
                   <th>Health</th>
-                  <th />
+                  <th>Last service</th>
                 </tr>
               </thead>
               <tbody>
@@ -450,11 +417,7 @@ export const FleetScreen: React.FC = () => {
                         {unit.health}%
                       </span>
                     </td>
-                    <td className="text-right">
-                      <Button size="sm" onClick={() => notify(`Service history for ${unit.plate} opened.`, 'info')}>
-                        Open
-                      </Button>
-                    </td>
+                    <td>{unit.lastService || 'Not recorded'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -462,7 +425,7 @@ export const FleetScreen: React.FC = () => {
           </div>
           <div className="flex items-center justify-between border-t border-[var(--k-line)] px-4 py-3 text-[11px] k-faint">
             <span>{filtered.length} units in this view</span>
-            <span className="k-mono">last service cycle · November 2026</span>
+            <span className="k-mono">Synced {snapshot.syncedAt}</span>
           </div>
         </Panel>
       ) : null}
@@ -476,7 +439,10 @@ export const FleetScreen: React.FC = () => {
               action={<Chip tone="rose" dot>{workshop.length} down</Chip>}
             />
             <div className="mt-4 space-y-3">
-              {workshop.map((unit) => (
+              {!filtered.some((unit) => unit.status === 'maintenance') ? (
+                <p className="text-sm text-[var(--k-t2)]">No workshop units match this vehicle filter.</p>
+              ) : null}
+              {filtered.filter((unit) => unit.status === 'maintenance').map((unit) => (
                 <div key={unit.id} className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -491,7 +457,7 @@ export const FleetScreen: React.FC = () => {
                       <div className="mt-1 text-[11px] font-semibold text-[var(--k-amber)]">{unit.eta}</div>
                     </div>
                   </div>
-                  <div className="mt-3 grid grid-cols-3 gap-2">
+                  <div className="mt-3 grid grid-cols-2 gap-2">
                     <div>
                       <div className="k-eyebrow">health</div>
                       <div className="mt-1"><Progress value={unit.health} tone={healthTone(unit.health)} /></div>
@@ -500,15 +466,8 @@ export const FleetScreen: React.FC = () => {
                       <div className="k-eyebrow">last service</div>
                       <div className="mt-1 text-[11px] text-[var(--k-t2)]">{unit.lastService}</div>
                     </div>
-                    <div>
-                      <div className="k-eyebrow">standby cost</div>
-                      <div className="mt-1 text-[11px] text-[var(--k-amber)]">₹9,000 / day</div>
-                    </div>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <Button size="sm" onClick={() => notify(`Workshop job card for ${unit.plate} opened.`, 'info')}>
-                      Work order
-                    </Button>
                     <Button size="sm" variant="ghost" onClick={() => navigate('gates')}>
                       Fitness & permits <ArrowUpRight size={11} />
                     </Button>
@@ -518,57 +477,22 @@ export const FleetScreen: React.FC = () => {
             </div>
           </Panel>
 
-          <div className="space-y-3">
-            <Panel className="p-5">
-              <SectionHead eyebrow="Preventive" title="Due this fortnight." />
-              <div className="mt-4 space-y-2.5">
-                {[
-                  { plate: 'MP-04-HE-8921', task: 'Rear brake adjustment', due: '28 Nov', severity: 'amber' as const, statusText: 'Due soon' },
-                  { plate: 'MP-04-AE-6618', task: 'Tyre rotation · 10,000 km', due: '30 Nov', severity: 'cyan' as const, statusText: 'Scheduled' },
-                  { plate: 'MP-04-JD-5520', task: 'Hydraulic oil change', due: '02 Dec', severity: 'amber' as const, statusText: 'Due soon' },
-                  { plate: 'MP-09-UC-7781', task: 'Fitness certificate renewal', due: '28 Nov', severity: 'rose' as const, statusText: 'Urgent' },
-                ].map((item) => (
-                  <div key={item.plate} className="flex items-start justify-between gap-2.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="k-mono text-[11px] text-[var(--k-t1)]">{item.plate}</span>
-                        <StatusDot tone={item.severity} label={item.statusText} showLabel />
-                      </div>
-                      <div className="mt-0.5 text-[10px] k-muted">{item.task}</div>
-                    </div>
-                    <span className="k-mono shrink-0 text-[10.5px] k-faint">{item.due}</span>
-                  </div>
-                ))}
-              </div>
-            </Panel>
-            <Panel className="p-5">
-              <SectionHead eyebrow="Leak" title="Standby is the silent cost." />
-              <p className="mt-2.5 text-[11px] leading-relaxed k-muted">
-                The backhoe at 47% utilisation is the clearest working-capital leak this week. Re-deploy it to the
-                Mandideep final layer, or demobilise it — either decision is cheaper than standing by.
-              </p>
-              <div className="mt-3 flex items-center justify-between rounded-xl border border-[var(--k-amber)]/20 bg-[var(--k-amber-soft)] px-3 py-2.5">
-                <span className="text-[10px] text-[var(--k-t2)]">Avoidable standby</span>
-                <span className="k-num text-[12px] font-semibold text-[var(--k-amber)]">₹18,000</span>
-              </div>
-              <Button
-                className="mt-3 w-full"
-                size="sm"
-                onClick={() => notify('Re-deployment request sent to Ravi and Imran.', 'success')}
-              >
-                Re-deploy the backhoe
-              </Button>
-            </Panel>
-          </div>
+          <Panel className="p-5">
+            <SectionHead eyebrow="Coverage" title="What this board can show" />
+            <p className="mt-2.5 text-sm leading-relaxed text-[var(--k-t2)]">
+              The loaded fleet records include vehicle health, expected return and last service. Driver messaging, dispatch creation,
+              preventive schedules and workshop job orders aren’t connected here.
+            </p>
+          </Panel>
         </div>
       ) : null}
 
       <Panel className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <span className="flex items-center gap-2 text-[11px] k-faint">
-          <RefreshCw size={11} /> Dispatch telemetry updates every 30 seconds · synced {snapshot.syncedAt}
+          <RefreshCw size={11} /> Workspace snapshot · synced {snapshot.syncedAt}
         </span>
         <span className="k-mono text-[10.5px] uppercase tracking-[0.12em] k-faint">
-          {snapshot.fleet.length} units · {snapshot.dispatches.length} challans · ozone-safe routing
+          {snapshot.fleet.length} units · {snapshot.dispatches.length} challans
         </span>
       </Panel>
     </div>

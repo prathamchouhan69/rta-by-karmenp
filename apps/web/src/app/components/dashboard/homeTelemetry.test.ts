@@ -8,6 +8,7 @@ import {
   buildWorkflowMatrix,
   collectWorkflowStatuses,
   filterCashflowByRange,
+  filterReceivablesInvoices,
   filterWorkflowMatrix,
 } from './homeTelemetry';
 import type { WorkspaceSnapshot } from '../../types';
@@ -69,6 +70,15 @@ const SAMPLE: Pick<WorkspaceSnapshot, 'invoices' | 'bills' | 'receivables' | 'ca
 };
 
 describe('buildReceivablesAgingBuckets', () => {
+  it('uses the same window and bucket membership for invoice rows and segment counts', () => {
+    const summary = buildReceivablesAgingBuckets(SAMPLE, '30d', REF_MS);
+    for (const { name, count } of summary.buckets) {
+      assert.equal(filterReceivablesInvoices(SAMPLE.invoices, '30d', REF_MS, name).length, count);
+    }
+    assert.deepEqual(filterReceivablesInvoices(SAMPLE.invoices, '30d', REF_MS, '61–90 days'), []);
+    assert.deepEqual(filterReceivablesInvoices(SAMPLE.invoices, '90d', REF_MS).map(({ id }) => id), ['i1', 'i2']);
+  });
+
   it('always returns INR rupee amounts across all, 90d, and 30d windows', () => {
     const all = buildReceivablesAgingBuckets(SAMPLE, 'all', REF_MS);
     assert.equal(all.totalInr, 250000);

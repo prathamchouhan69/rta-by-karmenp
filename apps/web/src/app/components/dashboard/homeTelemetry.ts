@@ -84,6 +84,21 @@ export function classifyInvoiceAgeingBucket(dueDate: string, refMs: number): str
   return '90+ days';
 }
 
+export function filterReceivablesInvoices(
+  invoices: WorkspaceSnapshot['invoices'],
+  window: ReceivablesWindow,
+  refMs: number,
+  bucket?: string | null,
+): WorkspaceSnapshot['invoices'] {
+  const maxDays = window === '30d' ? 30 : window === '90d' ? 90 : Number.POSITIVE_INFINITY;
+  return invoices.filter((invoice) => {
+    if (['draft', 'paid', 'void'].includes(invoice.status) || parseAmount(invoice.balance) <= 0.01) return false;
+    const dueMs = new Date(invoice.dueDate).getTime();
+    if (Number.isFinite(maxDays) && (!Number.isFinite(dueMs) || Math.floor((refMs - dueMs) / 86_400_000) > maxDays)) return false;
+    return !bucket || classifyInvoiceAgeingBucket(invoice.dueDate, refMs) === bucket;
+  });
+}
+
 /**
  * Always returns ₹ INR amounts (never mixing invoice counts with rupee values)
  * across 'all', '90d', and '30d' windows.
@@ -93,12 +108,9 @@ export function buildReceivablesAgingBuckets(
   window: ReceivablesWindow,
   refMs: number = Date.now(),
 ): { buckets: AgingBucketDatum[]; totalInr: number; invoiceCount: number } {
-  const openInvoices = (snapshot.invoices ?? []).filter((inv) => {
-    if (inv.status === 'draft' || inv.status === 'paid' || inv.status === 'void') return false;
-    return parseAmount(inv.balance) > 0.01;
-  });
+  const filtered = filterReceivablesInvoices(snapshot.invoices, window, refMs);
 
-  if (window === 'all' && (snapshot.receivables?.length ?? 0) > 0 && openInvoices.length === 0) {
+  if (window === 'all' && (snapshot.receivables?.length ?? 0) > 0 && filtered.length === 0) {
     const fallback = snapshot.receivables.map((row, idx) => ({
       name: row.name,
       value: Math.max(0, Number(row.value) || 0),
@@ -113,15 +125,6 @@ export function buildReceivablesAgingBuckets(
   }
 
   const colorMap = new Map((snapshot.receivables ?? []).map((r) => [r.name, r.color]));
-  const maxDays = window === '30d' ? 30 : window === '90d' ? 90 : Number.POSITIVE_INFINITY;
-
-  const filtered = openInvoices.filter((inv) => {
-    if (!Number.isFinite(maxDays)) return true;
-    const parsed = new Date(inv.dueDate).getTime();
-    if (Number.isNaN(parsed)) return true;
-    const daysPastDue = Math.floor((refMs - parsed) / 86_400_000);
-    return daysPastDue <= maxDays;
-  });
 
   // For 'all' when snapshot.receivables has org-wide Zoho ageing totals larger than loaded page, keep those totals if present
   if (window === 'all' && (snapshot.receivables?.length ?? 0) > 0) {
