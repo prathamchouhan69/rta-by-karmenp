@@ -847,7 +847,16 @@ async function main() {
   app.use('/v1', v1ControlCenter);
   app.use('/api/business-os/v1', v1ControlCenter);
   app.use('/api', gatewayHandler);
-  app.use('/flux', gatewayHandler);
+  app.use('/flux', (req, res, next) => {
+    // Browser deep links share this prefix with the Flux API. Only explicit
+    // HTML GET/HEAD for known UI routes belongs to the frontend.
+    const isPage = /^\/(?:(?:copilot|chat)\/?)?$/.test(req.path);
+    if (isPage && /^(GET|HEAD)$/.test(req.method) && /\btext\/html\b/i.test(req.get('accept') ?? '')) {
+      res.vary('Accept');
+      return next();
+    }
+    return gatewayHandler(req, res);
+  });
   app.get('/readyz', gatewayHandler);
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (frontendMiddleware) {

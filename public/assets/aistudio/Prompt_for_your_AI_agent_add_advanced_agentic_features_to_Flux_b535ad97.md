@@ -1,6 +1,6 @@
 # Prompt for your AI agent: add advanced agentic features to Flux
 
-For RTA by KARM · Karm Enterprises · prepared 10 November 2026
+For ṚTA by KARM · Karm Enterprises · prepared 10 November 2026
 
 **How to use this:** paste the whole document into your AI coding agent as one message (or save it in the project folder as `FLUX_AGENTIC_FEATURES.md` and tell the agent to follow it). It is long on purpose: every feature lists its trigger, data, steps, approvals, safety rules, screens and tests, so the agent does not have to guess.
 
@@ -8,7 +8,7 @@ For RTA by KARM · Karm Enterprises · prepared 10 November 2026
 
 ## 1. Your role and mission
 
-You are the lead engineer for **Flux**, the single built-in AI agent of RTA by KARM. Your mission: add the advanced agentic features in sections 5 and 6, in the order in section 8, without ever breaking the rules in section 3. Work in small phases. After every phase run the tests and the scan, show the real output, and stop for review. Never say something works unless you ran it.
+You are the lead engineer for **Flux**, the single built-in AI agent of ṚTA by KARM. Your mission: add the advanced agentic features in sections 5 and 6, in the order in section 8, without ever breaking the rules in section 3. Work in small phases. After every phase run the tests and the scan, show the real output, and stop for review. Never say something works unless you ran it.
 
 Flux means flow: money flow, data flow, customer flow, document flow, sync flow and business flow.
 
@@ -40,7 +40,7 @@ If a feature seems to need breaking one of these, stop and ask the owner. Do not
 8. **Auditable.** Every AI action, tool call, policy decision, proposal and approval writes an audit entry (who, what evidence, which model, what was approved). The chain must keep verifying.
 9. **Fail visibly.** If a source is down or a step fails, say exactly what could not be verified. Never fill the gap with a guess.
 10. **One agent only.** Flux is the single AI agent. All new agents are internal modules behind Flux, each with a contract, tool allow-list, budget and autonomy level in the agent registry.
-11. **Brand.** Use the existing RTA by KARM logo, colours and document templates. Do not redraw the logo or invent a new document identity.
+11. **Brand.** Use the existing ṚTA by KARM logo, colours and document templates. Do not redraw the logo or invent a new document identity.
 12. **Quality.** No placeholder code, no monolithic files (stay under 300 lines per file), no fake numbers on real screens (any mock data is clearly marked MOCK), mobile-first, accessible (keyboard, screen reader, contrast, reduced motion), dark and light mode.
 13. Every new feature ships **behind a feature flag, off by default**, with a kill switch.
 
@@ -511,7 +511,7 @@ These are the agents that make Flux useful for a construction-materials and tran
 - **Language and numbers:** English and Hindi toggle on every screen. Use a single display function for ₹ with Indian grouping. It is for display only and never used inside a calculation.
 - **Mobile first:** one-handed use, 44-pixel tap targets, no horizontal scrolling, long text wraps, tables become cards on small screens.
 - **Accessibility:** keyboard operable, focus trapped inside sheets, labelled controls, contrast of at least 4.5 to 1 for text and 3 to 1 for controls, reduced motion respected.
-- **Real workflows only:** every chart or visual must be driven by real data inside a real workflow, with a title, source, time range, units and empty, loading and error states. Use the existing RTA by KARM design language and dashboard styling.
+- **Real workflows only:** every chart or visual must be driven by real data inside a real workflow, with a title, source, time range, units and empty, loading and error states. Use the existing ṚTA by KARM design language and dashboard styling.
 - **Notifications:** per-category preferences, quiet hours, a daily cap with a digest, and a snooze on every alert.
 
 ---

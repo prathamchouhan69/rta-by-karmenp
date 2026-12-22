@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect } from 'react';
-import { AppProvider, useApp } from './context/AppContext';
+import { AppProvider } from './context/AppContext';
 import { AuthProvider, useAuth } from './app/auth';
 import { RouterProvider, useRouter } from './app/router';
 import { WorkspaceProvider } from './app/workspace';
@@ -12,6 +12,7 @@ import { AmbientCanvas } from './world/AmbientCanvas';
 import { InstallCoach } from './app/components/InstallCoach';
 import { SwUpdateToast } from './app/components/SwUpdateToast';
 import { KarmParticleLoader } from './motion/KarmParticleLoader';
+import { hasUnsavedInput } from './lib/reload-safety';
 
 const CHUNK_RELOAD_KEY = 'karm_chunk_reload_ts';
 
@@ -34,7 +35,7 @@ function lazyWithRetry<T extends React.ComponentType<Record<string, never>>>(
         } catch (secondErr) {
           try {
             const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
-            if (Date.now() - lastReload > 15_000) {
+            if (navigator.onLine && !hasUnsavedInput() && Date.now() - lastReload > 30_000) {
               sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
               window.location.reload();
               return await new Promise<{ default: T }>(() => {});
@@ -74,12 +75,10 @@ const SettingsScreen = lazyWithRetry(() => import('./app/screens/Settings').then
 const WebVitalsScreen = lazyWithRetry(() => import('./app/screens/WebVitals').then((mod) => ({ default: mod.WebVitalsScreen })));
 
 const BootSplash: React.FC = () => {
-  const { themeMode } = useApp();
-  const studio = themeMode === 'studio' || themeMode === 'day';
   return (
     <div
       className="relative flex min-h-screen items-center justify-center overflow-hidden px-6"
-      style={{ background: studio ? '#f2f5fa' : '#0c1018', color: studio ? '#0f172a' : '#eef3fc' }}
+      style={{ background: 'var(--k-bg)', color: 'var(--k-t1)' }}
       role="status"
       aria-live="polite"
       aria-label="Opening the ṚTA by KARM workspace"

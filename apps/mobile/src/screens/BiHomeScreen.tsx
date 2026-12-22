@@ -124,7 +124,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
         refreshControl={<RefreshControl refreshing={syncing} onRefresh={onSyncNow} tintColor={palette.cyan} />}
       >
         <ScreenHeader
-          eyebrow="Ṛta by KARM · Command Deck"
+          eyebrow="ṚTA by KARM · Command Deck"
           titlePrefix="Good day,"
           titleAccent={data.operatorName}
           subtitle={`${data.businessName} · ${palette.label} theme`}

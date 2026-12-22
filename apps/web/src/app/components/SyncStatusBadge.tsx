@@ -98,9 +98,10 @@ export const SyncStatusBadge: React.FC = () => {
   const lang: 'en' | 'hi' = locale === 'hi' ? 'hi' : 'en';
 
   useEffect(() => {
+    if (!isForeground) return;
     const t = window.setInterval(() => setAgeTick((n) => n + 1), 5_000);
     return () => window.clearInterval(t);
-  }, []);
+  }, [isForeground]);
   void ageTick;
   const ageStamp = formatAgeLabel(liveChannel.lastEventAtMs, liveChannel.clockOffsetMs, lang);
 
@@ -374,7 +375,7 @@ export const SyncStatusBadge: React.FC = () => {
               }
             : health.state === 'checking' && liveChannel.status === 'connecting'
               ? { label: lang === 'hi' ? 'जाँच' : 'Syncing', color: 'var(--k-t2)', soft: 'var(--k-inset)', pulse: !reducedMotion }
-              : { label: lang === 'hi' ? 'लाइव' : 'Live', color: 'var(--k-cyan)', soft: 'var(--k-cyan-soft)', pulse: !reducedMotion };
+              : { label: lang === 'hi' ? 'लाइव' : 'Live', color: 'var(--k-cyan)', soft: 'var(--k-cyan-soft)', pulse: false };
 
   const StatusIcon = !isOnline
     ? WifiOff
@@ -415,14 +416,14 @@ export const SyncStatusBadge: React.FC = () => {
         }}
       >
         <span
-          className={cx('k-dot shrink-0', visual.pulse && 'k-dot-pulse')}
+          className={cx('k-dot shrink-0', visual.pulse && isForeground && 'k-dot-pulse')}
           style={{ color: visual.color }}
           aria-hidden="true"
         />
         <StatusIcon
           size={12}
           strokeWidth={2.2}
-          className={cx('hidden shrink-0 sm:block', isBusy && !reducedMotion && 'k-spin')}
+          className={cx('hidden shrink-0 sm:block', isForeground && isBusy && !reducedMotion && 'k-spin')}
           aria-hidden="true"
         />
         <span

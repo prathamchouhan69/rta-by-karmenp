@@ -105,12 +105,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeMode);
     const metaTags = document.querySelectorAll('meta[name="theme-color"]');
-    const nextColor =
-      themeMode === 'studio' || themeMode === 'day'
-        ? '#f2f5fa'
-        : themeMode === 'classic'
-          ? '#0a0906'
-          : '#0c1018';
+    const nextColor = getComputedStyle(document.documentElement).getPropertyValue('--k-bg').trim();
+    if (!nextColor) return;
     metaTags.forEach((tag) => {
       tag.setAttribute('content', nextColor);
     });

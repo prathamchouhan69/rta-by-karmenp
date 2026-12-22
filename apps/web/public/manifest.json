@@ -1,15 +1,15 @@
 {
   "id": "/today?source=pwa",
   "name": "ṚTA by KARM",
-  "short_name": "ṚTA KARM",
+  "short_name": "ṚTA by KARM",
   "description": "Living Business Operating System & Zoho Books Console for Indian Industrial and Construction Enterprises",
   "lang": "en-IN",
   "start_url": "/today?source=pwa",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "window-controls-overlay"],
-  "background_color": "#0c1018",
-  "theme_color": "#0c1018",
+  "background_color": "#11132a",
+  "theme_color": "#11132a",
   "orientation": "any",
   "icons": [
     {

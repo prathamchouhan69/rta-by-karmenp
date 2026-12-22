@@ -51,6 +51,8 @@ export const PinLockScreen: React.FC<{
           backgroundColor: palette.bg,
           paddingTop: Math.max(40, insets.top + 24),
           paddingBottom: Math.max(32, insets.bottom + 16),
+          paddingLeft: Math.max(24, insets.left),
+          paddingRight: Math.max(24, insets.right),
         },
       ]}
     >
@@ -58,7 +60,7 @@ export const PinLockScreen: React.FC<{
         <View style={[styles.lockCircle, { backgroundColor: palette.cyanSoft, borderColor: palette.cyan }]}>
           <Ionicons name="lock-closed" size={26} color={palette.cyan} />
         </View>
-        <Text style={[styles.eyebrow, { color: palette.cyan }]}>ṚTA BY KARM · PRIVACY LOCK</Text>
+        <Text style={[styles.eyebrow, { color: palette.cyan, textTransform: 'none' }]}>ṚTA by KARM · Privacy lock</Text>
         <Text style={[styles.title, { color: palette.textPrimary }]}>
           Enter your <Text style={MOBILE_TYPOGRAPHY.editorialAccent}>PIN</Text>
         </Text>

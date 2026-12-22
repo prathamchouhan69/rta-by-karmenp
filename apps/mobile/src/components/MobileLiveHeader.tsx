@@ -27,8 +27,7 @@ interface MobileLiveHeaderProps {
 }
 
 /**
- * Single-line Expo Go header positioned cleanly inside the iPhone 16 Pro
- * Dynamic Island safe area. Holds: Brand · Flux (tap or long-press for scan
+ * In-app header below the system safe area. Holds: Brand · Flux (tap or long-press for scan
  * readout) · Single LiveStatus pill · Notifications · optional Lock icon.
  */
 export const MobileLiveHeader: React.FC<MobileLiveHeaderProps> = ({
@@ -48,9 +47,10 @@ export const MobileLiveHeader: React.FC<MobileLiveHeaderProps> = ({
   const [, setAgeTick] = useState(0);
 
   useEffect(() => {
+    if (live.status === 'paused') return;
     const id = setInterval(() => setAgeTick((n) => n + 1), 10_000);
     return () => clearInterval(id);
-  }, []);
+  }, [live.status]);
 
   const isDegraded = live.status === 'degraded' || live.ladderLevel >= 1;
   const statusColor =
@@ -97,8 +97,8 @@ export const MobileLiveHeader: React.FC<MobileLiveHeaderProps> = ({
         ]}
       >
         <View style={styles.row}>
-          <Text style={[styles.brand, { color: palette.textPrimary }]} numberOfLines={1}>
-            ṚTA <Text style={{ color: palette.cyan }}>OS</Text>
+          <Text accessibilityLabel="ṚTA by KARM" style={[styles.brand, { color: palette.textPrimary }]}>
+            ṚTA by KARM
           </Text>
 
           <View style={styles.right}>
@@ -273,6 +273,7 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
@@ -284,11 +285,13 @@ const styles = StyleSheet.create({
   },
   right: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    flexShrink: 1,
     alignItems: 'center',
     gap: 7,
   },
   fluxBtn: {
-    height: 32,
+    minHeight: 44,
     borderRadius: 16,
     borderWidth: 1,
     paddingHorizontal: 10,
@@ -303,7 +306,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.9,
   },
   statusPill: {
-    height: 32,
+    minHeight: 44,
     borderRadius: 16,
     borderWidth: 1,
     paddingHorizontal: 10,
@@ -318,13 +321,13 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontFamily: MONO_FONT,
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.8,
   },
   iconBtn: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
     borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',

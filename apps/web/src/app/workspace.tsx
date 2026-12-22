@@ -686,7 +686,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [snapshot.operator],
   );
 
-  const refresh = useCallback(async () => {
+  const refreshWorkspace = useCallback(async () => {
     if (status !== 'authenticated') return;
     if (mode === 'demo') {
       setLoading(true);
@@ -861,6 +861,35 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setLoading(false);
     }
   }, [authMethod, hydrateFromPostgres, mode, notify, organization?.name, status]);
+
+  const inFlightRefresh = useRef<{ source: string; work: Promise<void> } | null>(null);
+  const lastRefreshAt = useRef(0);
+  const refresh = useCallback(() => {
+    const source = `${status}:${mode}:${authMethod}`;
+    if (inFlightRefresh.current?.source === source) return inFlightRefresh.current.work;
+    lastRefreshAt.current = Date.now();
+    const work = refreshWorkspace().finally(() => {
+      if (inFlightRefresh.current?.work === work) inFlightRefresh.current = null;
+    });
+    inFlightRefresh.current = { source, work };
+    return work;
+  }, [authMethod, mode, refreshWorkspace, status]);
+
+  useEffect(() => {
+    if (status !== 'authenticated' || mode === 'demo') return;
+    const onForeground = () => {
+      if (!document.hidden && navigator.onLine && Date.now() - lastRefreshAt.current > 60_000) void refresh();
+    };
+    const onReconnect = () => {
+      if (!document.hidden) void refresh();
+    };
+    document.addEventListener('visibilitychange', onForeground);
+    window.addEventListener('online', onReconnect);
+    return () => {
+      document.removeEventListener('visibilitychange', onForeground);
+      window.removeEventListener('online', onReconnect);
+    };
+  }, [mode, refresh, status]);
 
   useEffect(() => {
     if (status === 'authenticated') void refresh();

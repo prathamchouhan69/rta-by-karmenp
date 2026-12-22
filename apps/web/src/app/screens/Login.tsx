@@ -19,10 +19,12 @@ import { cx } from '../format';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { KarmLogoParticle } from '../components/KarmLogoParticle';
 import { ZohoKeySignInForm } from '../components/ZohoKeySignInForm';
+import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 
 export const LoginScreen: React.FC = () => {
   const { login, loginWithZohoKeys, loginWithGoogle, enterDemo, error, busy, clearError } = useAuth();
   const { navigate } = useRouter();
+  const { isOnline } = useNetworkStatus();
   const { themeMode, setThemeMode, reducedMotion } = useApp();
   const studio = themeMode === 'studio' || themeMode === 'day';
   const [authTab, setAuthTab] = useState<'code' | 'zoho'>('code');
@@ -57,25 +59,22 @@ export const LoginScreen: React.FC = () => {
 
   return (
     <div
-      className={cx(
-        'relative min-h-screen w-full overflow-hidden',
-        studio ? 'bg-[#f2f5fa] text-[#0f172a]' : 'bg-[#0c1018] text-[#eef3fc]',
-      )}
+      className="relative min-h-[100dvh] w-full overflow-hidden bg-[var(--k-bg)] text-[var(--k-t1)]"
       data-login-theme={studio ? 'studio' : 'signal'}
     >
       {/* atmospheric field */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <div
           className="k-orb left-[-12%] top-[-16%] h-[540px] w-[540px]"
-          style={{ background: studio ? 'rgba(92,46,214,0.14)' : 'rgba(110, 76, 224,0.24)' }}
+          style={{ background: 'var(--k-atmo-violet)' }}
         />
         <div
           className="k-orb right-[22%] top-[24%] h-[420px] w-[420px]"
-          style={{ background: studio ? 'rgba(40,69,184,0.12)' : 'rgba(61,91,224,0.22)' }}
+          style={{ background: 'var(--k-atmo-indigo)' }}
         />
         <div
           className="k-orb bottom-[-20%] left-[24%] h-[520px] w-[520px]"
-          style={{ background: studio ? 'rgba(22,18,51,0.05)' : 'rgba(56, 204, 220,0.1)' }}
+          style={{ background: 'var(--k-atmo-cyan)' }}
         />
         <div
           className="absolute left-1/2 top-1/2 h-[76vw] max-h-[1100px] w-[76vw] max-w-[1100px] -translate-x-1/2 -translate-y-1/2 rounded-full border opacity-40"
@@ -94,7 +93,7 @@ export const LoginScreen: React.FC = () => {
 
       <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1680px] flex-col">
         {/* top bar */}
-        <header className="flex items-center justify-between px-5 py-5 md:px-10 md:py-7">
+        <header className="flex flex-wrap items-center justify-between gap-3 pb-5 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pt-[max(1.25rem,env(safe-area-inset-top))] md:px-10 md:py-7">
           <div className="flex items-center gap-3">
             <div
               className={cx(
@@ -126,7 +125,7 @@ export const LoginScreen: React.FC = () => {
               onClick={() => setTheme('signal')}
               className={cx(
                 'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-semibold tracking-[-0.008em] transition-[transform,opacity,background-color,border-color,color,box-shadow]',
-                !studio ? 'bg-gradient-to-r from-[#42d4e2] to-[#25b0c2] text-[#05141a] font-bold' : 'text-[#526079] hover:text-[#0f172a]',
+                !studio ? 'bg-[var(--k-btn-primary-to)] text-[var(--k-btn-primary-fg)] font-bold' : 'text-[var(--k-t2)] hover:text-[var(--k-t1)]',
               )}
             >
               <Signal size={12} />
@@ -136,7 +135,7 @@ export const LoginScreen: React.FC = () => {
               onClick={() => setTheme('studio')}
               className={cx(
                 'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-semibold tracking-[-0.008em] transition-[transform,opacity,background-color,border-color,color,box-shadow]',
-                studio ? 'bg-[#5a42c4] text-[#ffffff]' : 'text-[#7e8ca6] hover:text-[#eef3fc]',
+                studio ? 'bg-[var(--k-btn-primary-to)] text-[var(--k-btn-primary-fg)]' : 'text-[var(--k-t2)] hover:text-[var(--k-t1)]',
               )}
             >
               <Palette size={12} />
@@ -236,33 +235,30 @@ export const LoginScreen: React.FC = () => {
 
           {/* Auth panel */}
           <section
-            className={cx(
-              'relative flex items-center justify-center border-t px-5 py-10 lg:border-l lg:border-t-0 lg:px-10',
-              studio ? 'border-[#0f172a]/10 bg-[#ffffff]/76' : 'border-white/10 bg-[#090a0f]/74',
-            )}
+            className="relative flex items-center justify-center border-t border-[var(--k-line)] bg-[var(--k-panel)] px-5 py-10 lg:border-l lg:border-t-0 lg:px-10"
           >
             <div className="w-full max-w-[430px]">
               <div className="mb-7 flex items-center justify-between">
                 <div>
-                  <div className={cx('k-mono text-[10.5px] font-semibold uppercase tracking-[0.18em]', studio ? 'text-[#5a42c4]' : 'text-[#9d86f5]')}>
+                  <div className="k-mono text-sm font-semibold uppercase tracking-[0.18em] text-[var(--k-violet)]">
                     Secure workspace
                   </div>
-                  <h2 className={cx('font-display mt-2 text-[33px] sm:text-[36px] font-extrabold leading-[1.05] tracking-[-0.036em]', studio ? 'text-[#0f172a]' : 'text-[#eef3fc]')}>
+                  <h2 className="font-display mt-2 text-[33px] font-extrabold leading-[1.05] tracking-[-0.036em] text-[var(--k-t1)] sm:text-[36px]">
                     {studio ? 'Enter the studio' : 'Welcome back'}
                   </h2>
                 </div>
                 <div
                   className={cx(
                     'flex h-11 w-11 items-center justify-center rounded-full border',
-                    studio ? 'border-[#5a42c4]/24 bg-[#5a42c4]/10 text-[#5a42c4]' : 'border-[#9d86f5]/30 bg-[#6e4ce0]/18 text-[#9d86f5]',
+                    'border-[var(--k-line-strong)] bg-[var(--k-violet-soft)] text-[var(--k-violet)]',
                   )}
                 >
                   <LockKeyhole size={17} />
                 </div>
               </div>
 
-              <p className={cx('text-[13.5px] leading-[1.65]', studio ? 'text-[#3d4554]' : 'text-[#b7c0cf]')}>
-                {authTab === 'zoho'
+              <p className="text-sm leading-relaxed text-[var(--k-t2)]">
+                {!isOnline ? 'You’re offline. Sign-in needs a connection. You can still open the demo workspace on this device.' : authTab === 'zoho'
                   ? 'Sign in directly with your Zoho Books API keys to verify your organization and unlock the live ledger immediately.'
                   : 'Use the owner setup code supplied by your organisation, or switch to Zoho keys to connect your live books.'}
               </p>
@@ -272,7 +268,7 @@ export const LoginScreen: React.FC = () => {
                 aria-label="Sign-in method"
                 className={cx(
                   'mt-5 grid grid-cols-2 gap-1 rounded-[12px] border p-1',
-                  studio ? 'border-[#0f172a]/12 bg-[#f2f5fa]/85' : 'border-white/12 bg-[#0c1018]/75',
+                  'border-[var(--k-line)] bg-[var(--k-inset)]',
                 )}
               >
                 <button
@@ -284,14 +280,10 @@ export const LoginScreen: React.FC = () => {
                     if (error) clearError();
                   }}
                   className={cx(
-                    'flex min-h-[36px] items-center justify-center gap-1.5 rounded-[9px] text-[12px] font-semibold transition-[transform,opacity,background-color,border-color,color,box-shadow]',
+                    'flex min-h-11 items-center justify-center gap-1.5 rounded-[9px] text-sm font-semibold transition-colors',
                     authTab === 'code'
-                      ? studio
-                        ? 'bg-[#ffffff] text-[#0f172a] shadow-sm'
-                        : 'bg-[#171c2c] text-[#eef3fc] shadow-sm ring-1 ring-white/12'
-                      : studio
-                        ? 'text-[#526079] hover:text-[#0f172a]'
-                        : 'text-[#7e8ca6] hover:text-[#eef3fc]',
+                      ? 'bg-[var(--k-raised)] text-[var(--k-t1)] ring-1 ring-[var(--k-line-strong)]'
+                      : 'text-[var(--k-t2)] hover:text-[var(--k-t1)]',
                   )}
                 >
                   <LockKeyhole size={13} />
@@ -307,14 +299,10 @@ export const LoginScreen: React.FC = () => {
                     if (error) clearError();
                   }}
                   className={cx(
-                    'flex min-h-[36px] items-center justify-center gap-1.5 rounded-[9px] text-[12px] font-semibold transition-[transform,opacity,background-color,border-color,color,box-shadow]',
+                    'flex min-h-11 items-center justify-center gap-1.5 rounded-[9px] text-sm font-semibold transition-colors',
                     authTab === 'zoho'
-                      ? studio
-                        ? 'bg-[#ffffff] text-[#0d7c8f] shadow-sm'
-                        : 'bg-[#171c2c] text-[#38ccdc] shadow-sm ring-1 ring-[#38ccdc]/30'
-                      : studio
-                        ? 'text-[#526079] hover:text-[#0f172a]'
-                        : 'text-[#7e8ca6] hover:text-[#eef3fc]',
+                      ? 'bg-[var(--k-raised)] text-[var(--k-cyan)] ring-1 ring-[var(--k-line-strong)]'
+                      : 'text-[var(--k-t2)] hover:text-[var(--k-t1)]',
                   )}
                 >
                   <KeyRound size={13} />
@@ -335,7 +323,7 @@ export const LoginScreen: React.FC = () => {
               ) : (
                 <form onSubmit={submit} className="mt-5 space-y-4">
                   <div>
-                    <label htmlFor="workspace-code" className={cx('mb-2 block text-[12.5px] font-semibold tracking-[-0.005em]', studio ? 'text-[#334155]' : 'text-[#b8c4d9]')}>
+                    <label htmlFor="workspace-code" className="mb-2 block text-sm font-semibold tracking-[-0.005em] text-[var(--k-t2)]">
                       Workspace setup code
                     </label>
                     <div className="relative">
@@ -351,9 +339,7 @@ export const LoginScreen: React.FC = () => {
                         placeholder="Enter secure code"
                         className={cx(
                           'h-[52px] w-full rounded-[13px] border bg-transparent px-4 pr-12 text-[14px] outline-none transition-[transform,opacity,background-color,border-color,color,box-shadow]',
-                          studio
-                            ? 'border-[#0f172a]/16 bg-[#ffffff] text-[#0f172a] placeholder:text-[#7b76a1] focus:border-[#5a42c4]/65 focus:ring-4 focus:ring-[#5a42c4]/12'
-                            : 'border-white/15 bg-[#0c1018]/78 text-[#eef3fc] placeholder:text-[#5f6d87] focus:border-[#38ccdc]/70 focus:ring-4 focus:ring-[#6e4ce0]/18',
+                          'border-[var(--k-line-strong)] bg-[var(--k-inset)] text-[var(--k-t1)] placeholder:text-[var(--k-t3)] focus:border-[var(--k-cyan)] focus:ring-4 focus:ring-[var(--k-cyan-soft)]',
                         )}
                         aria-invalid={Boolean(error)}
                         aria-describedby={error ? 'login-error' : undefined}
@@ -374,8 +360,7 @@ export const LoginScreen: React.FC = () => {
                       id="login-error"
                       role="alert"
                       className={cx(
-                        'rounded-xl border px-3.5 py-2.5 text-[12.5px] font-medium leading-[1.5]',
-                        studio ? 'border-[#b81441]/22 bg-[#b81441]/5 text-[#b81441]' : 'border-[#d9637c]/28 bg-[#d9637c]/10 text-[#d9637c]',
+                        'rounded-xl border border-[var(--k-line-strong)] bg-[var(--k-rose-soft)] px-3.5 py-2.5 text-sm font-medium leading-[1.5] text-[var(--k-rose)]',
                       )}
                     >
                       {error}
@@ -387,9 +372,7 @@ export const LoginScreen: React.FC = () => {
                     disabled={busy || !code.trim()}
                     className={cx(
                       'flex h-[52px] w-full items-center justify-between rounded-[13px] px-5 text-[13.5px] font-bold tracking-[-0.012em] transition-[transform,opacity,background-color,border-color,color,box-shadow] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40',
-                      studio
-                        ? 'bg-gradient-to-r from-[#0d7c8f] to-[#5a42c4] text-[#ffffff] shadow-[0_10px_28px_rgba(40,69,184,0.24)] hover:from-[#1d338f] hover:to-[#461fb0]'
-                        : 'bg-gradient-to-r from-[#42d4e2] to-[#25b0c2] text-[#05141a] shadow-[0_10px_28px_rgba(47,204,209,0.28)] hover:from-[#5ce0ec] hover:to-[#32c0d2]',
+                      'bg-gradient-to-r from-[var(--k-btn-primary-from)] to-[var(--k-btn-primary-to)] text-[var(--k-btn-primary-fg)] shadow-[var(--k-btn-primary-shadow)] hover:brightness-110',
                     )}
                   >
                     <span>{busy ? 'Verifying workspace…' : 'Enter workspace'}</span>

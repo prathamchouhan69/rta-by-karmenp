@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { cpSync, existsSync } from 'node:fs';
 import { defineConfig, type PluginOption } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -14,6 +15,22 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    {
+      name: 'copy-available-public-assets',
+      apply: 'build',
+      writeBundle({ dir }) {
+        if (!dir) return;
+        // Historical video links point to an author machine. Never replace
+        // their content with unrelated clips or fail to ship the app shell.
+        const publicDir = resolve(__dirname, 'public');
+        const legacyVideoDir = resolve(publicDir, 'references/videos');
+        cpSync(publicDir, dir, {
+          recursive: true,
+          dereference: true,
+          filter: (path) => !path.startsWith(`${legacyVideoDir}/`) || existsSync(path),
+        });
+      },
+    },
     // This plugin supports Vite 5 at runtime, but its hoisted peer resolves to
     // another Vite major in this workspace, with incompatible declaration types.
     VitePWA({
@@ -25,41 +42,24 @@ export default defineConfig({
         enabled: false,
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        navigateFallback: '/offline.html',
-        navigateFallbackDenylist: [/^\/api/, /^\/v1/, /^\/flux/, /^\/health/, /^\/healthz/, /^\/readyz/],
+        globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff2}', 'manifest.json'],
+        // The PDF worker and larger route chunks also belong to the app shell.
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        cleanupOutdatedCaches: true,
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [
+          /^\/(?:api|v1|health|healthz|readyz)(?:\/|$)/,
+          /^\/flux\/(?!(?:copilot|chat)(?:\/|$))/,
+          /\/[^/?]+\.[^/]+$/,
+        ],
         runtimeCaching: [
           {
-            urlPattern: /^\/(?:api|v1|flux|health|healthz|readyz)(?:\/|$)/,
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/(?:api|v1|flux|health|healthz|readyz)(?:\/|$)/.test(url.pathname),
             handler: 'NetworkOnly',
           },
           {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'google-fonts-stylesheets',
-              expiration: {
-                maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365,
-              },
-            },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-webfonts',
-              expiration: {
-                maxEntries: 20,
-                maxAgeSeconds: 60 * 60 * 24 * 365,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
-          {
-            urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/i,
+            urlPattern: ({ url, sameOrigin, request }) =>
+              sameOrigin && request.destination === 'image' && /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/i.test(url.pathname),
             handler: 'CacheFirst',
             options: {
               cacheName: 'karm-static-images',
@@ -92,6 +92,7 @@ export default defineConfig({
     },
   },
   build: {
+    copyPublicDir: false,
     target: 'es2022',
     outDir: 'dist',
     sourcemap: true,
