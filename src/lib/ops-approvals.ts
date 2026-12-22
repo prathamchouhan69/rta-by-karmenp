@@ -69,10 +69,10 @@ export interface ProposeOpsActionInput {
   kind: OpsActionKind;
   title: string;
   summary: string;
-  targetRef?: string;
-  gate?: ApprovalGate;
-  payload?: Record<string, string | number | boolean | null>;
-  proposedBy?: string;
+  targetRef?: string | undefined;
+  gate?: ApprovalGate | undefined;
+  payload?: Record<string, string | number | boolean | null> | undefined;
+  proposedBy?: string | undefined;
 }
 
 export interface ApprovalsSnapshot {

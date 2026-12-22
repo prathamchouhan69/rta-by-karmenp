@@ -434,14 +434,19 @@ export function listProviderCandidateMeta(
   const freeOnly = options?.freeOnly ?? false;
   const out: VaultKeyCandidateMeta[] = [];
 
+  let activeVault: SecretsVault | null = null;
+  const includedVaultIds = new Set<string>();
+
   if (options?.useVault !== false) {
     try {
       const vault = options?.vault ?? getSecretsVault();
       if (!vault.isFailClosed()) {
+        activeVault = vault;
         const secrets = vault.listSecrets({ provider: spec.id });
         for (const s of secrets) {
           if (s.state === 'disabled' || s.state === 'compromised' || s.state === 'expired') continue;
           if (freeOnly && (s.quarantined || s.billingStatus !== 'free')) continue;
+          includedVaultIds.add(s.id);
           out.push({
             source: 'vault',
             id: s.id,
@@ -458,6 +463,10 @@ export function listProviderCandidateMeta(
   const envKeys = getProviderKeys(spec);
   for (let i = 0; i < envKeys.length; i += 1) {
     const val = envKeys[i]!;
+    if (activeVault) {
+      const dup = activeVault.findDuplicateByFingerprint(val);
+      if (dup && includedVaultIds.has(dup.id)) continue;
+    }
     out.push({
       source: 'env',
       id: `env:${spec.id}:${i + 1}`,
@@ -685,7 +694,7 @@ export function getAiFailoverHealth(engine: AiFailoverEngine = failoverEngine) {
 export function resetAiCooldowns(providerId?: string, engine: AiFailoverEngine = failoverEngine) {
   const cleared = engine.resetCooldowns(providerId);
   if (engine === failoverEngine) flushFailoverStateToDisk(engine);
-  return { ok: true, cleared, ...getPublicRoutingSnapshot(engine) };
+  return { ...getPublicRoutingSnapshot(engine), cleared };
 }
 
 export function clearFailoverEvents(engine: AiFailoverEngine = failoverEngine) {

@@ -151,6 +151,7 @@ test('runUnifiedAiCompletion rotates across Gemini key slots on HTTP 429/403 and
           preferredProvider: 'gemini',
           maxAttempts: 1,
           engine,
+          useVault: false,
         });
         assert.ok(result);
         assert.equal(result.provider, 'gemini');
@@ -169,6 +170,7 @@ test('runUnifiedAiCompletion rotates across Gemini key slots on HTTP 429/403 and
           preferredProvider: 'gemini',
           maxAttempts: 1,
           engine,
+          useVault: false,
         });
         assert.ok(second);
         assert.equal(second.keySlot, 3);

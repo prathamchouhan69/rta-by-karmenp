@@ -580,10 +580,10 @@ export class SecretsVault {
   private state: VaultPersistedState;
 
   constructor(options?: {
-    filePath?: string | null;
-    masterKey?: string;
-    now?: () => number;
-    seedEnv?: NodeJS.ProcessEnv;
+    filePath?: string | null | undefined;
+    masterKey?: string | undefined;
+    now?: (() => number) | undefined;
+    seedEnv?: NodeJS.ProcessEnv | undefined;
   }) {
     this.filePath = options?.filePath === undefined ? resolve('.data/vault/secrets-vault.v2.json') : options.filePath;
     this.nowFn = options?.now ?? (() => Date.now());
@@ -792,9 +792,9 @@ export class SecretsVault {
 
   public appendAudit(entry: {
     actor: string;
-    device?: string;
+    device?: string | undefined;
     action: string;
-    secretId?: string | null;
+    secretId?: string | null | undefined;
     result: 'ok' | 'denied' | 'error';
     detail: string;
   }): VaultAuditEntry {
@@ -1083,11 +1083,11 @@ export class SecretsVault {
   }
 
   public listSecrets(filters?: {
-    provider?: string;
-    category?: string;
-    environment?: string;
-    status?: string;
-    q?: string;
+    provider?: string | undefined;
+    category?: string | undefined;
+    environment?: string | undefined;
+    status?: string | undefined;
+    q?: string | undefined;
   }): PublicSecretView[] {
     const q = filters?.q?.trim().toLowerCase() ?? '';
     return Object.values(this.state.secrets)
@@ -1119,22 +1119,22 @@ export class SecretsVault {
   }
 
   public addSecret(input: {
-    id?: string;
+    id?: string | undefined;
     label: string;
     provider: string;
     category: SecretCategory;
-    environment?: SecretEnvironment;
-    kind?: SecretKind;
+    environment?: SecretEnvironment | undefined;
+    kind?: SecretKind | undefined;
     purpose: string;
-    billingStatus?: BillingStatus;
-    rotationIntervalDays?: number;
-    expiresAt?: string | null;
-    tags?: string[];
+    billingStatus?: BillingStatus | undefined;
+    rotationIntervalDays?: number | undefined;
+    expiresAt?: string | null | undefined;
+    tags?: string[] | undefined;
     value: string;
     actor: string;
-    device?: string;
-    ownerWriteConfirmed?: boolean;
-    skipDuplicateCheck?: boolean;
+    device?: string | undefined;
+    ownerWriteConfirmed?: boolean | undefined;
+    skipDuplicateCheck?: boolean | undefined;
   }): { secret: PublicSecretView; duplicateWarning: { id: string; label: string; provider: string } | null } {
     this.assertOpen();
     if (input.category === 'accounting_write' && !input.ownerWriteConfirmed) {
@@ -1204,11 +1204,11 @@ export class SecretsVault {
     input: {
       value: string;
       actor: string;
-      device?: string;
-      activateImmediately?: boolean;
-      canaryWeightPct?: number;
-      dualValidityMinutes?: number;
-      rollbackHours?: number;
+      device?: string | undefined;
+      activateImmediately?: boolean | undefined;
+      canaryWeightPct?: number | undefined;
+      dualValidityMinutes?: number | undefined;
+      rollbackHours?: number | undefined;
     },
   ): PublicSecretView {
     this.assertOpen();
@@ -1632,7 +1632,7 @@ export class SecretsVault {
 
   // Key pools & assignments (Zoho write strictly excluded!)
   public upsertPool(input: {
-    id?: string;
+    id?: string | undefined;
     name: string;
     scope: 'provider' | 'agent' | 'role';
     scopeId: string;
@@ -1643,11 +1643,11 @@ export class SecretsVault {
     for (const m of input.members) {
       const sec = this.state.secrets[m.secretId];
       if (!sec) throw new VaultError('SECRET_NOT_FOUND', `Pool member ${m.secretId} not found.`, 404);
-      if (sec.category === 'accounting_write') {
-        throw new VaultError('ZOHO_WRITE_POOL_FORBIDDEN', 'Zoho Books write credentials can never be placed in a key pool.', 403);
-      }
       if (input.scope === 'agent' && sec.category === 'accounting_write') {
         throw new VaultError('ZOHO_WRITE_FORBIDDEN_FOR_AGENT', 'Agents cannot hold Zoho write credentials.', 403);
+      }
+      if (sec.category === 'accounting_write') {
+        throw new VaultError('ZOHO_WRITE_POOL_FORBIDDEN', 'Zoho Books write credentials can never be placed in a key pool.', 403);
       }
     }
     const id = input.id?.trim() || `pool_${randomUUID().slice(0, 8)}`;

@@ -1315,8 +1315,8 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
 
     if (!verification.connected || !verification.organizationMatched) {
       res.status(400).json({
-        ok: false,
         ...verification,
+        ok: false,
       });
       return;
     }
