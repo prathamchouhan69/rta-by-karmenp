@@ -800,7 +800,7 @@ export const ZohoParityScreen: React.FC = () => {
                     {opt.label}
                   </button>
                 ))}
-                <Chip tone="sage" dot>Per-entry override ON</Chip>
+                <Chip tone="cyan" dot>Per-entry override ON</Chip>
               </div>
             </Panel>
             <GenericParityCrudSection
@@ -1220,7 +1220,7 @@ export const ZohoParityScreen: React.FC = () => {
                 type="button"
                 onClick={() => setActiveMod(m.key)}
                 className={cx(
-                  'rounded-2xl border p-3 text-left transition-all',
+                  'rounded-2xl border p-3 text-left transition-[transform,opacity,background-color,border-color,color,box-shadow]',
                   activeMod === m.key
                     ? 'border-[var(--k-cyan)] bg-[var(--k-cyan-soft)]/50'
                     : 'border-[var(--k-line)] bg-[var(--k-panel-solid)] hover:border-[var(--k-line-strong)]',

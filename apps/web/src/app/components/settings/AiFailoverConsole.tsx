@@ -5,8 +5,11 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronUp,
+  Download,
   ExternalLink,
   FlaskConical,
+  PauseCircle,
+  PlayCircle,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
@@ -28,6 +31,16 @@ export interface FailoverPolicy {
   circuitBreakerOpenSec: number;
   allowStaleKeyFallback: boolean;
   hedgeTimeoutMs: number;
+  proactiveRotateThresholdPct?: number;
+}
+
+export interface RateLimitQuotaSnapshot {
+  remainingRequests: number | null;
+  limitRequests: number | null;
+  remainingTokens: number | null;
+  limitTokens: number | null;
+  resetAtMs: number | null;
+  updatedAtMs: number;
 }
 
 export interface KeySlotTelemetry {
@@ -43,12 +56,14 @@ export interface KeySlotTelemetry {
   errors: number;
   emaLatencyMs: number | null;
   lastUsedAt: number | null;
+  rateLimit?: RateLimitQuotaSnapshot | null;
 }
 
 export interface ProviderFailoverSnapshot {
   providerId: string;
   circuitState: 'closed' | 'open' | 'half-open';
   circuitOpenUntil: number;
+  drained?: boolean;
   consecutiveProviderFailures: number;
   requests: number;
   successes: number;
@@ -137,7 +152,20 @@ const DEFAULT_POLICY: FailoverPolicy = {
   circuitBreakerOpenSec: 90,
   allowStaleKeyFallback: true,
   hedgeTimeoutMs: 0,
+  proactiveRotateThresholdPct: 5,
 };
+
+function formatQuotaLabel(quota: RateLimitQuotaSnapshot | null | undefined): string | null {
+  if (!quota) return null;
+  if (quota.remainingRequests !== null && quota.limitRequests !== null) {
+    return `${quota.remainingRequests}/${quota.limitRequests} req`;
+  }
+  if (quota.remainingTokens !== null) {
+    const k = quota.remainingTokens >= 1000 ? `${(quota.remainingTokens / 1000).toFixed(quota.remainingTokens >= 10000 ? 0 : 1)}k` : `${quota.remainingTokens}`;
+    return `${k} tok`;
+  }
+  return null;
+}
 
 function formatRemaining(untilMs: number, nowMs: number): string {
   const sec = Math.max(0, Math.ceil((untilMs - nowMs) / 1000));
@@ -170,6 +198,8 @@ export const AiFailoverConsole: React.FC<{
   onSimulateFailover: (providerId?: string) => Promise<void>;
   onClearEvents: () => Promise<void>;
   onRefreshHealth: () => Promise<void>;
+  onDrainProvider?: (providerId: string, drained: boolean) => Promise<void>;
+  onExportReport?: () => Promise<void>;
 }> = ({
   routing,
   savingRouting,
@@ -181,11 +211,14 @@ export const AiFailoverConsole: React.FC<{
   onSimulateFailover,
   onClearEvents,
   onRefreshHealth,
+  onDrainProvider,
+  onExportReport,
 }) => {
   const policy = routing.policy ?? DEFAULT_POLICY;
   const [showPolicy, setShowPolicy] = useState(false);
   const [simulating, setSimulating] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [drainingId, setDrainingId] = useState<string | null>(null);
   const [draftPolicy, setDraftPolicy] = useState<FailoverPolicy>(policy);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -198,6 +231,7 @@ export const AiFailoverConsole: React.FC<{
       circuitBreakerOpenSec: policy.circuitBreakerOpenSec,
       allowStaleKeyFallback: policy.allowStaleKeyFallback,
       hedgeTimeoutMs: policy.hedgeTimeoutMs,
+      proactiveRotateThresholdPct: policy.proactiveRotateThresholdPct ?? 5,
     });
   }, [
     policy.rotationStrategy,
@@ -207,6 +241,7 @@ export const AiFailoverConsole: React.FC<{
     policy.circuitBreakerOpenSec,
     policy.allowStaleKeyFallback,
     policy.hedgeTimeoutMs,
+    policy.proactiveRotateThresholdPct,
   ]);
 
   const configuredProviders = useMemo(
@@ -282,6 +317,16 @@ export const AiFailoverConsole: React.FC<{
     }
   };
 
+  const handleDrain = async (providerId: string, nextDrained: boolean) => {
+    if (!onDrainProvider) return;
+    setDrainingId(providerId);
+    try {
+      await onDrainProvider(providerId, nextDrained);
+    } finally {
+      setDrainingId(null);
+    }
+  };
+
   const handleSavePolicy = async () => {
     await onUpdateRouting({
       defaultCooldownSec: draftPolicy.defaultCooldownSec,
@@ -290,6 +335,7 @@ export const AiFailoverConsole: React.FC<{
       circuitBreakerOpenSec: draftPolicy.circuitBreakerOpenSec,
       allowStaleKeyFallback: draftPolicy.allowStaleKeyFallback,
       hedgeTimeoutMs: draftPolicy.hedgeTimeoutMs,
+      proactiveRotateThresholdPct: draftPolicy.proactiveRotateThresholdPct ?? 5,
     });
   };
 
@@ -394,7 +440,7 @@ export const AiFailoverConsole: React.FC<{
                     'rounded-lg border px-2.5 py-1.5 text-[11.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
                     active
                       ? 'border-[var(--k-cyan)] text-[var(--k-t1)]'
-                      : 'border-[var(--k-line)] bg-[var(--k-surface)] text-[var(--k-t2)] hover:text-[var(--k-t1)]',
+                      : 'border-[var(--k-line)] bg-[var(--k-panel-solid)] text-[var(--k-t2)] hover:text-[var(--k-t1)]',
                   )}
                   style={
                     active
@@ -421,7 +467,7 @@ export const AiFailoverConsole: React.FC<{
 
         {showPolicy ? (
           <div className="mt-3.5 space-y-3 border-t border-[var(--k-line)] pt-3.5">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <label className="space-y-1 text-[11px] text-[var(--k-t2)]">
                 <span className="font-semibold text-[var(--k-t1)]">Default cooldown (s)</span>
                 <input
@@ -488,6 +534,22 @@ export const AiFailoverConsole: React.FC<{
                   className="k-input w-full"
                 />
               </label>
+              <label className="space-y-1 text-[11px] text-[var(--k-t2)]">
+                <span className="font-semibold text-[var(--k-t1)]">Pre-rotate quota (%, 0=off)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  value={draftPolicy.proactiveRotateThresholdPct ?? 5}
+                  onChange={(e) =>
+                    setDraftPolicy((d) => ({
+                      ...d,
+                      proactiveRotateThresholdPct: Math.min(50, Math.max(0, Number(e.target.value) || 0)),
+                    }))
+                  }
+                  className="k-input w-full"
+                />
+              </label>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 text-[11.5px] text-[var(--k-t2)]">
@@ -529,7 +591,9 @@ export const AiFailoverConsole: React.FC<{
                     {p.costTier}
                   </Chip>
                   <Chip tone="neutral">{slotCount} key slot{slotCount === 1 ? '' : 's'}</Chip>
-                  {circuitOpen ? (
+                  {f?.drained ? (
+                    <Chip tone="amber">DRAINED</Chip>
+                  ) : circuitOpen ? (
                     <Chip tone="rose">
                       <ShieldAlert size={11} /> CIRCUIT OPEN · {formatRemaining(f.circuitOpenUntil, nowMs)}
                     </Chip>
@@ -566,18 +630,19 @@ export const AiFailoverConsole: React.FC<{
                     <div className="flex flex-wrap items-center gap-1.5" aria-label={`${p.name} key slots`}>
                       {f.slots.map((s) => {
                         const cooling = s.state !== 'healthy' && s.cooldownUntil > nowMs;
+                        const quotaLabel = formatQuotaLabel(s.rateLimit);
                         return (
                           <span
                             key={s.slot}
                             title={
                               cooling
                                 ? `Slot #${s.slot}: ${s.cooldownReason ?? s.state} (${formatRemaining(s.cooldownUntil, nowMs)})`
-                                : `Slot #${s.slot}: Healthy${s.emaLatencyMs ? ` · ${s.emaLatencyMs} ms avg` : ''}`
+                                : `Slot #${s.slot}: Healthy${s.emaLatencyMs ? ` · ${s.emaLatencyMs} ms avg` : ''}${quotaLabel ? ` · ${quotaLabel} left` : ''}`
                             }
                             className={cx(
                               'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 k-mono text-[10px]',
                               s.state === 'healthy'
-                                ? 'border-[var(--k-line)] bg-[var(--k-surface)] text-[var(--k-cyan)]'
+                                ? 'border-[var(--k-line)] bg-[var(--k-panel-solid)] text-[var(--k-cyan)]'
                                 : s.state === 'quarantined'
                                   ? 'border-[var(--k-rose)]/40 text-[var(--k-rose)]'
                                   : 'border-[var(--k-amber)]/40 text-[var(--k-amber)]',
@@ -594,7 +659,7 @@ export const AiFailoverConsole: React.FC<{
                               )}
                             />
                             S{s.slot}
-                            {cooling ? ` ${formatRemaining(s.cooldownUntil, nowMs)}` : ''}
+                            {cooling ? ` ${formatRemaining(s.cooldownUntil, nowMs)}` : quotaLabel ? ` · ${quotaLabel}` : ''}
                           </span>
                         );
                       })}
@@ -622,6 +687,18 @@ export const AiFailoverConsole: React.FC<{
                     onClick={() => void handleReset(p.id)}
                   >
                     <RotateCcw size={12} /> Reset
+                  </Button>
+                ) : null}
+                {onDrainProvider ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={f?.drained ? `Resume ${p.name}` : `Drain ${p.name}`}
+                    disabled={drainingId === p.id}
+                    onClick={() => void handleDrain(p.id, !f?.drained)}
+                  >
+                    {f?.drained ? <PlayCircle size={12} /> : <PauseCircle size={12} />}
+                    {f?.drained ? 'Resume' : 'Drain'}
                   </Button>
                 ) : null}
                 <Button
@@ -688,6 +765,11 @@ export const AiFailoverConsole: React.FC<{
             </span>
           </div>
           <div className="flex items-center gap-1.5">
+            {onExportReport ? (
+              <Button size="sm" variant="ghost" onClick={() => void onExportReport()} aria-label="Export failover report">
+                <Download size={11} /> Export JSON
+              </Button>
+            ) : null}
             <Button size="sm" variant="ghost" onClick={() => void onRefreshHealth()} aria-label="Refresh failover telemetry">
               <RefreshCw size={11} /> Refresh
             </Button>
@@ -705,27 +787,34 @@ export const AiFailoverConsole: React.FC<{
           </div>
         ) : (
           <div className="mt-2.5 max-h-52 space-y-1.5 overflow-y-auto pr-1" role="log" aria-label="Failover event log">
-            {events.slice(0, 20).map((ev) => (
+            {events.slice(0, 25).map((ev) => (
               <div
                 key={ev.id}
-                className="flex flex-col gap-1.5 rounded-lg border border-[var(--k-line)] bg-[var(--k-surface)] px-2.5 py-2 text-[11px] sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:py-1.5"
+                className="flex flex-col gap-1.5 rounded-lg border border-[var(--k-line)] bg-[var(--k-panel-solid)] px-2.5 py-2 text-[11px] sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:py-1.5"
               >
                 <div className="flex min-w-0 flex-1 items-start gap-2 sm:items-center">
                   <Zap
                     size={11}
                     className={cx(
                       'mt-0.5 shrink-0 sm:mt-0',
-                      ev.kind === 'circuit_opened' || ev.kind === 'auth_quarantined'
+                      ev.kind === 'circuit_opened' || ev.kind === 'auth_quarantined' || ev.kind === 'quota_exhausted'
                         ? 'text-[var(--k-rose)]'
-                        : ev.kind === 'rate_limit_rotated' || ev.kind === 'simulation'
+                        : ev.kind === 'rate_limit_rotated' || ev.kind === 'proactive_rotated' || ev.kind === 'provider_drained' || ev.kind === 'simulation'
                           ? 'text-[var(--k-amber)]'
-                          : 'text-[var(--k-cyan)]',
+                          : ev.kind === 'hedge_won' || ev.kind === 'model_fallback'
+                            ? 'text-[var(--k-violet)]'
+                            : 'text-[var(--k-cyan)]',
                     )}
                   />
                   <span className="leading-snug text-[var(--k-t1)]">{ev.message}</span>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5 pl-4 sm:pl-0">
                   {ev.simulated ? <Chip tone="violet">SIM</Chip> : null}
+                  {ev.kind === 'proactive_rotated' ? <Chip tone="amber">PRE-COOL</Chip> : null}
+                  {ev.kind === 'quota_exhausted' ? <Chip tone="rose">QUOTA</Chip> : null}
+                  {ev.kind === 'model_fallback' ? <Chip tone="violet">MODEL</Chip> : null}
+                  {ev.kind === 'hedge_won' ? <Chip tone="violet">HEDGE</Chip> : null}
+                  {ev.kind === 'provider_drained' ? <Chip tone="amber">DRAIN</Chip> : null}
                   {ev.httpStatus ? <Chip tone={ev.httpStatus === 429 ? 'amber' : 'rose'}>{ev.httpStatus}</Chip> : null}
                   <span className="k-mono text-[10px] text-[var(--k-t3)]">{formatEventTime(ev.at)}</span>
                 </div>

@@ -84,7 +84,7 @@ export const ZohoKeySignInForm: React.FC<{
   const inputClass = isPanel
     ? 'k-input !min-h-[42px] !py-2 k-mono !text-[12.5px]'
     : cx(
-        'h-[44px] w-full rounded-[12px] border bg-transparent px-3.5 text-[13px] k-mono outline-none transition-all',
+        'h-[44px] w-full rounded-[12px] border bg-transparent px-3.5 text-[13px] k-mono outline-none transition-[transform,opacity,background-color,border-color,color,box-shadow]',
         isStudio
           ? 'border-[#0f172a]/16 bg-[#ffffff] text-[#0f172a] placeholder:text-[#7b76a1] focus:border-[#5a42c4]/65 focus:ring-4 focus:ring-[#5a42c4]/12'
           : 'border-white/15 bg-[#0c1018]/78 text-[#eef3fc] placeholder:text-[#5f6d87] focus:border-[#38ccdc]/70 focus:ring-4 focus:ring-[#6e4ce0]/18',
@@ -299,7 +299,7 @@ export const ZohoKeySignInForm: React.FC<{
           className={cx(
             isPanel
               ? 'k-btn k-btn-primary w-full !min-h-[44px] flex-1 justify-between !px-4'
-              : 'flex h-[48px] w-full flex-1 items-center justify-between rounded-[13px] px-5 text-[13.5px] font-bold tracking-[-0.012em] transition-all active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40',
+              : 'flex h-[48px] w-full flex-1 items-center justify-between rounded-[13px] px-5 text-[13.5px] font-bold tracking-[-0.012em] transition-[transform,opacity,background-color,border-color,color,box-shadow] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40',
             !isPanel &&
               (isStudio
                 ? 'bg-gradient-to-r from-[#0d7c8f] to-[#5a42c4] text-[#ffffff] shadow-[0_10px_28px_rgba(40,69,184,0.24)] hover:from-[#1d338f] hover:to-[#461fb0]'

@@ -210,11 +210,20 @@ export const AmbientCanvas: React.FC<{
 
     let rafId = 0;
     const start = performance.now();
+    let lastNow = 0;
     const render = (now: number) => {
       if (!gl || document.hidden) {
-        rafId = requestAnimationFrame(render);
+        lastNow = 0;
+        rafId = 0;
         return;
       }
+      if (lastNow > 0) {
+        const dtMs = now - lastNow;
+        if (dtMs > 0 && dtMs < 250) {
+          globalGovernor.recordFrame(dtMs, now);
+        }
+      }
+      lastNow = now;
       gl.useProgram(program);
       gl.uniform1f(uTime, (now - start) / 1000);
       gl.uniform2f(uRes, canvas.width, canvas.height);
@@ -222,10 +231,18 @@ export const AmbientCanvas: React.FC<{
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       rafId = requestAnimationFrame(render);
     };
+    const onVisibility = () => {
+      if (!document.hidden && rafId === 0) {
+        lastNow = 0;
+        rafId = requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     rafId = requestAnimationFrame(render);
 
     return () => {
       cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);

@@ -121,7 +121,7 @@ export const ClientsScreen: React.FC = () => {
           { label: 'Active accounts', value: String(snapshot.clients.length), hint: '2 renewal conversations', tone: 'cyan' as const },
           { label: 'Outstanding', value: inrCompact(out), hint: `${snapshot.invoices.filter((invoice) => invoice.status === 'overdue').length} past due`, tone: 'amber' as const },
           { label: 'Average health', value: `${avgHealth}/100`, hint: 'Weighted by relationship depth', tone: 'violet' as const },
-          { label: 'Lifetime value', value: '₹18.4 Cr', hint: 'Across active accounts', tone: 'sage' as const },
+          { label: 'Lifetime value', value: '₹18.4 Cr', hint: 'Across active accounts', tone: 'cyan' as const },
         ].map((stat) => (
           <Panel key={stat.label} className="k-reveal p-4">
             <div className="flex items-center justify-between">

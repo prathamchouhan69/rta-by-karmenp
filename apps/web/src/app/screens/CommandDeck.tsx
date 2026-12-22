@@ -304,7 +304,7 @@ export const CommandDeckScreen: React.FC = () => {
                       if (item.id) opts.id = item.id;
                       navigate(item.route, Object.keys(opts).length > 0 ? opts : undefined);
                     }}
-                    className="group flex w-full items-start gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-left transition-all hover:border-[var(--k-line-strong)] hover:bg-[var(--k-raised)]"
+                    className="group flex w-full items-start gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-left transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:border-[var(--k-line-strong)] hover:bg-[var(--k-raised)]"
                   >
                     <span className="k-mono mt-0.5 text-[11px] font-semibold" style={{ color: toneVar(item.tone) }}>
                       {item.step}
@@ -663,7 +663,7 @@ export const CommandDeckScreen: React.FC = () => {
                 <button
                   key={project.id}
                   onClick={() => navigate('projects', { id: project.id })}
-                  className="group rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5 text-left transition-all hover:border-[var(--k-line-strong)] hover:bg-[var(--k-raised)]"
+                  className="group rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5 text-left transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:border-[var(--k-line-strong)] hover:bg-[var(--k-raised)]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">

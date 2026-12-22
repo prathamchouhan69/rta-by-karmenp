@@ -259,7 +259,7 @@ export function PerspectiveCarousel<T extends CarouselItem>({
                       aria-label={`Select ${item.label}`}
                       onClick={() => setActiveIndex(idx)}
                       className={cx(
-                        'h-2.5 rounded-full transition-all',
+                        'h-2.5 rounded-full transition-[transform,opacity,background-color,border-color,color,box-shadow]',
                         selected
                           ? 'w-7 bg-[var(--k-cyan)] shadow-[0_0_10px_rgba(56,204,220,0.45)]'
                           : 'w-2.5 bg-[var(--k-line-strong)] hover:bg-[var(--k-t3)]',
@@ -282,7 +282,7 @@ export function PerspectiveCarousel<T extends CarouselItem>({
                 <button
                   type="button"
                   onClick={() => onSelectActive(activeItem)}
-                  className="ml-1 rounded-full border border-[var(--k-cyan)]/35 bg-[var(--k-cyan-soft)] px-3.5 py-1.5 k-mono text-[10.5px] font-semibold text-[var(--k-cyan)] transition-all hover:brightness-110 focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
+                  className="ml-1 rounded-full border border-[var(--k-cyan)]/35 bg-[var(--k-cyan-soft)] px-3.5 py-1.5 k-mono text-[10.5px] font-semibold text-[var(--k-cyan)] transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
                 >
                   Open {activeItem.label}
                 </button>

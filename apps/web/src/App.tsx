@@ -171,7 +171,7 @@ const ScreenSwitch: React.FC = () => {
 };
 
 const AuthenticatedWorkspace: React.FC = () => {
-  const { reducedMotion } = useApp();
+  const { route } = useRouter();
 
   useEffect(() => {
     // Request persistent browser storage after sign-in so iOS/Chromium keeps offline Zoho queue safe
@@ -184,7 +184,7 @@ const AuthenticatedWorkspace: React.FC = () => {
     <WorkspaceProvider>
       <AmbientCanvas />
       <Shell>
-        <div key="workspace" className={reducedMotion ? 'reduce-motion' : ''}>
+        <div key={route.key} className="k-route-enter">
           <Suspense fallback={<ModuleFallback />}>
             <ScreenSwitch />
           </Suspense>

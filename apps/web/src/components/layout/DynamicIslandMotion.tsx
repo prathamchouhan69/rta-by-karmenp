@@ -1,22 +1,26 @@
 import React, { useEffect, useRef } from 'react';
+import { globalGovernor } from '../../motion/governor';
 
 interface MotionProps {
   active?: boolean;
   intense?: boolean;
   offline?: boolean;
   reducedMotion?: boolean;
+  lightTheme?: boolean;
   size?: number;
 }
 
 /**
  * 2D + 3D Motion Graphic for FLUX (Left of Dynamic Island).
- * Combines 3D CSS perspective orbital rings with a 2D HTML5 canvas swirl particle field.
+ * Uses deltaTime-normalized rotation (consistent speed on 60Hz and 120Hz displays)
+ * and clamps DPR to 2x for crisp rendering without excess GPU load.
  */
 export const FluxMotionOrb: React.FC<MotionProps> = ({
   active = true,
   intense = false,
   offline = false,
   reducedMotion = false,
+  lightTheme = false,
   size = 28,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -27,37 +31,57 @@ export const FluxMotionOrb: React.FC<MotionProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
+    const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const cx = size / 2;
     const cy = size / 2;
+    const cyanColor = lightTheme ? '#0d7c8f' : '#38ccdc';
+    const violetColor = lightTheme ? '#5a42c4' : '#9d86f5';
+    const amberColor = lightTheme ? '#9e5d10' : '#dda256';
+    const coreColor = offline ? amberColor : lightTheme ? '#0f172a' : '#eef3fc';
+
     const particles = Array.from({ length: 14 }, (_, idx) => ({
       angle: (idx / 14) * Math.PI * 2,
       radius: 3 + (idx % 4) * 2.3,
-      speed: (0.025 + (idx % 3) * 0.012) * (idx % 2 === 0 ? 1 : -1),
+      // Radians per second (matches prior 60fps angular velocity consistently across refresh rates)
+      speedRadPerSec: (0.025 + (idx % 3) * 0.012) * 60 * (idx % 2 === 0 ? 1 : -1),
       dotSize: idx % 3 === 0 ? 1.8 : 1.15,
-      color: offline ? '#dda256' : idx % 2 === 0 ? '#38ccdc' : '#9d86f5',
+      color: offline ? amberColor : idx % 2 === 0 ? cyanColor : violetColor,
     }));
 
-    const drawFrame = (t: number) => {
+    const drawFrame = (tMs: number, dtSec: number) => {
       ctx.clearRect(0, 0, size, size);
       const boost = intense ? 2.4 : 1;
 
       // Glowing core
-      const coreRadius = 3.2 + (reducedMotion ? 0 : Math.sin(t * 0.005 * boost) * 0.8);
+      const coreRadius = 3.2 + (reducedMotion || !active ? 0 : Math.sin(tMs * 0.005 * boost) * 0.8);
       const grad = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, size * 0.46);
-      grad.addColorStop(0, offline ? 'rgba(221, 162, 86, 0.95)' : 'rgba(56,204,220,0.95)');
-      grad.addColorStop(0.45, offline ? 'rgba(221, 162, 86, 0.32)' : 'rgba(157, 134, 245, 0.42)');
+      grad.addColorStop(
+        0,
+        offline
+          ? 'rgba(221, 162, 86, 0.9)'
+          : lightTheme
+            ? 'rgba(13, 124, 143, 0.72)'
+            : 'rgba(56,204,220,0.95)',
+      );
+      grad.addColorStop(
+        0.45,
+        offline
+          ? 'rgba(221, 162, 86, 0.28)'
+          : lightTheme
+            ? 'rgba(90, 66, 196, 0.30)'
+            : 'rgba(157, 134, 245, 0.42)',
+      );
       grad.addColorStop(1, 'rgba(110, 76, 224, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(cx, cy, size * 0.46, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = offline ? '#dda256' : '#eef3fc';
+      ctx.fillStyle = coreColor;
       ctx.beginPath();
       ctx.arc(cx, cy, coreRadius, 0, Math.PI * 2);
       ctx.fill();
@@ -65,7 +89,7 @@ export const FluxMotionOrb: React.FC<MotionProps> = ({
       // 2D orbital particles
       for (const p of particles) {
         if (!reducedMotion && active) {
-          p.angle += p.speed * boost;
+          p.angle += p.speedRadPerSec * boost * dtSec;
         }
         const rx = cx + Math.cos(p.angle) * p.radius;
         const ry = cy + Math.sin(p.angle) * (p.radius * 0.82);
@@ -79,21 +103,56 @@ export const FluxMotionOrb: React.FC<MotionProps> = ({
     };
 
     if (reducedMotion || !active) {
-      drawFrame(0);
+      drawFrame(0, 0);
       return;
     }
 
     let rafId = 0;
+    let lastNow = performance.now();
     const loop = (now: number) => {
-      drawFrame(now);
+      if (document.hidden) {
+        lastNow = now;
+        rafId = 0;
+        return;
+      }
+      const dtMs = Math.max(0, Math.min(100, now - lastNow));
+      lastNow = now;
+      if (dtMs > 0) {
+        globalGovernor.recordFrame(dtMs, now);
+      }
+      drawFrame(now, dtMs / 1000);
       rafId = requestAnimationFrame(loop);
     };
-    rafId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafId);
-  }, [active, intense, offline, reducedMotion, size]);
 
-  const ringColor = offline ? 'rgba(221, 162, 86, 0.72)' : 'rgba(56,204,220,0.78)';
-  const ringViolet = offline ? 'rgba(221, 162, 86, 0.52)' : 'rgba(157, 134, 245, 0.74)';
+    const onVisibility = () => {
+      if (!document.hidden && rafId === 0) {
+        lastNow = performance.now();
+        rafId = requestAnimationFrame(loop);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    rafId = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [active, intense, offline, reducedMotion, lightTheme, size]);
+
+  const ringColor = offline
+    ? lightTheme
+      ? 'rgba(158, 93, 16, 0.65)'
+      : 'rgba(221, 162, 86, 0.72)'
+    : lightTheme
+      ? 'rgba(13, 124, 143, 0.68)'
+      : 'rgba(56,204,220,0.78)';
+  const ringViolet = offline
+    ? lightTheme
+      ? 'rgba(158, 93, 16, 0.45)'
+      : 'rgba(221, 162, 86, 0.52)'
+    : lightTheme
+      ? 'rgba(90, 66, 196, 0.58)'
+      : 'rgba(157, 134, 245, 0.74)';
 
   return (
     <div
@@ -106,10 +165,7 @@ export const FluxMotionOrb: React.FC<MotionProps> = ({
       }}
       aria-hidden="true"
     >
-      <canvas
-        ref={canvasRef}
-        style={{ width: size, height: size, display: 'block' }}
-      />
+      <canvas ref={canvasRef} style={{ width: size, height: size, display: 'block' }} />
       {/* 3D Gyroscope Orbital Rings */}
       <div
         className={reducedMotion || !active ? '' : 'k-orbit-x'}
@@ -139,137 +195,3 @@ export const FluxMotionOrb: React.FC<MotionProps> = ({
   );
 };
 
-/**
- * 2D + 3D Motion Graphic for LIFE SCANNING (Right of Dynamic Island).
- * Combines a 2D HTML5 canvas volumetric radar sweep + ECG pulse rings with a 3D spinning prism core.
- */
-export const LifeScanMotionRadar: React.FC<MotionProps> = ({
-  active = true,
-  intense = false,
-  offline = false,
-  reducedMotion = false,
-  size = 28,
-}) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const cx = size / 2;
-    const cy = size / 2;
-    const maxR = size * 0.44;
-    let sweep = 0;
-
-    const drawFrame = (t: number) => {
-      ctx.clearRect(0, 0, size, size);
-      const speed = intense ? 0.085 : 0.036;
-      if (!reducedMotion && active) {
-        sweep = (sweep + speed) % (Math.PI * 2);
-      }
-
-      const primary = offline ? '221, 162, 86' : intense ? '157, 134, 245' : '56, 204, 220';
-      const bright = offline ? '#dda256' : intense ? '#c5b7fc' : '#7ae2ec';
-
-      // Outer static telemetry ring
-      ctx.strokeStyle = `rgba(${primary}, 0.45)`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Expanding life-pulse ring
-      const pulseProgress = reducedMotion ? 0.5 : (t * (intense ? 0.0022 : 0.0011)) % 1;
-      ctx.strokeStyle = `rgba(${primary}, ${(1 - pulseProgress) * 0.8})`;
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 2.5 + pulseProgress * (maxR - 2.5), 0, Math.PI * 2);
-      ctx.stroke();
-
-      // 2D Radar Sweep Cone
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(sweep);
-      const cone = ctx.createRadialGradient(0, 0, 1, 0, 0, maxR);
-      cone.addColorStop(0, `rgba(${primary}, 0.72)`);
-      cone.addColorStop(1, `rgba(${primary}, 0.06)`);
-      ctx.fillStyle = cone;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, maxR, -0.55, 0.15);
-      ctx.closePath();
-      ctx.fill();
-
-      // Leading radar needle
-      ctx.strokeStyle = bright;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(0.15) * maxR, Math.sin(0.15) * maxR);
-      ctx.stroke();
-      ctx.restore();
-
-      // Blip dot caught on radar
-      const blipAngle = sweep - 0.35;
-      const bx = cx + Math.cos(blipAngle) * (maxR * 0.62);
-      const by = cy + Math.sin(blipAngle) * (maxR * 0.62);
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(bx, by, 1.35, 0, Math.PI * 2);
-      ctx.fill();
-    };
-
-    if (reducedMotion || !active) {
-      drawFrame(0);
-      return;
-    }
-
-    let rafId = 0;
-    const loop = (now: number) => {
-      drawFrame(now);
-      rafId = requestAnimationFrame(loop);
-    };
-    rafId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafId);
-  }, [active, intense, offline, reducedMotion, size]);
-
-  return (
-    <div
-      className="relative shrink-0 flex items-center justify-center"
-      style={{
-        width: size,
-        height: size,
-        perspective: '180px',
-        transformStyle: 'preserve-3d',
-      }}
-      aria-hidden="true"
-    >
-      <canvas
-        ref={canvasRef}
-        style={{ width: size, height: size, display: 'block' }}
-      />
-      {/* 3D Spinning Telemetry Prism inside radar core */}
-      <div
-        className={reducedMotion || !active ? '' : 'k-prism-3d'}
-        style={{
-          position: 'absolute',
-          width: Math.max(8, Math.round(size * 0.32)),
-          height: Math.max(8, Math.round(size * 0.32)),
-          border: `1.2px solid ${offline ? '#dda256' : '#9d86f5'}`,
-          backgroundColor: offline ? 'rgba(221, 162, 86, 0.18)' : 'rgba(110, 76, 224, 0.24)',
-          borderRadius: '2px',
-          transformStyle: 'preserve-3d',
-          animationDuration: intense ? '2.2s' : '6s',
-          pointerEvents: 'none',
-        }}
-      />
-    </div>
-  );
-};

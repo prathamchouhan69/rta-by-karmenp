@@ -1,19 +1,38 @@
 import { GoogleGenAI, Type, type Content, type Part } from '@google/genai';
+import { AI_PROVIDER_SPECS, getProviderKeys, runGeminiWithFailover } from './ai-router.ts';
 
 const USER_AGENT_HEADER = { 'User-Agent': 'aistudio-build' };
+const GEMINI_SPEC = AI_PROVIDER_SPECS.find((p) => p.id === 'gemini')!;
 
-function getGeminiApiKey(): string | null {
-  const key = process.env.API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim();
-  if (!key || key.startsWith('replace-') || key === 'MY_GEMINI_API_KEY') return null;
-  return key;
+const defaultClientCache = new Map<string, GoogleGenAI>();
+const v1betaClientCache = new Map<string, GoogleGenAI>();
+
+function getClientsForKey(apiKey: string): { ai: GoogleGenAI; v1betaAi: GoogleGenAI } {
+  let ai = defaultClientCache.get(apiKey);
+  let v1betaAi = v1betaClientCache.get(apiKey);
+  if (!ai) {
+    ai = new GoogleGenAI({ apiKey, httpOptions: { headers: USER_AGENT_HEADER } });
+    defaultClientCache.set(apiKey, ai);
+  }
+  if (!v1betaAi) {
+    v1betaAi = new GoogleGenAI({
+      apiKey,
+      apiVersion: 'v1beta',
+      httpOptions: { headers: USER_AGENT_HEADER },
+    });
+    v1betaClientCache.set(apiKey, v1betaAi);
+  }
+  return { ai, v1betaAi };
 }
 
-let cachedDefaultAi: GoogleGenAI | null = null;
-let cachedV1BetaAi: GoogleGenAI | null = null;
-let cachedKeyUsed: string | null = null;
+function getPrimaryGeminiKey(): string | null {
+  const envKey = process.env.API_KEY?.trim();
+  if (envKey && !envKey.startsWith('replace-') && envKey !== 'MY_API_KEY') return envKey;
+  return getProviderKeys(GEMINI_SPEC)[0] ?? null;
+}
 
-function ensureClients(): { ai: GoogleGenAI; v1betaAi: GoogleGenAI } {
-  const apiKey = getGeminiApiKey();
+export function getLiveTranslateClient(): GoogleGenAI {
+  const apiKey = getPrimaryGeminiKey();
   if (!apiKey) {
     throw new GeminiSuiteError(
       'GEMINI_API_KEY is not configured on the server. Add a Gemini API key in Settings > Secrets.',
@@ -21,23 +40,7 @@ function ensureClients(): { ai: GoogleGenAI; v1betaAi: GoogleGenAI } {
       'API_KEY_MISSING',
     );
   }
-  if (!cachedDefaultAi || !cachedV1BetaAi || cachedKeyUsed !== apiKey) {
-    cachedDefaultAi = new GoogleGenAI({
-      apiKey,
-      httpOptions: { headers: USER_AGENT_HEADER },
-    });
-    cachedV1BetaAi = new GoogleGenAI({
-      apiKey,
-      apiVersion: 'v1beta',
-      httpOptions: { headers: USER_AGENT_HEADER },
-    });
-    cachedKeyUsed = apiKey;
-  }
-  return { ai: cachedDefaultAi, v1betaAi: cachedV1BetaAi };
-}
-
-export function getLiveTranslateClient(): GoogleGenAI {
-  return ensureClients().v1betaAi;
+  return getClientsForKey(apiKey).v1betaAi;
 }
 
 export class GeminiSuiteError extends Error {
@@ -122,7 +125,6 @@ export async function runGeminiDecisions(params: {
   answers: DecisionNormalizedAnswer[];
   usage?: Record<string, unknown>;
 }> {
-  const { v1betaAi } = ensureClients();
   const formattedQuestions: Record<string, Record<string, unknown>> = {};
 
   for (const q of params.questions) {
@@ -151,10 +153,13 @@ export async function runGeminiDecisions(params: {
   }
 
   try {
-    const result = await v1betaAi.decisions.create({
-      model: 'gemini-decision-1',
-      input: params.input,
-      questions: formattedQuestions as unknown as Parameters<typeof v1betaAi.decisions.create>[0]['questions'],
+    const result = await runGeminiWithFailover('decisions.create', async (apiKey) => {
+      const { v1betaAi } = getClientsForKey(apiKey);
+      return v1betaAi.decisions.create({
+        model: 'gemini-decision-1',
+        input: params.input,
+        questions: formattedQuestions as unknown as Parameters<typeof v1betaAi.decisions.create>[0]['questions'],
+      });
     });
 
     if (!result.answers) {
@@ -233,7 +238,6 @@ export async function runDocumentFileAnalysis(params: {
   dataBase64: string;
   question?: string | undefined;
 }): Promise<DocumentAnalysisResult> {
-  const { ai } = ensureClients();
   const prompt = [
     `Analyze the attached business file "${params.fileName}" (${params.mimeType}).`,
     'Ground every claim strictly in the attached document. Never fabricate figures, dates, names, or clauses not present in the file.',
@@ -243,7 +247,8 @@ export async function runDocumentFileAnalysis(params: {
   ].join('\n');
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await runGeminiWithFailover('document.analyze', (apiKey) =>
+      getClientsForKey(apiKey).ai.models.generateContent({
       model: 'gemini-4-hydrogen',
       contents: [
         {
@@ -278,7 +283,8 @@ export async function runDocumentFileAnalysis(params: {
           required: ['summary', 'keyPoints', 'structuredFields', 'risksAndFlags', 'answerToQuestion'],
         },
       },
-    });
+    }),
+    );
 
     const parsed = JSON.parse(response.text || '{}') as Partial<DocumentAnalysisResult>;
     return {
@@ -369,18 +375,20 @@ export async function startDeepResearch(params: {
   prompt: string;
   searchOnly?: boolean | undefined;
 }): Promise<DeepResearchStatus> {
-  const { ai } = ensureClients();
   try {
-    const interaction = await ai.interactions.create({
-      agent: 'deep-research-preview-04-2026',
-      input: params.prompt,
-      background: true,
-      agent_config: {
-        type: 'deep-research',
-        thinking_summaries: 'auto',
-      },
-      ...(params.searchOnly ? { tools: [{ type: 'google_search' }] } : {}),
-    } as Parameters<typeof ai.interactions.create>[0]);
+    const interaction = await runGeminiWithFailover('deepResearch.start', (apiKey) => {
+      const { ai } = getClientsForKey(apiKey);
+      return ai.interactions.create({
+        agent: 'deep-research-preview-04-2026',
+        input: params.prompt,
+        background: true,
+        agent_config: {
+          type: 'deep-research',
+          thinking_summaries: 'auto',
+        },
+        ...(params.searchOnly ? { tools: [{ type: 'google_search' }] } : {}),
+      } as Parameters<typeof ai.interactions.create>[0]);
+    });
 
     return parseInteractionSteps(interaction as unknown as Parameters<typeof parseInteractionSteps>[0]);
   } catch (error) {
@@ -389,9 +397,10 @@ export async function startDeepResearch(params: {
 }
 
 export async function pollDeepResearch(interactionId: string): Promise<DeepResearchStatus> {
-  const { ai } = ensureClients();
   try {
-    const interaction = await ai.interactions.get(interactionId);
+    const interaction = await runGeminiWithFailover('deepResearch.poll', (apiKey) =>
+      getClientsForKey(apiKey).ai.interactions.get(interactionId),
+    );
     return parseInteractionSteps(interaction as unknown as Parameters<typeof parseInteractionSteps>[0]);
   } catch (error) {
     throw normalizeGeminiError(error);
@@ -441,7 +450,6 @@ export async function runSmartSemanticSearch(params: {
   mediaMimeType?: string | undefined;
   corpus: SearchCorpusItem[];
 }): Promise<{ model: string; matches: SmartSearchMatch[] }> {
-  const { ai } = ensureClients();
   const queryParts: Part[] = [];
   if (params.queryText?.trim()) {
     queryParts.push({ text: params.queryText.trim() });
@@ -459,20 +467,23 @@ export async function runSmartSemanticSearch(params: {
   }
 
   try {
-    const queryEmbedRes = await ai.models.embedContent({
-      model: 'gemini-embedding-2',
-      contents: [{ role: 'user', parts: queryParts }],
+    const { queryEmbedRes, corpusEmbedRes } = await runGeminiWithFailover('semanticSearch', async (apiKey) => {
+      const { ai } = getClientsForKey(apiKey);
+      const qRes = await ai.models.embedContent({
+        model: 'gemini-embedding-2',
+        contents: [{ role: 'user', parts: queryParts }],
+      });
+      const corpusTexts = params.corpus.map((item) => `${item.category}: ${item.title}\n${item.text}`);
+      const cRes = await ai.models.embedContent({
+        model: 'gemini-embedding-2',
+        contents: corpusTexts,
+      });
+      return { queryEmbedRes: qRes, corpusEmbedRes: cRes };
     });
     const queryVector = queryEmbedRes.embeddings?.[0]?.values ?? [];
     if (queryVector.length === 0) {
       throw new GeminiSuiteError('Embedding model returned an empty query vector.', 502, 'EMPTY_EMBEDDING');
     }
-
-    const corpusTexts = params.corpus.map((item) => `${item.category}: ${item.title}\n${item.text}`);
-    const corpusEmbedRes = await ai.models.embedContent({
-      model: 'gemini-embedding-2',
-      contents: corpusTexts,
-    });
     const corpusEmbeddings = corpusEmbedRes.embeddings ?? [];
 
     const matches: SmartSearchMatch[] = params.corpus
@@ -509,17 +520,18 @@ export async function runGoogleSearchGrounded(params: {
   query: string;
   businessContext?: string | undefined;
 }): Promise<{ model: string; text: string; sources: WebGroundingSource[] }> {
-  const { ai } = ensureClients();
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: params.businessContext?.trim()
-        ? `${params.query}\n\nBusiness context: ${params.businessContext.trim()}`
-        : params.query,
-      config: {
-        tools: [{ googleSearch: {} }],
-      },
-    });
+    const response = await runGeminiWithFailover('googleSearch', (apiKey) =>
+      getClientsForKey(apiKey).ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: params.businessContext?.trim()
+          ? `${params.query}\n\nBusiness context: ${params.businessContext.trim()}`
+          : params.query,
+        config: {
+          tools: [{ googleSearch: {} }],
+        },
+      }),
+    );
 
     const rawChunks = (response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []) as Array<{
       web?: { uri?: string; title?: string };
@@ -561,28 +573,29 @@ export async function runGoogleMapsGrounded(params: {
   latitude?: number | undefined;
   longitude?: number | undefined;
 }): Promise<{ model: string; text: string; places: MapsGroundingPlace[] }> {
-  const { ai } = ensureClients();
   try {
     const hasCoords = typeof params.latitude === 'number' && typeof params.longitude === 'number';
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: params.query,
-      config: {
-        tools: [{ googleMaps: {} }],
-        ...(hasCoords
-          ? {
-              toolConfig: {
-                retrievalConfig: {
-                  latLng: {
-                    latitude: params.latitude!,
-                    longitude: params.longitude!,
+    const response = await runGeminiWithFailover('googleMaps', (apiKey) =>
+      getClientsForKey(apiKey).ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: params.query,
+        config: {
+          tools: [{ googleMaps: {} }],
+          ...(hasCoords
+            ? {
+                toolConfig: {
+                  retrievalConfig: {
+                    latLng: {
+                      latitude: params.latitude!,
+                      longitude: params.longitude!,
+                    },
                   },
                 },
-              },
-            }
-          : {}),
-      },
-    });
+              }
+            : {}),
+        },
+      }),
+    );
 
     const rawChunks = (response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []) as Array<{
       maps?: {
@@ -652,7 +665,6 @@ export async function runMultiTurnGeminiChat(params: {
   history: Array<{ role: 'user' | 'model'; text: string }>;
   message: string;
 }): Promise<{ model: ChatbotModelId; reply: string }> {
-  const { ai } = ensureClients();
   const systemInstruction =
     params.customSystemInstruction?.trim() ||
     CHATBOT_ROLE_PROMPTS[params.roleKey] ||
@@ -670,13 +682,15 @@ export async function runMultiTurnGeminiChat(params: {
   ];
 
   try {
-    const response = await ai.models.generateContent({
-      model: params.model,
-      contents,
-      config: {
-        systemInstruction,
-      },
-    });
+    const response = await runGeminiWithFailover('multiTurnChat', (apiKey) =>
+      getClientsForKey(apiKey).ai.models.generateContent({
+        model: params.model,
+        contents,
+        config: {
+          systemInstruction,
+        },
+      }),
+    );
 
     return {
       model: params.model,
@@ -711,9 +725,9 @@ export async function extractBillFromFile(params: {
   mimeType: string;
   dataBase64: string;
 }): Promise<ExtractedBillData> {
-  const { ai } = ensureClients();
   try {
-    const response = await ai.models.generateContent({
+    const response = await runGeminiWithFailover('extractBill', (apiKey) =>
+      getClientsForKey(apiKey).ai.models.generateContent({
       model: 'gemini-3.1-flash-lite',
       contents: [
         {
@@ -765,7 +779,8 @@ export async function extractBillFromFile(params: {
           required: ['vendorName', 'billNumber', 'lineItems'],
         },
       },
-    });
+    }),
+    );
 
     const parsed = JSON.parse(response.text || '{}') as Partial<ExtractedBillData>;
     const confidence =

@@ -203,7 +203,7 @@ export const CommandOverviewPanel: React.FC<CommandOverviewPanelProps> = ({
           </div>
           <div className="mt-2 h-1.5 w-full rounded-full bg-[var(--k-inset)] overflow-hidden">
             <div
-              className="h-full rounded-full bg-[var(--k-cyan)] transition-all"
+              className="h-full rounded-full bg-[var(--k-cyan)] transition-[width]"
               style={{ width: `${monthlyPct}%` }}
             />
           </div>
@@ -226,7 +226,7 @@ export const CommandOverviewPanel: React.FC<CommandOverviewPanelProps> = ({
           </div>
           <div className="mt-2 h-1.5 w-full rounded-full bg-[var(--k-inset)] overflow-hidden">
             <div
-              className="h-full rounded-full transition-all"
+              className="h-full rounded-full transition-[width]"
               style={{
                 width: `${weeklyPct}%`,
                 backgroundColor: gap.weeklyVarianceInr < 0 ? 'var(--k-amber)' : 'var(--k-cyan)',

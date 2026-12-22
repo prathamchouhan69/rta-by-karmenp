@@ -36,6 +36,13 @@ import { useDocumentSystem } from '../../lib/useDocumentSystem';
 import { PWAInstallButton } from '../../components/InstallPrompt';
 import { getAccessToken, getFirebaseUser, googleSignIn, googleSignOut, initGoogleAuth } from '../../lib/firebase';
 import {
+  DEV_UNLOCK_TAPS,
+  isDevDiagnosticsEnabled,
+  setDevDiagnosticsEnabled,
+  subscribeDevDiagnostics,
+} from '../../lib/dev-diagnostics';
+import { isHapticsEnabled, setHapticsEnabled, triggerHaptic } from '../../lib/haptics';
+import {
   Button,
   Chip,
   Modal,
@@ -81,6 +88,9 @@ export const SettingsScreen: React.FC = () => {
   const [signOutModalOpen, setSignOutModalOpen] = useState(false);
   const [zohoModalOpen, setZohoModalOpen] = useState(false);
   const [versionTaps, setVersionTaps] = useState(0);
+  const [devDiagnosticsEnabled, setDevDiagnosticsState] = useState<boolean>(() => isDevDiagnosticsEnabled());
+  const [hapticsOn, setHapticsOn] = useState<boolean>(() => isHapticsEnabled());
+  useEffect(() => subscribeDevDiagnostics(setDevDiagnosticsState), []);
   const [pwaChecks, setPwaChecks] = useState<{ swActive: boolean; fontCacheReady: boolean; manifestLinked: boolean }>({
     swActive: false,
     fontCacheReady: false,
@@ -266,7 +276,7 @@ export const SettingsScreen: React.FC = () => {
                         key={option.id}
                         onClick={() => setThemeMode(option.id)}
                         className={cx(
-                          'relative overflow-hidden rounded-2xl border p-4 text-left transition-all',
+                          'relative overflow-hidden rounded-2xl border p-4 text-left transition-[transform,opacity,background-color,border-color,color,box-shadow]',
                           active
                             ? 'border-[var(--k-cyan)]/40 shadow-[0_0_0_1px_color-mix(in_srgb,var(--k-cyan)_30%,transparent)]'
                             : 'border-[var(--k-line)] hover:border-[var(--k-line-strong)]',
@@ -462,7 +472,7 @@ export const SettingsScreen: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3.5">
                     <div>
                       <div className="text-[11px] font-semibold text-[var(--k-t1)]">Lock this session</div>
-                      <div className="mt-0.5 k-caption">Demo passcode 1234 · the overlay stays until unlocked.</div>
+                      <div className="mt-0.5 k-caption">Uses your local device PIN saved in Operator Lock · overlay stays until unlocked.</div>
                     </div>
                     <Button onClick={() => setIsLocked(true)} disabled={isLocked}>
                       <Lock size={13} /> Lock now
@@ -780,20 +790,32 @@ export const SettingsScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
+                      if (devDiagnosticsEnabled) {
+                        triggerHaptic('tap');
+                        return;
+                      }
                       const next = versionTaps + 1;
-                      if (next >= 5) {
+                      if (next >= DEV_UNLOCK_TAPS) {
                         setVersionTaps(0);
-                        navigate('vitals');
+                        setDevDiagnosticsEnabled(true);
+                        triggerHaptic('success');
+                        notify('Developer diagnostics unlocked below.', 'success');
                       } else {
                         setVersionTaps(next);
+                        if (next >= 4) {
+                          triggerHaptic('tap');
+                          notify(`${DEV_UNLOCK_TAPS - next} more taps to unlock developer diagnostics.`, 'info');
+                        }
                       }
                     }}
-                    className="text-right rounded-lg p-1 transition-colors hover:bg-[var(--k-inset)]"
+                    className="text-right rounded-lg p-1 transition-colors hover:bg-[var(--k-inset)] active:scale-[0.97]"
                     aria-label="Application version 2.4.0"
                   >
                     <div className="k-mono text-[10.5px] uppercase tracking-[0.12em] k-faint">version</div>
                     <div className="mt-1 k-num text-[18px] font-semibold text-[var(--k-t1)]">2.4.0</div>
-                    <div className="mt-0.5 text-[11px] k-faint">Bhopal · 2026</div>
+                    <div className="mt-0.5 text-[11px] k-faint">
+                      {devDiagnosticsEnabled ? 'Diagnostics unlocked' : 'Bhopal · 2026'}
+                    </div>
                   </button>
                 </div>
               </Panel>
@@ -839,43 +861,85 @@ export const SettingsScreen: React.FC = () => {
                 </div>
               </Panel>
 
+              {devDiagnosticsEnabled ? (
+                <Panel className="p-5 sm:col-span-2" data-testid="dev-diagnostics-panel">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <SectionHead
+                      eyebrow="Developer mode · hidden by default"
+                      title="Tools & Diagnostics"
+                      subtitle="Optional showcase and diagnostic screens kept out of your daily business sidebar."
+                    />
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setDevDiagnosticsEnabled(false);
+                        triggerHaptic('tap');
+                        notify('Developer diagnostics hidden.', 'info');
+                      }}
+                    >
+                      Hide diagnostics
+                    </Button>
+                  </div>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                    {SHOWCASE_NAV_ITEMS.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('select');
+                            navigate(item.key);
+                          }}
+                          className="flex items-center gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-left transition-colors hover:border-[var(--k-cyan)]/40"
+                        >
+                          <Icon size={15} className="shrink-0 text-[var(--k-cyan)]" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[12.5px] font-semibold text-[var(--k-t1)]">{item.label}</span>
+                            <span className="block truncate text-[11px] text-[var(--k-t3)]">{item.hint}</span>
+                          </span>
+                          <ArrowUpRight size={13} className="shrink-0 text-[var(--k-t3)]" />
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('select');
+                        navigate('vitals');
+                      }}
+                      className="flex items-center gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-left transition-colors hover:border-[var(--k-cyan)]/40"
+                    >
+                      <Signal size={15} className="shrink-0 text-[var(--k-amber)]" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[12.5px] font-semibold text-[var(--k-t1)]">Web Vitals</span>
+                        <span className="block truncate text-[11px] text-[var(--k-t3)]">Performance & frame metrics</span>
+                      </span>
+                      <ArrowUpRight size={13} className="shrink-0 text-[var(--k-t3)]" />
+                    </button>
+                  </div>
+                </Panel>
+              ) : null}
               <Panel className="p-5 sm:col-span-2">
-                <SectionHead
-                  eyebrow="Hidden from main navigation"
-                  title="Tools & Diagnostics"
-                  subtitle="Optional showcase and diagnostic screens kept out of your daily business sidebar."
-                />
-                <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                  {SHOWCASE_NAV_ITEMS.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <button
-                        key={item.key}
-                        type="button"
-                        onClick={() => navigate(item.key)}
-                        className="flex items-center gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-left transition-colors hover:border-[var(--k-cyan)]/40"
-                      >
-                        <Icon size={15} className="shrink-0 text-[var(--k-cyan)]" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[12.5px] font-semibold text-[var(--k-t1)]">{item.label}</span>
-                          <span className="block truncate text-[11px] text-[var(--k-t3)]">{item.hint}</span>
-                        </span>
-                        <ArrowUpRight size={13} className="shrink-0 text-[var(--k-t3)]" />
-                      </button>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    onClick={() => navigate('vitals')}
-                    className="flex items-center gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3 text-left transition-colors hover:border-[var(--k-cyan)]/40"
-                  >
-                    <Signal size={15} className="shrink-0 text-[var(--k-amber)]" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[12.5px] font-semibold text-[var(--k-t1)]">Web Vitals</span>
-                      <span className="block truncate text-[11px] text-[var(--k-t3)]">Performance & frame metrics</span>
-                    </span>
-                    <ArrowUpRight size={13} className="shrink-0 text-[var(--k-t3)]" />
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="k-eyebrow">Mobile touch feel</div>
+                    <div className="mt-0.5 text-[13.5px] font-semibold text-[var(--k-t1)]">Tactile haptics</div>
+                    <div className="mt-0.5 k-caption">
+                      Subtle feedback on navigation, sync, and approval actions (automatically disabled when Reduced Motion is on).
+                    </div>
+                  </div>
+                  <Switch
+                    checked={hapticsOn}
+                    onChange={(next) => {
+                      setHapticsOn(next);
+                      setHapticsEnabled(next);
+                      if (next) triggerHaptic('select');
+                      notify(next ? 'Tactile haptics enabled.' : 'Tactile haptics muted.', 'info');
+                    }}
+                    label="Tactile haptics"
+                  />
                 </div>
               </Panel>
             </div>

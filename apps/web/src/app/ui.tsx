@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ArrowDownRight, ArrowUpRight, Check, Minus, X } from 'lucide-react';
 import type { Kpi, Tone } from './types';
 import { cx, inr, inrCompact, initials } from './format';
+import { useAnimatedMount, useDialogA11y } from './hooks/useDialogA11y';
 
 export const TONE_VAR: Record<Tone, string> = {
   cyan: 'var(--k-cyan)',
@@ -547,7 +548,7 @@ export const Tabs: React.FC<{
         aria-selected={active === item.id}
         onClick={() => onChange(item.id)}
         className={cx(
-          'relative flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold tracking-[-0.008em] transition-all focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] focus-visible:outline-offset-1 active:scale-[0.98]',
+          'relative flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold tracking-[-0.008em] transition-[color,transform] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] focus-visible:outline-offset-1 active:scale-[0.98]',
           active === item.id ? 'text-[var(--k-t1)]' : 'text-[var(--k-t3)] hover:text-[var(--k-t2)]',
         )}
       >
@@ -580,35 +581,30 @@ export const Modal: React.FC<{
   width?: number;
   side?: boolean;
 }> = ({ open, onClose, title, subtitle, eyebrow, children, width = 520, side }) => {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-    };
-  }, [open, onClose]);
+  const { mounted, closing } = useAnimatedMount(open, 170);
+  const dialogRef = useDialogA11y<HTMLDivElement>(open, onClose, { lockScroll: true });
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const modalNode = (
     <div className={cx('fixed inset-0 z-[120] flex', !side && 'p-4')} role="dialog" aria-modal="true" aria-label={title}>
       <button
-        className="absolute inset-0 bg-black/65 backdrop-blur-sm"
+        type="button"
+        className={cx(
+          'absolute inset-0 bg-black/60 backdrop-blur-[2px]',
+          closing ? 'k-backdrop-out' : 'k-backdrop-in',
+        )}
         onClick={onClose}
         aria-label="Close dialog"
         tabIndex={-1}
       />
       <div
+        ref={dialogRef}
         className={cx(
-          'k-fade relative z-10 flex max-h-full w-full flex-col overflow-hidden border border-[var(--k-line)] bg-[var(--k-panel-solid)] shadow-2xl',
+          'relative z-10 flex max-h-full w-full flex-col overflow-hidden border border-[var(--k-line)] bg-[var(--k-panel-solid)] shadow-2xl',
           side
-            ? 'ml-auto h-full rounded-l-3xl'
-            : 'm-auto max-h-[88vh] rounded-3xl',
+            ? cx('ml-auto h-full rounded-l-3xl', closing ? 'k-side-out' : 'k-side-in')
+            : cx('m-auto max-h-[88vh] rounded-3xl', closing ? 'k-dialog-out' : 'k-dialog-in'),
         )}
         style={{ maxWidth: width }}
       >
@@ -631,7 +627,7 @@ export const Modal: React.FC<{
 };
 
 export const Toast: React.FC<{ message: string; tone: 'success' | 'warning' | 'info' }> = ({ message, tone }) => (
-  <div className="pointer-events-none fixed top-[112px] left-1/2 z-[160] -translate-x-1/2 lg:top-auto lg:bottom-6 lg:left-auto lg:right-[324px] lg:translate-x-0">
+  <div className="pointer-events-none fixed bottom-[calc(78px+env(safe-area-inset-bottom))] left-1/2 z-[160] -translate-x-1/2 lg:bottom-6">
     <div
       className="k-glass k-fade flex max-w-[92vw] items-center gap-2.5 rounded-full px-4 py-2.5 text-[13px] font-medium tracking-[-0.004em] shadow-xl"
       style={{
@@ -643,6 +639,7 @@ export const Toast: React.FC<{ message: string; tone: 'success' | 'warning' | 'i
               : 'var(--k-line)',
       }}
       role="status"
+      aria-live="polite"
     >
       <span
         className="k-dot"

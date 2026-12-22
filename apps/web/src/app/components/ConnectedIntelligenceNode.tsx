@@ -39,7 +39,7 @@ export const ReferenceBadge: React.FC<ReferenceBadgeProps> = ({
     <button
       onClick={handleClick}
       className={cx(
-        'relative inline-flex items-center justify-center rounded-xl border transition-all duration-200',
+        'relative inline-flex items-center justify-center rounded-xl border transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200',
         'bg-[var(--k-violet-soft)] border-[var(--k-violet)] text-[var(--k-violet)]',
         'hover:bg-[var(--k-violet)] hover:text-[var(--k-bg)] hover:border-[var(--k-violet)]',
         'focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] focus-visible:outline-offset-2',
@@ -161,13 +161,13 @@ export const ConnectedIntelligenceNode: React.FC<ConnectedIntelligenceNodeProps>
       <div className="flex items-center gap-2 pt-3 border-t border-[var(--k-line)]">
         <button
           onClick={() => handleAction('view-detail')}
-          className="flex-1 py-2 rounded-xl bg-[var(--k-violet)] text-[var(--k-bg)] font-bold text-[11px] hover:brightness-110 transition-all"
+          className="flex-1 py-2 rounded-xl bg-[var(--k-violet)] text-[var(--k-bg)] font-bold text-[11px] hover:brightness-110 transition-[transform,opacity,background-color,border-color,color,box-shadow]"
         >
           View Reference Detail
         </button>
         <button
           onClick={() => handleAction('execute-action')}
-          className="flex-1 py-2 rounded-xl bg-[var(--k-cyan)] text-[var(--k-bg)] font-bold text-[11px] hover:brightness-110 transition-all"
+          className="flex-1 py-2 rounded-xl bg-[var(--k-cyan)] text-[var(--k-bg)] font-bold text-[11px] hover:brightness-110 transition-[transform,opacity,background-color,border-color,color,box-shadow]"
         >
           {reference.user_action}
         </button>

@@ -94,28 +94,28 @@ export function clamp(value: number, min = 0, max = 100): number {
 }
 
 export const TONE_TEXT: Record<string, string> = {
-  cyan: 'text-blue-300',
-  violet: 'text-violet-300',
-  amber: 'text-amber-300',
-  rose: 'text-rose-300',
-  sage: 'text-sky-300',
-  neutral: 'text-slate-300',
+  cyan: 'text-[var(--k-cyan)]',
+  violet: 'text-[var(--k-violet)]',
+  amber: 'text-[var(--k-amber)]',
+  rose: 'text-[var(--k-rose)]',
+  sage: 'text-[var(--k-info)]',
+  neutral: 'text-[var(--k-t2)]',
 };
 
 export const TONE_BG: Record<string, string> = {
-  cyan: 'bg-blue-400',
-  violet: 'bg-violet-400',
-  amber: 'bg-amber-400',
-  rose: 'bg-rose-400',
-  sage: 'bg-sky-400',
-  neutral: 'bg-slate-400',
+  cyan: 'bg-[var(--k-cyan)]',
+  violet: 'bg-[var(--k-violet)]',
+  amber: 'bg-[var(--k-amber)]',
+  rose: 'bg-[var(--k-rose)]',
+  sage: 'bg-[var(--k-info)]',
+  neutral: 'bg-[var(--k-t3)]',
 };
 
 export const TONE_RING: Record<string, string> = {
-  cyan: 'border-blue-400/30',
-  violet: 'border-violet-400/30',
-  amber: 'border-amber-400/30',
-  rose: 'border-rose-400/30',
-  sage: 'border-sky-400/30',
-  neutral: 'border-white/15',
+  cyan: 'border-[var(--k-cyan)]/30',
+  violet: 'border-[var(--k-violet)]/30',
+  amber: 'border-[var(--k-amber)]/30',
+  rose: 'border-[var(--k-rose)]/30',
+  sage: 'border-[var(--k-info)]/30',
+  neutral: 'border-[var(--k-line-strong)]',
 };

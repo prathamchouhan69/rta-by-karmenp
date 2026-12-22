@@ -113,7 +113,7 @@ export const MaterialsScreen: React.FC = () => {
             { id: 'dispatch', label: 'Dispatch', count: snapshot.dispatches.length },
           ]}
         />
-        <Chip tone="sage">GST 5% · HSN 2517</Chip>
+        <Chip tone="cyan">GST 5% · HSN 2517</Chip>
       </div>
 
       {tab === 'stock' ? (

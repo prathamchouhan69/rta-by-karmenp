@@ -96,7 +96,7 @@ export const PeopleScreen: React.FC = () => {
           { label: 'Team size', value: String(snapshot.team.length), hint: `${pods.length} pods · ${locationsCount} locations`, tone: 'cyan' as const },
           { label: 'Average load', value: `${avgLoad}%`, hint: 'Against a 100% week', tone: 'violet' as const },
           { label: 'Field presence', value: `${Math.round((onsite.length / Math.max(1, snapshot.team.length)) * 100)}%`, hint: `${snapshot.team.filter((member) => member.status === 'remote').length} remote today`, tone: 'amber' as const },
-          { label: 'Open capacity', value: `${100 - avgLoad}%`, hint: 'Before adding new work', tone: 'sage' as const },
+          { label: 'Open capacity', value: `${100 - avgLoad}%`, hint: 'Before adding new work', tone: 'cyan' as const },
         ].map((stat) => (
           <Panel key={stat.label} className="k-reveal p-4">
             <div className="flex items-center justify-between">

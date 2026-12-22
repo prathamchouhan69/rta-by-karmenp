@@ -151,3 +151,72 @@ test('Gateway rotates immediately across multiple keys on HTTP 429 with Retry-Af
   assert.ok(!JSON.stringify(snap).includes('key-slot-1'));
 });
 
+test('Gateway handles proactive pre-cooling, body quota exhaustion, circuit breaker open/half-open/close, and resetCooldowns', async () => {
+  let clock = 8_000_000;
+  let mode = 'low-quota';
+  const mockFetch = async (_url, init) => {
+    const auth = init.headers?.Authorization || '';
+    if (mode === 'low-quota') {
+      return new Response(JSON.stringify({ model: 'v/free-a', choices: [{ message: { content: 'ok' } }] }), {
+        status: 200,
+        headers: {
+          'content-type': 'application/json',
+          'x-ratelimit-remaining-requests': auth === 'Bearer k1' ? '2' : '90',
+          'x-ratelimit-limit-requests': '100',
+          'x-ratelimit-reset-requests': '20s',
+        },
+      });
+    }
+    if (mode === 'daily-quota') {
+      return new Response(
+        JSON.stringify({ error: { message: 'You exceeded your current quota, check billing (insufficient_quota)' } }),
+        { status: 429, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    return new Response(JSON.stringify({ model: 'v/free-a', choices: [{ message: { content: 'recovered' } }] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  const gw = new Gateway({
+    name: 'openrouter',
+    base: 'https://example.invalid/v1',
+    keys: ['k1', 'k2'],
+    strategy: 'priority',
+    proactiveRotatePct: 5,
+    breakerThreshold: 1,
+    breakerOpenMs: 20_000,
+    fetchFn: mockFetch,
+    now: () => clock,
+    rng: () => 0.5,
+  });
+
+  // First call hits k1 which returns 2/100 remaining -> proactively pre-cools k1
+  const r1 = await gw.chat({ model: 'v/free-a', messages: msg('hi') });
+  assert.equal(r1.keySlot, 1);
+  assert.equal(gw.healthSnapshot().proactiveRotations, 1);
+
+  // Next call rotates straight to k2 BEFORE hitting 429
+  const r2 = await gw.chat({ model: 'v/free-a', messages: msg('hi again') });
+  assert.equal(r2.keySlot, 2);
+
+  // Exhaust both keys with daily quota 429 -> opens circuit breaker
+  mode = 'daily-quota';
+  await assert.rejects(gw.chat({ model: 'v/free-a', messages: msg('boom') }), (e) => e.quotaExhausted === true);
+  assert.equal(gw.getCircuitState(clock), 'open');
+
+  // After breakerOpenMs -> half-open, successful call closes circuit
+  clock += 21_000;
+  assert.equal(gw.getCircuitState(clock), 'half-open');
+  mode = 'ok';
+  const r3 = await gw.chat({ model: 'v/free-a', messages: msg('probe') });
+  assert.equal(r3.text, 'recovered');
+  assert.equal(gw.getCircuitState(clock), 'closed');
+
+  // resetCooldowns clears quarantined slots
+  gw.resetCooldowns();
+  assert.equal(gw.healthSnapshot().quarantinedSlots, 0);
+  assert.equal(gw.healthSnapshot().healthySlots, 2);
+});
+
+

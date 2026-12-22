@@ -15,7 +15,7 @@ export interface FluxAdvisorMeta {
 
 export const FLUX_ADVISORS: FluxAdvisorMeta[] = [
   { id: 'growth', title: 'Chief Growth Advisor', shortTitle: 'Growth', scope: 'Expansion, new revenue streams, market roadmap & quarterly growth plans', tone: 'cyan' },
-  { id: 'financial', title: 'Chief Financial Advisor', shortTitle: 'Financial', scope: 'Cash-flow discipline, margins, working-capital buffers & break-even planning', tone: 'sage' },
+  { id: 'financial', title: 'Chief Financial Advisor', shortTitle: 'Financial', scope: 'Cash-flow discipline, margins, working-capital buffers & break-even planning', tone: 'cyan' },
   { id: 'marketing', title: 'Chief Marketing Advisor', shortTitle: 'Marketing', scope: 'Brand positioning, lead-gen channels, WhatsApp/B2B outreach & retention', tone: 'violet' },
   { id: 'sales', title: 'Chief Sales Advisor', shortTitle: 'Sales', scope: 'Pipeline hygiene, quote conversion, follow-up cadence & account expansion', tone: 'amber' },
   { id: 'operations', title: 'Chief Operations Advisor', shortTitle: 'Operations', scope: 'Delivery workflow, site productivity, dispatch efficiency & fleet planning', tone: 'cyan' },
@@ -32,7 +32,7 @@ export const FLUX_ADVISORS: FluxAdvisorMeta[] = [
   },
   { id: 'technology', title: 'Chief Technology & Automation Advisor', shortTitle: 'Tech & AI', scope: 'Process automation, AI governance, data organisation & tool selection', tone: 'violet' },
   { id: 'risk', title: 'Chief Risk Advisor', shortTitle: 'Risk', scope: 'Credit risk, supplier concentration, delay exposure & early-warning alerts', tone: 'amber' },
-  { id: 'strategy', title: 'Chief Strategy Advisor', shortTitle: 'Strategy', scope: 'Long-term positioning, decision trade-offs, OKRs & quarterly reviews', tone: 'sage' },
+  { id: 'strategy', title: 'Chief Strategy Advisor', shortTitle: 'Strategy', scope: 'Long-term positioning, decision trade-offs, OKRs & quarterly reviews', tone: 'violet' },
 ];
 
 export const BOARD_PRESETS: Array<{ id: string; label: string; advisorIds: string[]; description: string }> = [

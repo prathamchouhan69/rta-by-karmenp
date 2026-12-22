@@ -25,6 +25,11 @@ import { Button, Chip, EmptyState, PageHeader, Panel, SearchField, SectionHead, 
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { ConfirmActionModal } from '../components/ConfirmActionModal';
 import { WorkspaceNotesPins } from '../components/workspace/WorkspaceNotesPins';
+import { useNetworkStatus } from '../../hooks/useNetworkStatus';
+import { evaluateGoogleSyncState } from '../../lib/sync-state';
+import { triggerHaptic } from '../../lib/haptics';
+
+const GWS_LAST_SYNC_KEY = 'rta_gws_last_sync_v1';
 import {
   FIREBASE_PROJECT_ID,
   getAccessToken,
@@ -111,6 +116,7 @@ type ServiceTab =
 
 export const WorkspaceScreen: React.FC = () => {
   const { notify } = useWorkspace();
+  const { isOnline } = useNetworkStatus();
   const [tab, setTab] = useState<ServiceTab>('drive');
   const [needsAuth, setNeedsAuth] = useState<boolean>(() => !getAccessToken());
   const [accessToken, setAccessToken] = useState<string | null>(() => getAccessToken());
@@ -118,6 +124,13 @@ export const WorkspaceScreen: React.FC = () => {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem(GWS_LAST_SYNC_KEY);
+    } catch {
+      return null;
+    }
+  });
 
   // Cloud SQL persisted state
   const [pins, setPins] = useState<WorkspacePinRecord[]>([]);
@@ -208,6 +221,14 @@ export const WorkspaceScreen: React.FC = () => {
       setPins(p.pins);
       setNotes(n.notes);
       setActivity(a.activity);
+      const iso = new Date().toISOString();
+      setLastSyncedAt(iso);
+      try {
+        window.localStorage.setItem(GWS_LAST_SYNC_KEY, iso);
+      } catch {
+        /* ignore */
+      }
+      window.dispatchEvent(new Event('rta-gws-synced'));
     } catch {
       /* Ignore background DB sync issues until user acts */
     }
@@ -575,17 +596,39 @@ export const WorkspaceScreen: React.FC = () => {
         }
         description="Browse and manage Drive, Picker, Sheets, Docs, Gmail, Calendar, Tasks, Forms, Chat, Contacts, and operational notes inside your KARM console. Every write or delete action asks for explicit confirmation."
         meta={
-          <>
-            <Chip tone={needsAuth ? 'amber' : 'cyan'} dot>
-              {needsAuth ? 'Google sign-in needed' : `Connected · ${googleUser?.email ?? 'Google'}`}
-            </Chip>
-            <Chip tone="violet">{pins.length} pinned</Chip>
-            <Chip tone="neutral">{notes.length} notes</Chip>
-          </>
+          (() => {
+            const gwsState = evaluateGoogleSyncState({
+              isOnline,
+              hasToken: !needsAuth && Boolean(accessToken),
+              userEmail: googleUser?.email ?? null,
+              lastSyncedAt,
+            });
+            return (
+              <>
+                <Chip tone={gwsState.tone} dot>
+                  {gwsState.label}{gwsState.level === 'connected' && googleUser?.email ? ` · ${googleUser.email}` : ''}
+                </Chip>
+                <Chip tone="neutral">{gwsState.detail}</Chip>
+                <Chip tone="violet">{pins.length} pinned</Chip>
+                <Chip tone="neutral">{notes.length} notes</Chip>
+              </>
+            );
+          })()
         }
         actions={
           !needsAuth ? (
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy || !isOnline}
+                onClick={() => {
+                  triggerHaptic('tap');
+                  void loadSavedWorkspace().then(() => notify('Google Workspace sync status refreshed.', 'info'));
+                }}
+              >
+                <RefreshCw size={13} className={busy ? 'k-spin' : ''} /> Sync
+              </Button>
               <Button size="sm" onClick={() => void handleOpenPicker()}>
                 <FolderOpen size={13} /> Google Picker
               </Button>

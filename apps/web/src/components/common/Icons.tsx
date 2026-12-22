@@ -103,43 +103,6 @@ export const IconFlux: React.FC<KarmIconProps> = ({
   );
 };
 
-/** Life Scanning: High-frequency radar / plasma wave telemetry */
-export const IconLifeScan: React.FC<KarmIconProps> = ({
-  size = 20,
-  className = '',
-  state,
-  color,
-  strokeWidth = 1.75,
-  label = 'Life Scanning',
-  ariaHidden,
-  ...props
-}) => {
-  const stroke = resolveIconColor(state, color);
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={stroke}
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      role="img"
-      aria-label={label}
-      aria-hidden={ariaHidden ?? !label}
-      className={resolveIconClasses(state, className)}
-      {...props}
-    >
-      <path d="M3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12" />
-      <path d="M6.5 12C6.5 8.96243 8.96243 6.5 12 6.5C15.0376 6.5 17.5 8.96243 17.5 12" strokeDasharray="2 2" />
-      <circle cx="12" cy="12" r="2.5" fill={stroke} fillOpacity={0.25} />
-      <path d="M12 12L18.5 5.5" strokeWidth={1.5} />
-      <path d="M4 17L7 20L11 16L15 20L20 15" strokeWidth={1.5} />
-    </svg>
-  );
-};
-
 /** Tesla Coil Resonant Energy Arc */
 export const IconTeslaCoil: React.FC<KarmIconProps> = ({
   size = 20,

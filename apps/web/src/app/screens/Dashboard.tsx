@@ -287,7 +287,7 @@ export const DashboardScreen: React.FC = () => {
                         </div>
                         <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--k-inset)]">
                           <div
-                            className="h-full rounded-full transition-all duration-500"
+                            className="h-full rounded-full transition-[width] duration-500"
                             style={{ width: `${Math.min(100, item.sharePct)}%`, backgroundColor: item.color }}
                           />
                         </div>
@@ -393,7 +393,7 @@ export const DashboardScreen: React.FC = () => {
                   type="submit"
                   disabled={!fluxPrompt.trim()}
                   aria-label="Send command to Flux"
-                  className="k-btn-primary absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg transition-all disabled:opacity-40"
+                  className="k-btn-primary absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg transition-[transform,opacity,background-color,border-color,color,box-shadow] disabled:opacity-40"
                 >
                   <ArrowUpRight size={14} />
                 </button>
@@ -584,7 +584,7 @@ export const DashboardScreen: React.FC = () => {
                               <ArrowUpRight
                                 size={12}
                                 aria-hidden="true"
-                                className="text-[var(--k-t4)] opacity-0 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--k-cyan)] group-hover:opacity-100"
+                                className="text-[var(--k-t4)] opacity-0 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--k-cyan)] group-hover:opacity-100"
                               />
                             </span>
                           </td>

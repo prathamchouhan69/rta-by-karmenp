@@ -133,3 +133,95 @@ test('resetCooldowns clears cooling slots and re-closes open circuits', () => {
   assert.equal(engine.getCircuitState('mistral', clock), 'closed');
   assert.equal(engine.getProviderSnapshot('mistral', [fp], clock).healthySlots, 1);
 });
+
+test('extractRetryAfterFromBodyMs, detectQuotaExhaustion, and HTTP 529 classification work accurately', async () => {
+  const { extractRetryAfterFromBodyMs, detectQuotaExhaustion } = await import('./ai-failover.ts');
+  assert.equal(extractRetryAfterFromBodyMs('{"error":{"details":[{"retryDelay":"14.5s"}]}}'), 14_500);
+  assert.equal(extractRetryAfterFromBodyMs('Rate limit reached. Please try again in 1m10s.'), 70_000);
+  assert.equal(extractRetryAfterFromBodyMs('{"retry_after": 8}'), 8_000);
+  assert.equal(detectQuotaExhaustion('You exceeded your current quota, please check your billing'), true);
+  assert.equal(detectQuotaExhaustion('Rate limit exceeded for requests per minute'), false);
+
+  const policy = { ...DEFAULT_FAILOVER_POLICY, defaultCooldownSec: 30, maxCooldownSec: 600 };
+  const daily429 = classifyFailure(
+    429,
+    1,
+    null,
+    policy,
+    () => 0.5,
+    '{"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}',
+  );
+  assert.equal(daily429.kind, 'quota');
+  assert.equal(daily429.quarantine, true);
+  assert.equal(daily429.isDailyQuota, true);
+  assert.ok(daily429.cooldownMs >= 30 * 60_000);
+
+  const c529 = classifyFailure(529, 1, null, policy, () => 0.5);
+  assert.equal(c529.kind, 'transient');
+  assert.equal(c529.rotateKey, true);
+  assert.ok(c529.cooldownMs > 0);
+});
+
+test('proactive pre-rotation pre-cools slot when remaining quota hits threshold before 429', () => {
+  const clock = 4_000_000;
+  const engine = new AiFailoverEngine({ now: () => clock, rng: () => 0.5 });
+  const fp1 = fingerprintKey('secret-key-a');
+  const fp2 = fingerprintKey('secret-key-b');
+  const policy = sanitizeFailoverPolicy({ proactiveRotateThresholdPct: 10 });
+
+  // Healthy quota (50/100 = 50%) should NOT pre-cool
+  const notLow = engine.recordRateLimitHeaders(
+    'groq',
+    fp1,
+    1,
+    { 'x-ratelimit-remaining-requests': '50', 'x-ratelimit-limit-requests': '100', 'x-ratelimit-reset-requests': '20s' },
+    policy,
+    { totalSlots: 2, nowMs: clock },
+  );
+  assert.equal(notLow, false);
+
+  // Low quota (4/100 = 4% <= 10%) MUST pre-cool slot #1 so slot #2 serves next call
+  const low = engine.recordRateLimitHeaders(
+    'groq',
+    fp1,
+    1,
+    { 'x-ratelimit-remaining-requests': '4', 'x-ratelimit-limit-requests': '100', 'x-ratelimit-reset-requests': '20s' },
+    policy,
+    { totalSlots: 2, nowMs: clock },
+  );
+  assert.equal(low, true);
+  assert.deepEqual(engine.selectOrderedSlotIndices('groq', [fp1, fp2], 'priority', { nowMs: clock }), [1]);
+  assert.equal(engine.getEvents(5)[0]?.kind, 'proactive_rotated');
+  assert.equal(engine.getProviderSnapshot('groq', [fp1, fp2], clock).slots[0]?.rateLimit?.remainingRequests, 4);
+});
+
+test('drain mode, per-provider policy overrides, and exportState/importState round-trip without leaking secrets', () => {
+  let clock = 5_000_000;
+  const engine = new AiFailoverEngine({ now: () => clock, rng: () => 0.5 });
+  const fp = fingerprintKey('top-secret-raw-api-key');
+
+  engine.setProviderPolicyOverride('groq', { rotationStrategy: 'lowest-latency', defaultCooldownSec: 15 });
+  assert.equal(engine.getEffectivePolicy('groq', DEFAULT_FAILOVER_POLICY).rotationStrategy, 'lowest-latency');
+  assert.equal(engine.getEffectivePolicy('groq', DEFAULT_FAILOVER_POLICY).defaultCooldownSec, 15);
+
+  engine.setProviderDrained('groq', true);
+  assert.equal(engine.isProviderAvailable('groq', clock), false);
+
+  engine.recordFailure('gemini', fp, 1, 429, DEFAULT_FAILOVER_POLICY, { retryAfterMs: 45_000, nowMs: clock });
+  const exported = engine.exportState();
+  const rawJson = JSON.stringify(exported);
+  assert.ok(!rawJson.includes('top-secret-raw-api-key'), 'raw key must never be serialized');
+  assert.ok(rawJson.includes(fp), 'fingerprint should be preserved');
+
+  const restored = new AiFailoverEngine({ now: () => clock, rng: () => 0.5 });
+  assert.equal(restored.importState(JSON.parse(rawJson), clock), true);
+  assert.equal(restored.isProviderDrained('groq'), true);
+  assert.equal(restored.getEffectivePolicy('groq', DEFAULT_FAILOVER_POLICY).rotationStrategy, 'lowest-latency');
+  assert.equal(restored.getProviderSnapshot('gemini', [fp], clock).coolingSlots, 1);
+
+  // Advance past cooldown -> expired cooldown is discarded on import
+  clock += 60_000;
+  const restoredLater = new AiFailoverEngine({ now: () => clock, rng: () => 0.5 });
+  restoredLater.importState(JSON.parse(rawJson), clock);
+  assert.equal(restoredLater.getProviderSnapshot('gemini', [fp], clock).healthySlots, 1);
+});

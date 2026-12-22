@@ -726,7 +726,7 @@ export const DispatchMap: React.FC<{
           onClick={() => setExpanded(true)}
           aria-expanded={false}
           aria-label={`Expand live route map for ${activeRoute.corridor}`}
-          className="group relative w-full max-w-[300px] rounded-2xl border border-[var(--k-line-strong)] bg-[#121622] p-4 text-left shadow-[0_14px_38px_rgba(0,0,0,0.45)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--k-cyan)]/45 focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
+          className="group relative w-full max-w-[300px] rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] p-4 text-left shadow-[var(--k-shadow-soft)] transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-[var(--k-cyan)]/45 focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--k-cyan)]/25 bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]">

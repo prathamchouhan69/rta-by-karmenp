@@ -173,7 +173,7 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
                 setDragOverId(null);
               }}
               className={cx(
-                'group/reorder relative rounded-[20px] transition-all cursor-grab active:cursor-grabbing',
+                'group/reorder relative rounded-[20px] transition-[transform,opacity,background-color,border-color,color,box-shadow] cursor-grab active:cursor-grabbing',
                 isDragging && 'opacity-55 scale-[0.98]',
                 isDragOver && 'ring-2 ring-[var(--k-cyan)] ring-offset-2 ring-offset-transparent',
               )}

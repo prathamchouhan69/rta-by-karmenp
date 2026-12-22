@@ -57,8 +57,8 @@ interface ReadinessPayload {
 const ROLE_LABELS: Record<MemberRole, { label: string; scope: string; tone: Tone }> = {
   owner: { label: 'Owner', scope: 'Full control · Bank balances, live writes & RBAC', tone: 'cyan' },
   admin: { label: 'Admin', scope: 'Operations, finance, bank balances & team management', tone: 'violet' },
-  accountant: { label: 'Accountant', scope: 'Books, GST/TDS, bank balances & write approvals', tone: 'sage' },
-  finance: { label: 'Finance', scope: 'Money ledger, bank balances, invoices & compliance', tone: 'sage' },
+  accountant: { label: 'Accountant', scope: 'Books, GST/TDS, bank balances & write approvals', tone: 'cyan' },
+  finance: { label: 'Finance', scope: 'Money ledger, bank balances, invoices & compliance', tone: 'violet' },
   operations: { label: 'Operations', scope: 'Sites, fleet, materials & challans (bank balances hidden)', tone: 'amber' },
   staff: { label: 'Staff', scope: 'Challans, e-way & site logs (bank balances hidden)', tone: 'amber' },
   viewer: { label: 'Viewer', scope: 'Read-only summary (bank balances hidden)', tone: 'neutral' },
@@ -87,6 +87,21 @@ export const TeamAndReadinessPanel: React.FC<{
   const [members, setMembers] = useState<WorkspaceMemberRow[]>([]);
   const [readiness, setReadiness] = useState<ReadinessPayload | null>(null);
   const [secretsStatus, setSecretsStatus] = useState<SecretsStatusPayload | null>(null);
+  const [vaultHealth, setVaultHealth] = useState<{
+    ok: boolean;
+    activeKekVersion: number;
+    kekEphemeral: boolean;
+    avgHealthScore: number;
+    auditValid: boolean;
+    lastRestoreDrillAt: string | null;
+    lastRestoreDrillOk: boolean | null;
+  } | null>(null);
+  const [reliabilityInfo, setReliabilityInfo] = useState<{
+    level: number;
+    meta: { label: string; shortLabel: string; tone: 'cyan' | 'violet' | 'amber' | 'rose' };
+    lastChaosRunAt: string | null;
+    slo: { measuredAvailabilityPct: number };
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -98,10 +113,12 @@ export const TeamAndReadinessPanel: React.FC<{
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [teamRes, readyRes, secretsRes] = await Promise.all([
+      const [teamRes, readyRes, secretsRes, vaultRes, relRes] = await Promise.all([
         fetch('/api/business-os/team'),
         fetch('/api/business-os/readiness'),
         fetch('/api/business-os/secrets/status'),
+        fetch('/v1/secrets/status').catch(() => null),
+        fetch('/v1/reliability/status').catch(() => null),
       ]);
       if (teamRes.ok) {
         const teamData = (await teamRes.json()) as { members?: WorkspaceMemberRow[] };
@@ -114,6 +131,14 @@ export const TeamAndReadinessPanel: React.FC<{
       if (secretsRes.ok) {
         const secData = (await secretsRes.json()) as SecretsStatusPayload;
         if (secData.ok) setSecretsStatus(secData);
+      }
+      if (vaultRes && vaultRes.ok) {
+        const vData = await vaultRes.json();
+        setVaultHealth(vData);
+      }
+      if (relRes && relRes.ok) {
+        const rData = await relRes.json();
+        if (rData?.ok) setReliabilityInfo(rData);
       }
     } catch {
       notify('Could not refresh live readiness diagnostics.', 'warning');
@@ -261,6 +286,45 @@ export const TeamAndReadinessPanel: React.FC<{
                 <div className="mt-0.5 k-caption">Human approval gates enabled</div>
               </div>
             </div>
+
+            {vaultHealth || reliabilityInfo ? (
+              <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
+                  <div className="k-eyebrow">Vault &amp; KEK</div>
+                  <div className="mt-1 k-num text-[15px] font-bold text-[var(--k-cyan)]">
+                    {vaultHealth ? (vaultHealth.ok ? `KEK v${vaultHealth.activeKekVersion}` : 'Fail-closed') : 'Checking…'}
+                  </div>
+                  <div className="mt-0.5 k-caption">
+                    {vaultHealth ? `Health ${vaultHealth.avgHealthScore}/100 · Audit ${vaultHealth.auditValid ? 'OK' : 'Alert'}` : ''}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
+                  <div className="k-eyebrow">Degradation Ladder</div>
+                  <div className="mt-1 k-num text-[15px] font-bold text-[var(--k-violet)]">
+                    {reliabilityInfo?.meta.shortLabel ?? 'L0 Normal'}
+                  </div>
+                  <div className="mt-0.5 k-caption">Uptime probe: {reliabilityInfo?.slo.measuredAvailabilityPct ?? 100}%</div>
+                </div>
+                <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
+                  <div className="k-eyebrow">Last Restore Drill</div>
+                  <div className="mt-1 k-num text-[15px] font-bold text-[var(--k-t1)]">
+                    {vaultHealth?.lastRestoreDrillOk === true ? 'Passed' : vaultHealth?.lastRestoreDrillOk === false ? 'Failed' : 'Not run'}
+                  </div>
+                  <div className="mt-0.5 k-caption">
+                    {vaultHealth?.lastRestoreDrillAt ? new Date(vaultHealth.lastRestoreDrillAt).toLocaleDateString() : 'Run in Reliability tab'}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
+                  <div className="k-eyebrow">Last Chaos Test</div>
+                  <div className="mt-1 k-num text-[15px] font-bold text-[var(--k-t1)]">
+                    {reliabilityInfo?.lastChaosRunAt ? 'Verified' : 'Pending'}
+                  </div>
+                  <div className="mt-0.5 k-caption">
+                    {reliabilityInfo?.lastChaosRunAt ? new Date(reliabilityInfo.lastChaosRunAt).toLocaleDateString() : 'Run in Reliability tab'}
+                  </div>
+                </div>
+              </div>
+            ) : null}
 
             <div className="mt-4 space-y-2">
               {readiness.checks.map((check) => {

@@ -368,7 +368,7 @@ export const AdvisoryBoardPanel: React.FC<AdvisoryBoardPanelProps> = ({
                 aria-pressed={picked}
                 onClick={() => toggleAdvisor(advisor.id)}
                 className={cx(
-                  'flex flex-col items-start rounded-xl border p-3 text-left transition-all focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
+                  'flex flex-col items-start rounded-xl border p-3 text-left transition-[transform,opacity,background-color,border-color,color,box-shadow] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
                   picked
                     ? 'text-[var(--k-t1)]'
                     : 'border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-t2)] opacity-75 hover:opacity-100',

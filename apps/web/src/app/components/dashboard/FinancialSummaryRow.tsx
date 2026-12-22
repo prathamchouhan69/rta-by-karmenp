@@ -124,7 +124,7 @@ export const FinancialSummaryRow: React.FC<FinancialSummaryRowProps> = ({
           onClick={() => onNavigate('money')}
           data-testid="kpi-recognized-revenue"
           aria-label={`Recognized revenue ${summary.revenue.formattedValue}, ${summary.revenue.caption}`}
-          className="k-panel group flex min-w-0 flex-col justify-between p-4 text-left transition-all duration-200 hover:-translate-y-[1px] hover:border-[var(--k-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)] md:p-5"
+          className="k-panel group flex min-w-0 flex-col justify-between p-4 text-left transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 hover:-translate-y-[1px] hover:border-[var(--k-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)] md:p-5"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="k-mono truncate text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--k-t3)]">
@@ -166,7 +166,7 @@ export const FinancialSummaryRow: React.FC<FinancialSummaryRowProps> = ({
               aria-label="Revenue target attainment"
             >
               <div
-                className="h-full rounded-full transition-all duration-500"
+                className="h-full rounded-full transition-[width] duration-500"
                 style={{
                   width: `${attainmentBarWidth}%`,
                   background: revenueColor,
@@ -185,7 +185,7 @@ export const FinancialSummaryRow: React.FC<FinancialSummaryRowProps> = ({
           onClick={() => onNavigate('money')}
           data-testid="kpi-collected-revenue"
           aria-label={`Collected revenue ${summary.collected.formattedValue}, ${summary.collected.collectionRatePct}% realization`}
-          className="k-panel group flex min-w-0 flex-col justify-between p-4 text-left transition-all duration-200 hover:-translate-y-[1px] hover:border-[var(--k-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)] md:p-5"
+          className="k-panel group flex min-w-0 flex-col justify-between p-4 text-left transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 hover:-translate-y-[1px] hover:border-[var(--k-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)] md:p-5"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="k-mono truncate text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--k-t3)]">
@@ -220,7 +220,7 @@ export const FinancialSummaryRow: React.FC<FinancialSummaryRowProps> = ({
               aria-label="Invoice collection rate"
             >
               <div
-                className="h-full rounded-full transition-all duration-500"
+                className="h-full rounded-full transition-[width] duration-500"
                 style={{
                   width: `${collectionBarWidth}%`,
                   background: collectedColor,
@@ -239,7 +239,7 @@ export const FinancialSummaryRow: React.FC<FinancialSummaryRowProps> = ({
           onClick={() => onNavigate('money')}
           data-testid="kpi-open-receivables"
           aria-label={`Open receivables ${summary.pipeline.formattedOpen}, ${summary.pipeline.caption}`}
-          className="k-panel group flex min-w-0 flex-col justify-between p-4 text-left transition-all duration-200 hover:-translate-y-[1px] hover:border-[var(--k-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)] md:p-5"
+          className="k-panel group flex min-w-0 flex-col justify-between p-4 text-left transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 hover:-translate-y-[1px] hover:border-[var(--k-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)] md:p-5"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="k-mono truncate text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--k-t3)]">
@@ -280,7 +280,7 @@ export const FinancialSummaryRow: React.FC<FinancialSummaryRowProps> = ({
               {summary.pipeline.openInr > 0 && (
                 <>
                   <div
-                    className="h-full transition-all duration-500"
+                    className="h-full transition-[width] duration-500"
                     style={{
                       width: `${Math.max(0, 100 - overdueBarWidth)}%`,
                       background: 'var(--k-amber)',
@@ -288,7 +288,7 @@ export const FinancialSummaryRow: React.FC<FinancialSummaryRowProps> = ({
                   />
                   {overdueBarWidth > 0 && (
                     <div
-                      className="h-full transition-all duration-500"
+                      className="h-full transition-[width] duration-500"
                       style={{
                         width: `${overdueBarWidth}%`,
                         background: pipelineColor,
@@ -310,7 +310,7 @@ export const FinancialSummaryRow: React.FC<FinancialSummaryRowProps> = ({
           onClick={() => onNavigate('charts')}
           data-testid="kpi-net-cashflow"
           aria-label={`Net operating cashflow ${summary.netCash.formattedNet}, ${summary.netCash.caption}`}
-          className="k-panel group flex min-w-0 flex-col justify-between p-4 text-left transition-all duration-200 hover:-translate-y-[1px] hover:border-[var(--k-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)] md:p-5"
+          className="k-panel group flex min-w-0 flex-col justify-between p-4 text-left transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 hover:-translate-y-[1px] hover:border-[var(--k-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)] md:p-5"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="k-mono truncate text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--k-t3)]">

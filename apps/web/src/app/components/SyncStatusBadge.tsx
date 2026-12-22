@@ -20,6 +20,14 @@ import {
 import { cx, timeStamp } from '../format';
 import { useRouter } from '../router';
 import { useWorkspace } from '../workspace';
+import { getAccessToken, getFirebaseUser } from '../../lib/firebase';
+import { triggerHaptic } from '../../lib/haptics';
+import { evaluateGoogleSyncState, evaluateZohoSyncState } from '../../lib/sync-state';
+import { formatAgeLabel, useLiveChannel } from '../../hooks/useLiveChannel';
+import { useApp } from '../../context/AppContext';
+import { useI18n } from '../i18n';
+
+const GWS_LAST_SYNC_KEY = 'rta_gws_last_sync_v1';
 
 const OPS_QUEUE_KEY = 'karm_operational_records_queue_v1';
 const OPS_QUEUE_EVENT = 'karm-ops-queue-changed';
@@ -83,6 +91,18 @@ export const SyncStatusBadge: React.FC = () => {
   const { isOnline, wasOffline, offlineDurationLabel } = useNetworkStatus();
   const { snapshot, source, loading, ledgerConnected, postgresPersisted, refresh, notify } = useWorkspace();
   const { navigate } = useRouter();
+  const { reducedMotion, isForeground } = useApp();
+  const { locale } = useI18n();
+  const liveChannel = useLiveChannel();
+  const [ageTick, setAgeTick] = useState(0);
+  const lang: 'en' | 'hi' = locale === 'hi' ? 'hi' : 'en';
+
+  useEffect(() => {
+    const t = window.setInterval(() => setAgeTick((n) => n + 1), 5_000);
+    return () => window.clearInterval(t);
+  }, []);
+  void ageTick;
+  const ageStamp = formatAgeLabel(liveChannel.lastEventAtMs, liveChannel.clockOffsetMs, lang);
 
   const [open, setOpen] = useState(false);
   const [flushing, setFlushing] = useState(false);
@@ -101,6 +121,12 @@ export const SyncStatusBadge: React.FC = () => {
     opsPending: 0,
     totalPending: 0,
   });
+  const [googleTick, setGoogleTick] = useState(0);
+  const [zohoMeta, setZohoMeta] = useState<{
+    dc?: string | null | undefined;
+    writeEnabled?: boolean | undefined;
+    errorMessage?: string | null | undefined;
+  }>({});
 
   const panelRef = useRef<HTMLDivElement>(null);
   const probeInFlightRef = useRef(false);
@@ -172,6 +198,24 @@ export const SyncStatusBadge: React.FC = () => {
       window.clearTimeout(timeoutId);
       probeInFlightRef.current = false;
     }
+    try {
+      const osRes = await fetch('/api/business-os/status', { cache: 'no-store' });
+      if (osRes.ok) {
+        const osData = (await osRes.json()) as {
+          zohoDc?: string;
+          zohoWriteEnabled?: boolean;
+          zohoError?: string | null;
+          zoho?: { dc?: string; writeEnabled?: boolean; message?: string | null };
+        };
+        setZohoMeta({
+          dc: osData.zoho?.dc ?? osData.zohoDc ?? null,
+          writeEnabled: osData.zoho?.writeEnabled ?? osData.zohoWriteEnabled,
+          errorMessage: osData.zoho?.message ?? osData.zohoError ?? null,
+        });
+      }
+    } catch {
+      /* keep prior meta silently */
+    }
   }, []);
 
   useEffect(() => {
@@ -184,13 +228,18 @@ export const SyncStatusBadge: React.FC = () => {
         void loadQueues();
       }
     };
+    const onGoogleAuth = () => setGoogleTick((t) => t + 1);
     window.addEventListener(ZOHO_QUEUE_EVENT, onQueueChange);
     window.addEventListener(OPS_QUEUE_EVENT, onQueueChange);
     window.addEventListener('storage', onStorage);
+    window.addEventListener('karm:google-auth', onGoogleAuth);
+    window.addEventListener('rta-gws-synced', onGoogleAuth);
     return () => {
       window.removeEventListener(ZOHO_QUEUE_EVENT, onQueueChange);
       window.removeEventListener(OPS_QUEUE_EVENT, onQueueChange);
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('karm:google-auth', onGoogleAuth);
+      window.removeEventListener('rta-gws-synced', onGoogleAuth);
     };
   }, [loadQueues]);
 
@@ -271,13 +320,17 @@ export const SyncStatusBadge: React.FC = () => {
       await Promise.all([loadQueues(), probeHealth()]);
 
       if (zohoResult.sent > 0) {
+        triggerHaptic('success');
         notify(`Synced ${zohoResult.sent} offline draft${zohoResult.sent === 1 ? '' : 's'} to Zoho Books.`, 'success');
       } else if (zohoResult.failed4xx > 0) {
+        triggerHaptic('warning');
         notify('Some offline drafts need review in Documents → Queue.', 'warning');
       } else {
+        triggerHaptic('tap');
         notify('Connection health checked and workspace synced.', 'info');
       }
     } catch {
+      triggerHaptic('error');
       notify('Sync failed. Offline items remain safely queued on this device.', 'warning');
     } finally {
       setFlushing(false);
@@ -293,27 +346,35 @@ export const SyncStatusBadge: React.FC = () => {
     pulse: boolean;
   };
 
+  const isPaused = !isForeground || liveChannel.status === 'paused';
   const visual: BadgeVisual = !isOnline
-    ? { label: 'Offline', color: 'var(--k-amber)', soft: 'var(--k-amber-soft)', pulse: false }
-    : isBusy
-      ? { label: 'Syncing', color: 'var(--k-cyan)', soft: 'var(--k-cyan-soft)', pulse: true }
-      : health.state === 'error' || queues.zohoError4xx > 0
-        ? {
-            label: queues.zohoError4xx > 0 && health.state !== 'error' ? 'Review' : 'Degraded',
-            color: 'var(--k-rose)',
-            soft: 'var(--k-rose-soft)',
-            pulse: false,
-          }
-        : health.state === 'slow' || queues.zohoRetrying > 0
+    ? { label: lang === 'hi' ? 'ऑफ़लाइन' : 'Offline', color: 'var(--k-amber)', soft: 'var(--k-amber-soft)', pulse: false }
+    : isPaused
+      ? { label: lang === 'hi' ? 'रुका हुआ' : 'Paused', color: 'var(--k-violet)', soft: 'var(--k-violet-soft)', pulse: false }
+      : isBusy
+        ? { label: lang === 'hi' ? 'सिंक' : 'Syncing', color: 'var(--k-cyan)', soft: 'var(--k-cyan-soft)', pulse: !reducedMotion }
+        : health.state === 'error' || queues.zohoError4xx > 0 || liveChannel.ladderLevel >= 1
           ? {
-              label: queues.zohoRetrying > 0 ? 'Retrying' : 'Slow',
-              color: 'var(--k-amber)',
-              soft: 'var(--k-amber-soft)',
-              pulse: true,
+              label:
+                queues.zohoError4xx > 0 && health.state !== 'error'
+                  ? lang === 'hi' ? 'समीक्षा' : 'Review'
+                  : liveChannel.ladderLevel >= 1 && health.state !== 'error'
+                    ? liveChannel.ladderLabel
+                    : lang === 'hi' ? 'सीमित' : 'Degraded',
+              color: liveChannel.ladderLevel >= 3 || health.state === 'error' ? 'var(--k-rose)' : 'var(--k-amber)',
+              soft: liveChannel.ladderLevel >= 3 || health.state === 'error' ? 'var(--k-rose-soft)' : 'var(--k-amber-soft)',
+              pulse: false,
             }
-          : health.state === 'checking'
-            ? { label: 'Checking', color: 'var(--k-t2)', soft: 'var(--k-inset)', pulse: true }
-            : { label: 'Live', color: 'var(--k-cyan)', soft: 'var(--k-cyan-soft)', pulse: true };
+          : health.state === 'slow' || queues.zohoRetrying > 0
+            ? {
+                label: queues.zohoRetrying > 0 ? 'Retrying' : 'Slow',
+                color: 'var(--k-amber)',
+                soft: 'var(--k-amber-soft)',
+                pulse: !reducedMotion,
+              }
+            : health.state === 'checking' && liveChannel.status === 'connecting'
+              ? { label: lang === 'hi' ? 'जाँच' : 'Syncing', color: 'var(--k-t2)', soft: 'var(--k-inset)', pulse: !reducedMotion }
+              : { label: lang === 'hi' ? 'लाइव' : 'Live', color: 'var(--k-cyan)', soft: 'var(--k-cyan-soft)', pulse: !reducedMotion };
 
   const StatusIcon = !isOnline
     ? WifiOff
@@ -323,26 +384,27 @@ export const SyncStatusBadge: React.FC = () => {
         ? AlertTriangle
         : Wifi;
 
-  const badgeAriaLabel = `Sync status: ${visual.label}${health.latencyMs ? `, ${health.latencyMs}ms latency` : ''}${queues.totalPending > 0 ? `, ${queues.totalPending} pending offline item${queues.totalPending === 1 ? '' : 's'}` : ', no pending offline items'}. Click for details.`;
+  const badgeAriaLabel = `Live status: ${visual.label}, updated ${ageStamp}${health.latencyMs ? `, ${health.latencyMs}ms latency` : ''}${queues.totalPending > 0 ? `, ${queues.totalPending} pending offline item${queues.totalPending === 1 ? '' : 's'}` : ', no pending offline items'}. Click for details.`;
 
   return (
     <div ref={panelRef} className="relative shrink-0">
       <button
         type="button"
         onClick={() => {
+          triggerHaptic('tap');
           setOpen((prev) => !prev);
           if (!open) {
             void loadQueues();
             void probeHealth();
           }
         }}
-        data-testid="sync-status-badge"
+        data-testid="live-status-indicator"
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={badgeAriaLabel}
         title={badgeAriaLabel}
         className={cx(
-          'inline-flex h-9 items-center gap-1.5 rounded-full border px-2.5 backdrop-blur-xl transition-all',
+          'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 backdrop-blur-xl transition-[transform,opacity,background-color,border-color,color,box-shadow]',
           'shadow-[var(--k-shadow-soft)] hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-cyan)]',
           queues.totalPending > 0 ? 'pr-1.5' : 'sm:px-3',
         )}
@@ -360,24 +422,18 @@ export const SyncStatusBadge: React.FC = () => {
         <StatusIcon
           size={12}
           strokeWidth={2.2}
-          className={cx('hidden shrink-0 sm:block', isBusy && 'k-spin')}
+          className={cx('hidden shrink-0 sm:block', isBusy && !reducedMotion && 'k-spin')}
           aria-hidden="true"
         />
-        {!isOnline ? (
-          <span
-            data-testid="shell-offline-indicator"
-            className="k-mono text-[11px] font-semibold uppercase tracking-[0.09em] text-[var(--k-t1)]"
-          >
-            {visual.label}
-          </span>
-        ) : (
-          <span className="k-mono text-[11px] font-semibold uppercase tracking-[0.09em] text-[var(--k-t1)]">
-            {visual.label}
-          </span>
-        )}
-        {isOnline && health.latencyMs !== null && !isBusy ? (
-          <span className="k-mono hidden text-[11px] font-medium text-[var(--k-t3)] xl:inline">
-            {health.latencyMs}ms
+        <span
+          data-testid={!isOnline ? 'shell-offline-indicator' : undefined}
+          className="k-mono text-[11px] font-semibold uppercase tracking-[0.09em] text-[var(--k-t1)]"
+        >
+          {visual.label}
+        </span>
+        {isOnline && !isBusy ? (
+          <span className="k-mono hidden text-[10.5px] font-medium text-[var(--k-t3)] xl:inline">
+            {ageStamp}
           </span>
         ) : null}
         {queues.totalPending > 0 ? (
@@ -484,13 +540,108 @@ export const SyncStatusBadge: React.FC = () => {
                     </span>
                   </div>
 
+                  <div className="flex items-center justify-between gap-2 text-[12px]">
+                    <span className="flex items-center gap-2 text-[var(--k-t2)]">
+                      <Wifi size={13} className="text-[var(--k-violet)]" />
+                      Live channel
+                    </span>
+                    <span className="k-mono text-[11px] font-semibold text-[var(--k-cyan)]">
+                      {liveChannel.transport.toUpperCase()} · #{liveChannel.lastEventId} · {liveChannel.ladderLabel}
+                    </span>
+                  </div>
+
                   {health.checkedAt ? (
                     <div className="border-t border-[var(--k-line)] pt-1.5 k-mono text-[11px] text-[var(--k-t3)]">
-                      Probed {health.checkedAt}
+                      Updated {ageStamp} · Clock Δ {liveChannel.clockOffsetMs}ms · Probed {health.checkedAt}
                     </div>
                   ) : null}
                 </div>
               </div>
+
+              {/* Connected services live sync section */}
+              {(() => {
+                void googleTick;
+                const gwsUser = getFirebaseUser();
+                const gwsToken = getAccessToken();
+                let gwsLastSync: string | null = null;
+                try {
+                  gwsLastSync = window.localStorage.getItem(GWS_LAST_SYNC_KEY);
+                } catch {
+                  gwsLastSync = null;
+                }
+                const zohoSync = evaluateZohoSyncState({
+                  isOnline,
+                  source,
+                  ledgerConnected,
+                  zohoError4xx: queues.zohoError4xx,
+                  dc: zohoMeta.dc,
+                  writeEnabled: zohoMeta.writeEnabled,
+                  errorMessage: zohoMeta.errorMessage,
+                });
+                const googleSync = evaluateGoogleSyncState({
+                  isOnline,
+                  hasToken: Boolean(gwsToken),
+                  userEmail: gwsUser?.email ?? null,
+                  lastSyncedAt: gwsLastSync,
+                });
+                const toneVar = (tone: string) =>
+                  tone === 'cyan'
+                    ? 'var(--k-cyan)'
+                    : tone === 'violet'
+                      ? 'var(--k-violet)'
+                      : tone === 'amber'
+                        ? 'var(--k-amber)'
+                        : tone === 'rose'
+                          ? 'var(--k-rose)'
+                          : 'var(--k-t3)';
+                return (
+                  <div className="space-y-2">
+                    <div className="k-eyebrow">Connected services</div>
+                    <div className="space-y-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpen(false);
+                          navigate(zohoSync.level === 'live' ? 'money' : 'settings');
+                        }}
+                        className="flex w-full items-start justify-between gap-2 rounded-lg text-left hover:opacity-90"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--k-t1)]">
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ background: toneVar(zohoSync.tone) }} />
+                            Zoho Books
+                          </div>
+                          <div className="mt-0.5 truncate text-[11px] text-[var(--k-t3)]">{zohoSync.detail}</div>
+                        </div>
+                        <span className="k-mono shrink-0 text-[10.5px] font-semibold" style={{ color: toneVar(zohoSync.tone) }}>
+                          {zohoSync.label}
+                        </span>
+                      </button>
+                      <div className="border-t border-[var(--k-line)] pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpen(false);
+                            navigate('workspace');
+                          }}
+                          className="flex w-full items-start justify-between gap-2 rounded-lg text-left hover:opacity-90"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--k-t1)]">
+                              <span className="h-1.5 w-1.5 rounded-full" style={{ background: toneVar(googleSync.tone) }} />
+                              Google Workspace
+                            </div>
+                            <div className="mt-0.5 truncate text-[11px] text-[var(--k-t3)]">{googleSync.detail}</div>
+                          </div>
+                          <span className="k-mono shrink-0 text-[10.5px] font-semibold" style={{ color: toneVar(googleSync.tone) }}>
+                            {googleSync.label}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Offline queues section */}
               <div className="space-y-2">
@@ -593,6 +744,7 @@ export const SyncStatusBadge: React.FC = () => {
                   onClick={() => {
                     void probeHealth();
                     void loadQueues();
+                    liveChannel.reconnectNow();
                   }}
                   disabled={health.state === 'checking'}
                   className="k-btn !min-h-[36px] !px-3 !text-[12px]"

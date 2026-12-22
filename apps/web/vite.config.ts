@@ -25,10 +25,10 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         navigateFallback: '/offline.html',
-        navigateFallbackDenylist: [/^\/api/, /^\/flux/, /^\/healthz/, /^\/readyz/],
+        navigateFallbackDenylist: [/^\/api/, /^\/v1/, /^\/flux/, /^\/health/, /^\/healthz/, /^\/readyz/],
         runtimeCaching: [
           {
-            urlPattern: /^\/(?:api|flux|healthz|readyz)(?:\/|$)/,
+            urlPattern: /^\/(?:api|v1|flux|health|healthz|readyz)(?:\/|$)/,
             handler: 'NetworkOnly',
           },
           {

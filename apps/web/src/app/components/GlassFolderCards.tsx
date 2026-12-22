@@ -174,7 +174,7 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
               <span>{badge ?? 'FOLDER'}</span>
               <span>{date ?? 'Synced'}</span>
             </div>
-            <div className="mt-1.5 h-1.5 w-3/4 rounded-full bg-white/30" />
+            <div className="mt-1.5 h-1.5 w-3/4 rounded-full bg-[var(--k-line-strong)]" />
           </div>
 
           <div
@@ -251,7 +251,7 @@ export const GlassFolderCard: React.FC<GlassFolderCardProps> = ({
                 }}
                 aria-label={onAdd ? `Create new item in ${name}` : `${activeOpen ? 'Collapse' : 'Open'} ${name}`}
                 className={cx(
-                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
+                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-[transform,opacity,background-color,border-color,color,box-shadow] active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
                   activeOpen
                     ? 'border-[var(--k-cyan)] bg-[var(--k-cyan)] text-[#05141a] shadow-md'
                     : 'border-[var(--k-line-strong)] text-[var(--k-t1)] hover:border-[var(--k-cyan)] hover:text-[var(--k-cyan)]',

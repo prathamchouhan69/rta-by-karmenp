@@ -125,7 +125,7 @@ export const LoginScreen: React.FC = () => {
             <button
               onClick={() => setTheme('signal')}
               className={cx(
-                'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-semibold tracking-[-0.008em] transition-all',
+                'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-semibold tracking-[-0.008em] transition-[transform,opacity,background-color,border-color,color,box-shadow]',
                 !studio ? 'bg-gradient-to-r from-[#42d4e2] to-[#25b0c2] text-[#05141a] font-bold' : 'text-[#526079] hover:text-[#0f172a]',
               )}
             >
@@ -135,7 +135,7 @@ export const LoginScreen: React.FC = () => {
             <button
               onClick={() => setTheme('studio')}
               className={cx(
-                'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-semibold tracking-[-0.008em] transition-all',
+                'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-semibold tracking-[-0.008em] transition-[transform,opacity,background-color,border-color,color,box-shadow]',
                 studio ? 'bg-[#5a42c4] text-[#ffffff]' : 'text-[#7e8ca6] hover:text-[#eef3fc]',
               )}
             >
@@ -284,7 +284,7 @@ export const LoginScreen: React.FC = () => {
                     if (error) clearError();
                   }}
                   className={cx(
-                    'flex min-h-[36px] items-center justify-center gap-1.5 rounded-[9px] text-[12px] font-semibold transition-all',
+                    'flex min-h-[36px] items-center justify-center gap-1.5 rounded-[9px] text-[12px] font-semibold transition-[transform,opacity,background-color,border-color,color,box-shadow]',
                     authTab === 'code'
                       ? studio
                         ? 'bg-[#ffffff] text-[#0f172a] shadow-sm'
@@ -307,7 +307,7 @@ export const LoginScreen: React.FC = () => {
                     if (error) clearError();
                   }}
                   className={cx(
-                    'flex min-h-[36px] items-center justify-center gap-1.5 rounded-[9px] text-[12px] font-semibold transition-all',
+                    'flex min-h-[36px] items-center justify-center gap-1.5 rounded-[9px] text-[12px] font-semibold transition-[transform,opacity,background-color,border-color,color,box-shadow]',
                     authTab === 'zoho'
                       ? studio
                         ? 'bg-[#ffffff] text-[#0d7c8f] shadow-sm'
@@ -350,7 +350,7 @@ export const LoginScreen: React.FC = () => {
                         autoComplete="current-password"
                         placeholder="Enter secure code"
                         className={cx(
-                          'h-[52px] w-full rounded-[13px] border bg-transparent px-4 pr-12 text-[14px] outline-none transition-all',
+                          'h-[52px] w-full rounded-[13px] border bg-transparent px-4 pr-12 text-[14px] outline-none transition-[transform,opacity,background-color,border-color,color,box-shadow]',
                           studio
                             ? 'border-[#0f172a]/16 bg-[#ffffff] text-[#0f172a] placeholder:text-[#7b76a1] focus:border-[#5a42c4]/65 focus:ring-4 focus:ring-[#5a42c4]/12'
                             : 'border-white/15 bg-[#0c1018]/78 text-[#eef3fc] placeholder:text-[#5f6d87] focus:border-[#38ccdc]/70 focus:ring-4 focus:ring-[#6e4ce0]/18',
@@ -386,7 +386,7 @@ export const LoginScreen: React.FC = () => {
                     type="submit"
                     disabled={busy || !code.trim()}
                     className={cx(
-                      'flex h-[52px] w-full items-center justify-between rounded-[13px] px-5 text-[13.5px] font-bold tracking-[-0.012em] transition-all active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40',
+                      'flex h-[52px] w-full items-center justify-between rounded-[13px] px-5 text-[13.5px] font-bold tracking-[-0.012em] transition-[transform,opacity,background-color,border-color,color,box-shadow] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40',
                       studio
                         ? 'bg-gradient-to-r from-[#0d7c8f] to-[#5a42c4] text-[#ffffff] shadow-[0_10px_28px_rgba(40,69,184,0.24)] hover:from-[#1d338f] hover:to-[#461fb0]'
                         : 'bg-gradient-to-r from-[#42d4e2] to-[#25b0c2] text-[#05141a] shadow-[0_10px_28px_rgba(47,204,209,0.28)] hover:from-[#5ce0ec] hover:to-[#32c0d2]',
@@ -423,7 +423,7 @@ export const LoginScreen: React.FC = () => {
                   navigate('today');
                 }}
                 className={cx(
-                  'group flex w-full items-center justify-between rounded-[13px] border px-4 py-3.5 text-left transition-all',
+                  'group flex w-full items-center justify-between rounded-[13px] border px-4 py-3.5 text-left transition-[transform,opacity,background-color,border-color,color,box-shadow]',
                   studio
                     ? 'border-[#0f172a]/12 bg-[#ffffff]/90 hover:border-[#5a42c4]/35 hover:bg-[#ffffff]'
                     : 'border-white/12 bg-[#090a0f]/65 hover:border-[#9d86f5]/38 hover:bg-[#171c2c]/80',

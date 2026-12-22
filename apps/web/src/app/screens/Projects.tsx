@@ -299,7 +299,7 @@ export const ProjectsScreen: React.FC = () => {
           { label: 'Contracted value', value: inrCompact(totals.contracted), hint: '4 sites · 2 clients + 1 internal', tone: 'cyan' as const },
           { label: 'Earned value', value: inrCompact(totals.earned), hint: 'Certified to 24 November', tone: 'violet' as const },
           { label: 'Cost to date', value: inrCompact(totals.spent), hint: 'Plant, labour, materials', tone: 'amber' as const },
-          { label: 'Weighted margin', value: `${(((totals.earned - totals.spent) / Math.max(1, totals.earned)) * 100).toFixed(1)}%`, hint: 'Before overhead allocation', tone: 'sage' as const },
+          { label: 'Weighted margin', value: `${(((totals.earned - totals.spent) / Math.max(1, totals.earned)) * 100).toFixed(1)}%`, hint: 'Before overhead allocation', tone: 'violet' as const },
         ].map((stat) => (
           <Panel key={stat.label} className="k-reveal p-4">
             <div className="flex items-center justify-between">

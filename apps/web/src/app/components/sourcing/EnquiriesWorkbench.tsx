@@ -333,7 +333,7 @@ export const EnquiriesWorkbench: React.FC<Props> = ({
                     key={row.enquiry_id}
                     type="button"
                     onClick={() => onSelectId(row.enquiry_id)}
-                    className={`w-full rounded-xl border p-3 text-left transition-all ${
+                    className={`w-full rounded-xl border p-3 text-left transition-[transform,opacity,background-color,border-color,color,box-shadow] ${
                       isActive
                         ? 'border-[var(--k-cyan)]/50 bg-[var(--k-cyan-soft)]/50'
                         : 'border-[var(--k-line)] bg-[var(--k-inset)] hover:border-[var(--k-cyan)]/30'

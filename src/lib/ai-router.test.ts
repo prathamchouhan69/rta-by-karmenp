@@ -3,11 +3,13 @@ import test from 'node:test';
 import { AiFailoverEngine } from './ai-failover.ts';
 import {
   AI_PROVIDER_SPECS,
+  exportFailoverReport,
   extractJsonObjectFromText,
   getProviderKey,
   getProviderKeys,
   isPlaceholderEnvValue,
   rankProvidersForCall,
+  runGeminiWithFailover,
   runUnifiedAiCompletion,
   simulateFailoverScenario,
 } from './ai-router.ts';
@@ -53,6 +55,7 @@ test('rankProvidersForCall respects preferFreeFirst and disabledProviders', () =
         circuitBreakerOpenSec: 90,
         allowStaleKeyFallback: true,
         hedgeTimeoutMs: 0,
+        proactiveRotateThresholdPct: 5,
         updatedAt: new Date().toISOString(),
       },
     });
@@ -72,6 +75,7 @@ test('rankProvidersForCall respects preferFreeFirst and disabledProviders', () =
         circuitBreakerOpenSec: 90,
         allowStaleKeyFallback: true,
         hedgeTimeoutMs: 0,
+        proactiveRotateThresholdPct: 5,
         updatedAt: new Date().toISOString(),
       },
     });
@@ -198,3 +202,280 @@ test('extractJsonObjectFromText handles markdown fences and surrounding prose', 
   assert.equal(parsed2?.narrative, 'Steady growth');
   assert.equal(extractJsonObjectFromText('not json at all'), null);
 });
+
+test('runGeminiWithFailover rotates SDK calls across Gemini slots on RESOURCE_EXHAUSTED 429', async () => {
+  const engine = new AiFailoverEngine({ rng: () => 0.5 });
+  const seenKeys: string[] = [];
+  await withEnv(
+    {
+      GEMINI_API_KEY: 'gem-slot-1',
+      GEMINI_API_KEY_2: 'gem-slot-2',
+      GEMINI_API_KEY_3: undefined,
+      GEMINI_API_KEY_4: undefined,
+      GEMINI_API_KEYS: undefined,
+      GOOGLE_AI_API_KEY: undefined,
+    },
+    async () => {
+      const value = await runGeminiWithFailover(
+        'testOp',
+        async (apiKey) => {
+          seenKeys.push(apiKey);
+          if (apiKey === 'gem-slot-1') {
+            throw Object.assign(new Error('RESOURCE_EXHAUSTED: please retry in 10s'), { status: 429 });
+          }
+          return 'ok-from-slot-2';
+        },
+        { engine },
+      );
+      assert.equal(value, 'ok-from-slot-2');
+      assert.deepEqual(seenKeys, ['gem-slot-1', 'gem-slot-2']);
+      const report = exportFailoverReport(engine);
+      assert.equal(report.schema, 'rta-ai-failover-report/v1');
+      assert.ok(!JSON.stringify(report).includes('gem-slot-1'));
+      assert.ok(!JSON.stringify(report).includes('gem-slot-2'));
+    },
+  );
+});
+
+test('runUnifiedAiCompletion skips drained providers and falls back to alternate model on 429', async () => {
+  const originalFetch = globalThis.fetch;
+  const engine = new AiFailoverEngine({ rng: () => 0.5 });
+  engine.setProviderDrained('groq', true);
+  const seenModels: string[] = [];
+
+  globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { model?: string };
+    seenModels.push(body.model ?? '');
+    if (body.model === 'meta-llama/llama-3.3-70b-instruct:free') {
+      return new Response('{"error":{"message":"Model temporarily rate-limited"}}', { status: 429 });
+    }
+    return new Response(
+      JSON.stringify({
+        model: body.model,
+        choices: [{ message: { content: 'Fallback model OK' } }],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    await withEnv(
+      {
+        GROQ_API_KEY: 'drained-groq-key',
+        OPENROUTER_API_KEY: 'or-test-key',
+      },
+      async () => {
+        const result = await runUnifiedAiCompletion({
+          prompt: 'hi',
+          engine,
+          config: {
+            priorityOrder: ['groq', 'openrouter'],
+            disabledProviders: [],
+            preferFreeFirst: true,
+            rotationStrategy: 'priority',
+            defaultCooldownSec: 30,
+            maxCooldownSec: 300,
+            circuitBreakerThreshold: 3,
+            circuitBreakerOpenSec: 60,
+            allowStaleKeyFallback: true,
+            hedgeTimeoutMs: 0,
+            proactiveRotateThresholdPct: 5,
+            updatedAt: new Date().toISOString(),
+          },
+        });
+        assert.ok(result);
+        assert.equal(result.provider, 'openrouter');
+        assert.equal(result.text, 'Fallback model OK');
+        assert.equal(result.fallbackUsed, true);
+        assert.ok(result.attempted.some((a) => a.provider === 'groq' && a.skippedReason === 'provider_drained'));
+        assert.deepEqual(seenModels, ['meta-llama/llama-3.3-70b-instruct:free', 'mistralai/mistral-7b-instruct:free']);
+      },
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('runUnifiedAiCompletion aborts slower primary request when hedged secondary wins', async () => {
+  const originalFetch = globalThis.fetch;
+  const engine = new AiFailoverEngine({ rng: () => 0.5 });
+  let primaryAborted = false;
+
+  globalThis.fetch = ((url: string | URL | Request, init?: RequestInit) => {
+    const urlStr = String(url);
+    if (urlStr.includes('groq.com')) {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          primaryAborted = true;
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      });
+    }
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          model: 'mistral-small-latest',
+          choices: [{ message: { content: 'Fast hedged winner' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+  }) as typeof fetch;
+
+  try {
+    await withEnv(
+      {
+        GROQ_API_KEY: 'slow-groq-key',
+        MISTRAL_API_KEY: 'fast-mistral-key',
+      },
+      async () => {
+        const result = await runUnifiedAiCompletion({
+          prompt: 'race',
+          engine,
+          config: {
+            priorityOrder: ['groq', 'mistral'],
+            disabledProviders: [],
+            preferFreeFirst: true,
+            rotationStrategy: 'priority',
+            defaultCooldownSec: 30,
+            maxCooldownSec: 300,
+            circuitBreakerThreshold: 3,
+            circuitBreakerOpenSec: 60,
+            allowStaleKeyFallback: true,
+            hedgeTimeoutMs: 25,
+            proactiveRotateThresholdPct: 5,
+            updatedAt: new Date().toISOString(),
+          },
+        });
+        assert.ok(result);
+        assert.equal(result.provider, 'mistral');
+        assert.equal(result.hedged, true);
+        assert.equal(primaryAborted, true);
+      },
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('runUnifiedAiCompletion resolves vault keys first, enforces billing quarantine, and falls back to env', async () => {
+  const { SecretsVault } = await import('./secrets-vault.ts');
+  const { ReliabilityEngine } = await import('./reliability-engine.ts');
+  const originalFetch = globalThis.fetch;
+  const engine = new AiFailoverEngine({ rng: () => 0.5 });
+  const vault = new SecretsVault({ filePath: null, masterKey: 'test-router-vault-master-key-32b!' });
+  const reliability = new ReliabilityEngine({ filePath: null });
+
+  const freeVaultKey = ['gsk', 'vaultfree', '0123456789abcdef'].join('_');
+  const billingVaultKey = ['gsk', 'vaultpaid', '0123456789abcdef'].join('_');
+  const envFallbackKey = ['gsk', 'envfallback', '0123456789abcdef'].join('_');
+
+  vault.addSecret({
+    label: 'Groq Free Vault',
+    provider: 'groq',
+    category: 'ai_models',
+    purpose: 'test free route',
+    billingStatus: 'free',
+    value: freeVaultKey,
+    actor: 'test',
+  });
+  vault.addSecret({
+    label: 'Groq Paid Vault',
+    provider: 'groq',
+    category: 'ai_models',
+    purpose: 'test quarantine',
+    billingStatus: 'billing_enabled',
+    value: billingVaultKey,
+    actor: 'test',
+  });
+
+  const seenAuths: string[] = [];
+  globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+    const h = init?.headers as Record<string, string> | undefined;
+    seenAuths.push(h?.Authorization ?? '');
+    return new Response(
+      JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        choices: [{ message: { content: 'Vault served OK' } }],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    await withEnv({ GROQ_API_KEY: envFallbackKey }, async () => {
+      const res = await runUnifiedAiCompletion({
+        prompt: 'hello vault',
+        preferredProvider: 'groq',
+        maxAttempts: 1,
+        engine,
+        vault,
+        reliability,
+        config: {
+          priorityOrder: ['groq'],
+          disabledProviders: [],
+          preferFreeFirst: true,
+          rotationStrategy: 'priority',
+          defaultCooldownSec: 30,
+          maxCooldownSec: 300,
+          circuitBreakerThreshold: 3,
+          circuitBreakerOpenSec: 60,
+          allowStaleKeyFallback: true,
+          hedgeTimeoutMs: 0,
+          proactiveRotateThresholdPct: 5,
+          updatedAt: new Date().toISOString(),
+        },
+      });
+      assert.ok(res);
+      assert.equal(res.keySource, 'vault');
+      assert.equal(res.autopilotBadge?.costLabel, 'Free');
+      assert.deepEqual(seenAuths, [`Bearer ${freeVaultKey}`]);
+      assert.equal(reliability.getSnapshot().level, 0);
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('runUnifiedAiCompletion escalates ReliabilityEngine to L2 when all providers fail', async () => {
+  const { ReliabilityEngine } = await import('./reliability-engine.ts');
+  const originalFetch = globalThis.fetch;
+  const engine = new AiFailoverEngine({ rng: () => 0.5 });
+  const reliability = new ReliabilityEngine({ filePath: null });
+
+  globalThis.fetch = (async () => new Response('{}', { status: 503 })) as typeof fetch;
+  try {
+    await withEnv({ GROQ_API_KEY: 'down-key-1' }, async () => {
+      const res = await runUnifiedAiCompletion({
+        prompt: 'fail test',
+        preferredProvider: 'groq',
+        maxAttempts: 1,
+        engine,
+        useVault: false,
+        reliability,
+        config: {
+          priorityOrder: ['groq'],
+          disabledProviders: [],
+          preferFreeFirst: true,
+          rotationStrategy: 'priority',
+          defaultCooldownSec: 30,
+          maxCooldownSec: 300,
+          circuitBreakerThreshold: 3,
+          circuitBreakerOpenSec: 60,
+          allowStaleKeyFallback: true,
+          hedgeTimeoutMs: 0,
+          proactiveRotateThresholdPct: 5,
+          updatedAt: new Date().toISOString(),
+        },
+      });
+      assert.equal(res, null);
+      assert.equal(reliability.getSnapshot().level, 2);
+      const sched = reliability.getBriefingScheduleStatus();
+      assert.equal(sched.prewarmTargetIst, '07:55 IST');
+      assert.equal(sched.briefingTargetIst, '08:00 IST');
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+

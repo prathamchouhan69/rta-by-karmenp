@@ -27,6 +27,9 @@ import {
 } from './src/db/workspace.ts';
 import { createBusinessOsRouter } from './src/routes/business-os.ts';
 import { createAiSuiteRouter } from './src/routes/ai-suite.ts';
+import { createV1ControlCenterRouter } from './src/routes/v1-control-center.ts';
+import { createLiveChannelRouter } from './src/routes/live-channel.ts';
+import { createV3AgentsRouter } from './src/routes/v3-agents.ts';
 import { attachLiveTranslateWebSocket } from './src/lib/live-translate-ws.ts';
 
 const HOST = process.env.HOST || '0.0.0.0';
@@ -635,6 +638,12 @@ async function main() {
       timestamp: new Date().toISOString(),
     });
   });
+  app.get('/health/live', (_req: Request, res: Response) => {
+    res.json({ ok: true, status: 'alive', service: 'karm-app', uptimeSec: Math.round(process.uptime()), at: new Date().toISOString() });
+  });
+  app.get('/health/ready', (_req: Request, res: Response) => {
+    res.redirect(307, '/v1/health/ready');
+  });
 
   const server = http.createServer(app);
   const liveTranslateWss = attachLiveTranslateWebSocket(server);
@@ -828,6 +837,15 @@ async function main() {
     }),
   );
   app.use('/api/ai-suite', createAiSuiteRouter());
+  const liveChannel = createLiveChannelRouter();
+  app.use('/v1/events', liveChannel);
+  app.use('/api/business-os/live', liveChannel);
+  const v3Agents = createV3AgentsRouter();
+  app.use('/v1/agents', v3Agents);
+  app.use('/api/business-os/v1/agents', v3Agents);
+  const v1ControlCenter = createV1ControlCenterRouter();
+  app.use('/v1', v1ControlCenter);
+  app.use('/api/business-os/v1', v1ControlCenter);
   app.use('/api', gatewayHandler);
   app.use('/flux', gatewayHandler);
   app.get('/readyz', gatewayHandler);

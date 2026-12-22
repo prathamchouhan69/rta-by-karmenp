@@ -63,10 +63,10 @@ const FUNNEL_COLORS = ['#64748b', '#226ca8', '#38ccdc', '#9d86f5', '#6ea8e5'];
 
 const HEATMAP_STYLES: Record<0 | 1 | 2 | 3 | 4, string> = {
   0: 'bg-[var(--k-inset)] border-[var(--k-line)]',
-  1: 'bg-indigo-500/20 border-indigo-500/25',
-  2: 'bg-indigo-500/40 border-blue-400/40',
-  3: 'bg-blue-400/65 border-blue-300/60',
-  4: 'bg-blue-300 border-blue-200',
+  1: 'bg-[var(--k-violet-soft)] border-[var(--k-violet)]/25',
+  2: 'bg-[var(--k-cyan-soft)] border-[var(--k-cyan)]/35',
+  3: 'bg-[var(--k-cyan)]/55 border-[var(--k-cyan)]/60',
+  4: 'bg-[var(--k-cyan)] border-[var(--k-cyan)]',
 };
 
 function formatLakhs(value: number): string {

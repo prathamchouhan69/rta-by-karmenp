@@ -141,7 +141,7 @@ const PlaceMarkerWithInfo: React.FC<PlaceMarkerProps> = ({
                 type="button"
                 disabled={routing}
                 onClick={() => onRouteTo(place)}
-                className="inline-flex items-center gap-1 rounded bg-slate-900 px-2 py-1 text-[10px] font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded bg-[#0d7c8f] px-2 py-1 text-[10px] font-semibold text-white transition-colors hover:bg-[#095e6d] disabled:opacity-50"
               >
                 <RouteIcon size={10} /> {routing ? 'Routing…' : 'Route here'}
               </button>

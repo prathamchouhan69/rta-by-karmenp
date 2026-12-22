@@ -39,6 +39,12 @@ import { OfflineIndicator, PWAInstallButton } from '../components/InstallPrompt'
 import { SyncStatusBadge } from './components/SyncStatusBadge';
 import { LOCALE_OPTIONS, useI18n } from './i18n';
 import { clampAppBadgeCount } from '../lib/pwa-helpers';
+import { useAnimatedMount, useDialogA11y } from './hooks/useDialogA11y';
+import { useNetworkStatus } from '../hooks/useNetworkStatus';
+import { triggerHaptic } from '../lib/haptics';
+import { isDevDiagnosticsEnabled } from '../lib/dev-diagnostics';
+
+const PIN_KEY = 'rta_lock_pin_v1';
 
 const ROUTE_ICONS: Record<string, LucideIcon> = {
   today: LayoutDashboard,
@@ -71,7 +77,10 @@ const BrandMark: React.FC<{ collapsed?: boolean }> = ({ collapsed }) => {
   return (
     <button
       onClick={() => navigate('today')}
-      className={cx('group flex items-center gap-3 text-left', collapsed && 'justify-center')}
+      className={cx(
+        'group flex items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-cyan)]',
+        collapsed && 'justify-center',
+      )}
       aria-label="ṚTA by KARM · Command deck"
     >
       <span
@@ -79,7 +88,7 @@ const BrandMark: React.FC<{ collapsed?: boolean }> = ({ collapsed }) => {
           'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border transition-colors',
           isLightTheme
             ? 'border-[#0f172a]/15 bg-[#0f172a] shadow-[0_6px_18px_rgba(22,18,51,0.18)]'
-            : 'border-white/10 bg-[#171c2c]/70 shadow-[0_0_22px_rgba(110, 76, 224,0.18)]',
+            : 'border-white/10 bg-[#171c2c]/70 shadow-[0_0_22px_rgba(110,76,224,0.18)]',
         )}
       >
         <img src="/karm-symbol-white.png" alt="" className="h-7 w-7 object-contain" />
@@ -117,16 +126,35 @@ const Sidebar: React.FC<{
   const { snapshot, live, source, refresh, loading } = useWorkspace();
   const { mode, exitDemo, signOut } = useAuth();
   const { setIsLocked } = useApp();
+  const { isOnline } = useNetworkStatus();
   const [signOutOpen, setSignOutOpen] = useState(false);
 
   const criticalGatesCount = snapshot.gates.filter((gate) => gate.severity === 'critical').length;
-  const healthScore = live?.briefing?.health?.score ?? 94;
+  const liveHealthScore = typeof live?.briefing?.health?.score === 'number' ? live.briefing.health.score : null;
+  const sidebarStatusTitle = !isOnline
+    ? 'Offline cache'
+    : source === 'live'
+      ? liveHealthScore !== null
+        ? 'Live ledger'
+        : 'Connected live'
+      : source === 'practice'
+        ? 'Practice mode'
+        : 'Demo workspace';
+  const sidebarStatusBadge = !isOnline
+    ? 'OFFLINE'
+    : source === 'live'
+      ? liveHealthScore !== null
+        ? `${liveHealthScore}%`
+        : 'LIVE'
+      : source === 'practice'
+        ? 'LOCAL'
+        : 'SAMPLE';
   const operatorFullName = snapshot.operator === 'Karmen' ? 'Karmen Parmar' : snapshot.operator;
 
   return (
     <aside
       className={cx(
-        'fixed left-0 top-0 z-50 hidden h-full flex-col border-r border-[var(--k-line)] bg-[var(--k-sidebar)] backdrop-blur-2xl transition-[width] duration-300 lg:flex',
+        'fixed left-0 top-0 z-50 hidden h-full flex-col border-r border-[var(--k-line)] bg-[var(--k-sidebar)] backdrop-blur-md transition-[width] duration-200 lg:flex',
         collapsed ? 'w-[84px]' : 'w-[266px]',
       )}
     >
@@ -178,15 +206,33 @@ const Sidebar: React.FC<{
           <div className="mb-3 rounded-2xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Ring value={healthScore} size={34} stroke={3.5} tone="cyan" label="" />
+                {liveHealthScore !== null && isOnline ? (
+                  <Ring value={liveHealthScore} size={34} stroke={3.5} tone="cyan" label="" />
+                ) : (
+                  <div
+                    className={cx(
+                      'flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border',
+                      !isOnline
+                        ? 'border-[var(--k-amber)]/35 bg-[var(--k-amber-soft)] text-[var(--k-amber)]'
+                        : source === 'live'
+                          ? 'border-[var(--k-cyan)]/35 bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]'
+                          : 'border-[var(--k-violet)]/35 bg-[var(--k-violet-soft)] text-[var(--k-violet)]',
+                    )}
+                    aria-hidden="true"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-current" />
+                  </div>
+                )}
                 <div>
-                  <div className="text-[12px] font-bold tracking-[-0.01em] text-[var(--k-t1)]">Workspace healthy</div>
-                  <div className="mt-0.5 text-[11px] text-[var(--k-t3)]">Flux · {source === 'demo' ? 'sample records' : 'live records'}</div>
+                  <div className="text-[12px] font-bold tracking-[-0.01em] text-[var(--k-t1)]">{sidebarStatusTitle}</div>
+                  <div className="mt-0.5 text-[11px] text-[var(--k-t3)]">
+                    Flux · {source === 'demo' ? 'sample records' : source === 'practice' ? 'practice ledger' : 'live records'}
+                  </div>
                 </div>
               </div>
               <button
                 onClick={() => void refresh()}
-                className="rounded-md p-1.5 text-[var(--k-t3)] hover:bg-[var(--k-raised)] hover:text-[var(--k-cyan)]"
+                className="rounded-md p-1.5 text-[var(--k-t3)] hover:bg-[var(--k-raised)] hover:text-[var(--k-cyan)] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
                 aria-label="Refresh workspace"
               >
                 <RefreshCw size={13} className={loading ? 'k-spin' : ''} />
@@ -194,7 +240,9 @@ const Sidebar: React.FC<{
             </div>
             <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-[var(--k-t3)]">
               <span className="k-mono font-medium">SYNC {snapshot.syncedAt}</span>
-              <span className="k-mono font-semibold text-[var(--k-cyan)]">99.9%</span>
+              <span className={cx('k-mono font-semibold', !isOnline ? 'text-[var(--k-amber)]' : source === 'live' ? 'text-[var(--k-cyan)]' : 'text-[var(--k-t2)]')}>
+                {sidebarStatusBadge}
+              </span>
             </div>
           </div>
         ) : null}
@@ -408,14 +456,15 @@ const CommandPalette: React.FC<{ open: boolean; onClose: () => void }> = ({ open
     activeButton?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex, open]);
 
+  const { mounted, closing } = useAnimatedMount(open, 170);
+  const dialogRef = useDialogA11y<HTMLDivElement>(open, onClose, {
+    lockScroll: true,
+    initialFocusRef: inputRef,
+  });
+
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-        return;
-      }
       if (results.length === 0) return;
       if (event.key === 'ArrowDown') {
         event.preventDefault();
@@ -432,19 +481,29 @@ const CommandPalette: React.FC<{ open: boolean; onClose: () => void }> = ({ open
       }
     };
     document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
     };
-  }, [open, onClose, results, activeIndex]);
+  }, [open, results, activeIndex]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return (
     <div className="fixed inset-0 z-[130]" role="dialog" aria-modal="true" aria-label="Command palette">
-      <button className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} aria-label="Close command palette" tabIndex={-1} />
-      <div className="k-fade relative mx-auto mt-[12vh] w-[92vw] max-w-[620px] overflow-hidden rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] shadow-2xl">
+      <button
+        type="button"
+        className={cx('absolute inset-0 bg-black/55 backdrop-blur-[2px]', closing ? 'k-backdrop-out' : 'k-backdrop-in')}
+        onClick={onClose}
+        aria-label="Close command palette"
+        tabIndex={-1}
+      />
+      <div
+        ref={dialogRef}
+        className={cx(
+          'relative mx-auto mt-[12vh] w-[92vw] max-w-[620px] overflow-hidden rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] shadow-2xl',
+          closing ? 'k-dialog-out' : 'k-dialog-in',
+        )}
+      >
         <div className="flex items-center gap-3 border-b border-[var(--k-line)] px-4">
           <Search size={16} className="text-[var(--k-cyan)]" />
           <input
@@ -502,25 +561,26 @@ const CommandPalette: React.FC<{ open: boolean; onClose: () => void }> = ({ open
 const NotificationsPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const { snapshot } = useWorkspace();
   const { navigate } = useRouter();
+  const { mounted, closing } = useAnimatedMount(open, 150);
+  const panelRef = useDialogA11y<HTMLDivElement>(open, onClose);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  if (!mounted) return null;
 
   const urgentGates = snapshot.gates.filter((gate) => gate.severity === 'critical');
   const overdue = snapshot.invoices.filter((invoice) => invoice.status === 'overdue');
 
   return (
     <>
-      <button className="fixed inset-0 z-[90] cursor-default" onClick={onClose} aria-label="Close notifications" tabIndex={-1} />
-      <div className="k-fade absolute right-0 top-[calc(100%+10px)] z-[100] w-[360px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] shadow-2xl">
+      <button type="button" className="fixed inset-0 z-[90] cursor-default" onClick={onClose} aria-label="Close notifications" tabIndex={-1} />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-label="Notifications"
+        className={cx(
+          'absolute right-0 top-[calc(100%+10px)] z-[100] w-[360px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] shadow-2xl',
+          closing ? 'k-dialog-out' : 'k-dialog-in',
+        )}
+      >
         <div className="flex items-center justify-between border-b border-[var(--k-line)] px-4 py-3">
           <div>
             <div className="k-title text-[14.5px]">Attention signal</div>
@@ -596,9 +656,9 @@ const LiveTicker: React.FC = () => {
     source === 'demo' ? 'DEMO RECORDS · LABELLED' : 'ZOHO LEDGER · SOURCE OF TRUTH',
   ];
   return (
-    <div className="flex h-9 items-center overflow-hidden border-b border-[var(--k-line)] bg-[var(--k-bg-2)]/60">
-      <div className="flex shrink-0 items-center gap-2 border-r border-[var(--k-line)] px-4 h-full">
-        <span className="k-dot k-dot-pulse text-[var(--k-cyan)]" />
+    <div className="k-ticker-wrap flex h-8 items-center overflow-hidden border-b border-[var(--k-line)] bg-[var(--k-bg-2)]/70">
+      <div className="flex h-full shrink-0 items-center gap-2 border-r border-[var(--k-line)] px-4">
+        <span className="k-dot text-[var(--k-cyan)]" />
         <span className="k-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--k-t3)]">live signal</span>
       </div>
       <div className="relative flex-1 overflow-hidden">
@@ -637,14 +697,8 @@ const Topbar: React.FC<{
   const alerts = snapshot.gates.filter((gate) => gate.severity === 'critical').length + snapshot.invoices.filter((invoice) => invoice.status === 'overdue').length;
   const operatorFullName = snapshot.operator === 'Karmen' ? 'Karmen Parmar' : snapshot.operator;
 
-  useEffect(() => {
-    if (!profileOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setProfileOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [profileOpen]);
+  const { mounted: profileMounted, closing: profileClosing } = useAnimatedMount(profileOpen, 150);
+  const profileMenuRef = useDialogA11y<HTMLDivElement>(profileOpen, () => setProfileOpen(false));
 
   useEffect(() => {
     const navWithBadge = navigator as Navigator & {
@@ -660,9 +714,9 @@ const Topbar: React.FC<{
   }, [alerts]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--k-line)] bg-[var(--k-bg)]/82 backdrop-blur-2xl">
+    <header className="sticky top-0 z-40 border-b border-[var(--k-line)] bg-[var(--k-bg)]/90 backdrop-blur-md">
       <DynamicIsland />
-      <div className="k-landscape-header flex h-[58px] items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-6">
+      <div className="k-landscape-header flex h-[58px] items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))]">
         <button
           onClick={onMenu}
           className="k-icon-btn lg:!hidden"
@@ -713,7 +767,7 @@ const Topbar: React.FC<{
 
           <button
             onClick={onSearch}
-            className="group flex h-9 items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 text-[var(--k-t3)] transition-colors hover:border-[var(--k-line-strong)] hover:text-[var(--k-t2)]"
+            className="group flex h-9 items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3 text-[var(--k-t3)] transition-colors hover:border-[var(--k-line-strong)] hover:text-[var(--k-t2)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--k-cyan)]"
             aria-label="Search the workspace, Command K"
           >
             <Search size={14} />
@@ -768,7 +822,7 @@ const Topbar: React.FC<{
                 setProfileOpen((value) => !value);
                 setNotificationsOpen(false);
               }}
-              className="flex items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-1 pr-2 transition-colors hover:border-[var(--k-line-strong)]"
+              className="flex items-center gap-2 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-1 pr-2 transition-colors hover:border-[var(--k-line-strong)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--k-cyan)]"
               aria-label="Open account menu"
               aria-expanded={profileOpen}
             >
@@ -776,10 +830,18 @@ const Topbar: React.FC<{
               <span className="hidden text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-t2)] md:block">{snapshot.operator}</span>
               <ChevronRight size={11} className={cx('hidden text-[var(--k-t3)] transition-transform md:block', profileOpen && 'rotate-90')} />
             </button>
-            {profileOpen ? (
+            {profileMounted ? (
               <>
-                <button className="fixed inset-0 z-[90] cursor-default" onClick={() => setProfileOpen(false)} aria-label="Close account menu" tabIndex={-1} />
-                <div className="k-fade absolute right-0 top-[calc(100%+10px)] z-[100] w-[260px] overflow-hidden rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] p-2 shadow-2xl">
+                <button type="button" className="fixed inset-0 z-[90] cursor-default" onClick={() => setProfileOpen(false)} aria-label="Close account menu" tabIndex={-1} />
+                <div
+                  ref={profileMenuRef}
+                  role="dialog"
+                  aria-label="Account menu"
+                  className={cx(
+                    'absolute right-0 top-[calc(100%+10px)] z-[100] w-[260px] overflow-hidden rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] p-2 shadow-2xl',
+                    profileClosing ? 'k-dialog-out' : 'k-dialog-in',
+                  )}
+                >
                   <div className="mb-1 rounded-xl bg-[var(--k-inset)] px-3 py-2.5">
                     <div className="text-[13px] font-bold tracking-[-0.01em]">{operatorFullName}</div>
                     <div className="mt-0.5 text-[11px] text-[var(--k-t3)]">Owner · {organization?.name ?? 'Karm Enterprises'}</div>
@@ -805,7 +867,6 @@ const Topbar: React.FC<{
           </div>
         </div>
       </div>
-      <LiveTicker />
       <OfflineIndicator />
     </header>
   );
@@ -816,20 +877,34 @@ const SessionLock: React.FC = () => {
   const { snapshot } = useWorkspace();
   const [code, setCode] = useState('');
   const [error, setError] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const savedPin = useMemo(
+    () => (typeof window !== 'undefined' ? window.localStorage.getItem(PIN_KEY) || '' : ''),
+    [],
+  );
+  const dialogRef = useDialogA11y<HTMLDivElement>(true, () => {}, {
+    lockScroll: true,
+    initialFocusRef: savedPin ? inputRef : undefined,
+  });
+
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xl" role="dialog" aria-modal="true" aria-label="Session locked">
-      <div className="k-panel w-full max-w-[380px] p-7 text-center">
+    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Session locked">
+      <div ref={dialogRef} className="k-panel k-dialog-in w-full max-w-[380px] p-7 text-center">
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--k-cyan)]/25 bg-[var(--k-cyan-soft)] text-[var(--k-cyan)]">
           <Lock size={22} />
         </div>
         <div className="k-eyebrow mb-2">Session locked</div>
         <h2 className="k-title text-[26px]">Welcome back, {snapshot.operator}.</h2>
-        <p className="mt-2 text-[13px] k-muted">Enter the local passcode to reopen the operating deck.</p>
+        <p className="mt-2 text-[13px] k-muted">
+          {savedPin
+            ? 'Enter your local device PIN saved in Operator Lock to reopen the deck.'
+            : 'No local device PIN is set yet. Unlock to resume, or set a PIN in Operator Lock.'}
+        </p>
         <form
           className="mt-5 space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
-            if (code === '1234') {
+            if (!savedPin || code.trim() === savedPin) {
               setIsLocked(false);
               setCode('');
               setError(false);
@@ -839,21 +914,23 @@ const SessionLock: React.FC = () => {
             }
           }}
         >
-          <input
-            type="password"
-            inputMode="numeric"
-            value={code}
-            onChange={(event) => {
-              setCode(event.target.value);
-              setError(false);
-            }}
-            maxLength={4}
-            autoFocus
-            placeholder="••••"
-            aria-label="Passcode"
-            className="k-input !h-[52px] text-center !text-[22px] !tracking-[0.5em]"
-          />
-          {error ? <div className="k-state-error">That passcode did not match. Demo passcode: 1234.</div> : null}
+          {savedPin ? (
+            <input
+              ref={inputRef}
+              type="password"
+              inputMode="numeric"
+              value={code}
+              onChange={(event) => {
+                setCode(event.target.value);
+                setError(false);
+              }}
+              maxLength={8}
+              placeholder="••••"
+              aria-label="Local device PIN"
+              className="k-input !h-[52px] text-center !text-[22px] !tracking-[0.5em]"
+            />
+          ) : null}
+          {error ? <div className="k-state-error">PIN did not match the privacy PIN saved on this device.</div> : null}
           <Button type="submit" variant="primary" className="w-full !h-[44px]">Unlock workspace</Button>
         </form>
       </div>
@@ -861,10 +938,10 @@ const SessionLock: React.FC = () => {
   );
 };
 
-const MobileNav: React.FC<{ onMore: () => void }> = ({ onMore }) => {
+const MobileNav: React.FC<{ onMore: () => void; moreOpen: boolean }> = ({ onMore, moreOpen }) => {
   const { route, navigate } = useRouter();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--k-line)] bg-[var(--k-bg)]/92 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl lg:hidden" aria-label="Primary navigation">
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--k-line)] bg-[var(--k-bg)]/95 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden" aria-label="Primary navigation">
       <div className="flex h-[62px] items-center justify-around">
         {MOBILE_ITEMS.map((item) => {
           const active = route.key === item.key;
@@ -872,9 +949,12 @@ const MobileNav: React.FC<{ onMore: () => void }> = ({ onMore }) => {
           return (
             <button
               key={item.key}
-              onClick={() => navigate(item.key)}
+              onClick={() => {
+                triggerHaptic('select');
+                navigate(item.key);
+              }}
               className={cx(
-                'flex min-w-[52px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10.5px] font-semibold tracking-[-0.01em] transition-colors',
+                'flex min-w-[52px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10.5px] font-semibold tracking-[-0.01em] transition-[color,transform] active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
                 active ? 'text-[var(--k-cyan)]' : 'text-[var(--k-t3)]',
               )}
               aria-current={active ? 'page' : undefined}
@@ -885,8 +965,13 @@ const MobileNav: React.FC<{ onMore: () => void }> = ({ onMore }) => {
           );
         })}
         <button
-          onClick={onMore}
-          className="flex min-w-[52px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10.5px] font-semibold tracking-[-0.01em] text-[var(--k-t3)]"
+          onClick={() => {
+            triggerHaptic('tap');
+            onMore();
+          }}
+          aria-expanded={moreOpen}
+          aria-haspopup="dialog"
+          className="flex min-w-[52px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10.5px] font-semibold tracking-[-0.01em] text-[var(--k-t3)] transition-transform active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
         >
           <Menu size={18} />
           More
@@ -898,25 +983,26 @@ const MobileNav: React.FC<{ onMore: () => void }> = ({ onMore }) => {
 
 const MobileSheet: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const { navigate } = useRouter();
+  const { mounted, closing } = useAnimatedMount(open, 180);
+  const sheetRef = useDialogA11y<HTMLDivElement>(open, onClose, { lockScroll: true });
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
+  if (!mounted) return null;
   return (
     <div className="fixed inset-0 z-[110] lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
-      <button className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} aria-label="Close navigation" tabIndex={-1} />
-      <div className="k-fade absolute inset-x-0 bottom-0 max-h-[82vh] overflow-y-auto rounded-t-3xl border-t border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] p-4 pb-[calc(80px+env(safe-area-inset-bottom))]">
+      <button
+        type="button"
+        className={cx('absolute inset-0 bg-black/55 backdrop-blur-[2px]', closing ? 'k-backdrop-out' : 'k-backdrop-in')}
+        onClick={onClose}
+        aria-label="Close navigation"
+        tabIndex={-1}
+      />
+      <div
+        ref={sheetRef}
+        className={cx(
+          'absolute inset-x-0 bottom-0 max-h-[82vh] overflow-y-auto rounded-t-3xl border-t border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] p-4 pb-[calc(80px+env(safe-area-inset-bottom))]',
+          closing ? 'k-sheet-out' : 'k-sheet-in',
+        )}
+      >
         <div className="mb-4 flex items-center justify-between">
           <BrandMark />
           <IconButton onClick={onClose} aria-label="Close navigation">
@@ -962,6 +1048,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'v') {
+        if (!isDevDiagnosticsEnabled()) return;
         event.preventDefault();
         navigate('vitals');
         return;
@@ -991,13 +1078,14 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((value) => !value)}
       />
-      <div className={cx('min-h-screen min-w-0 overflow-x-clip transition-[padding] duration-300', sidebarCollapsed ? 'lg:pl-[84px]' : 'lg:pl-[266px]')}>
+      <div className={cx('min-h-screen min-w-0 overflow-x-clip transition-[padding] duration-200', sidebarCollapsed ? 'lg:pl-[84px]' : 'lg:pl-[266px]')}>
         <Topbar
           onMenu={() => setMobileSheet(true)}
           onSearch={() => setSearchOpen(true)}
           onToggleSidebar={() => setSidebarCollapsed((value) => !value)}
           sidebarCollapsed={sidebarCollapsed}
         />
+        <LiveTicker />
         <main id="main-content" className="k-safe-bottom px-4 py-5 md:px-6 md:py-6 xl:px-8">
           <div className="mx-auto w-full max-w-[1540px]">{children}</div>
           <footer className="mx-auto mt-10 flex w-full max-w-[1540px] flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] pt-4 text-[10.5px] text-[var(--k-t3)]">
@@ -1006,7 +1094,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
           </footer>
         </main>
       </div>
-      <MobileNav onMore={() => setMobileSheet(true)} />
+      <MobileNav onMore={() => setMobileSheet(true)} moreOpen={mobileSheet} />
       <MobileSheet open={mobileSheet} onClose={() => setMobileSheet(false)} />
       <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
       <GlobalQuickAction />

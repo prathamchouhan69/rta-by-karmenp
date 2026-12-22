@@ -27,6 +27,7 @@ import {
   type OperationalDomain,
   type ReadinessCheckItem,
 } from '../lib/operations-engine.ts';
+import { getOpsApprovalEngine, OPS_ACTION_KINDS } from '../lib/ops-approvals.ts';
 import {
   buildBiSummary,
   type BiChannelInput,
@@ -43,6 +44,8 @@ import {
 import {
   AI_PROVIDER_SPECS,
   clearFailoverEvents,
+  drainAiProvider,
+  exportFailoverReport,
   getAiFailoverHealth,
   getProviderKeys,
   getPublicRoutingSnapshot,
@@ -53,6 +56,7 @@ import {
   runUnifiedAiCompletion,
   saveAiRoutingConfig,
   simulateFailoverScenario,
+  updateProviderFailoverOverride,
 } from '../lib/ai-router.ts';
 
 const GEMINI_SPEC = AI_PROVIDER_SPECS.find((p) => p.id === 'gemini')!;
@@ -1456,6 +1460,7 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
     circuitBreakerOpenSec: z.number().int().min(10).max(3600).optional(),
     allowStaleKeyFallback: z.boolean().optional(),
     hedgeTimeoutMs: z.number().int().min(0).max(15000).optional(),
+    proactiveRotateThresholdPct: z.number().int().min(0).max(50).optional(),
   });
 
   router.put('/ai/routing', (req: Request, res: Response) => {
@@ -1475,6 +1480,9 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
     if (parsed.data.circuitBreakerOpenSec !== undefined) patch.circuitBreakerOpenSec = parsed.data.circuitBreakerOpenSec;
     if (parsed.data.allowStaleKeyFallback !== undefined) patch.allowStaleKeyFallback = parsed.data.allowStaleKeyFallback;
     if (parsed.data.hedgeTimeoutMs !== undefined) patch.hedgeTimeoutMs = parsed.data.hedgeTimeoutMs;
+    if (parsed.data.proactiveRotateThresholdPct !== undefined) {
+      patch.proactiveRotateThresholdPct = parsed.data.proactiveRotateThresholdPct;
+    }
     saveAiRoutingConfig(patch);
     res.json(getPublicRoutingSnapshot());
   });
@@ -1482,6 +1490,14 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
   // Live failover health, slot cooldowns, circuit state, and recent rotation events (zero secrets)
   router.get('/ai/failover/health', (_req: Request, res: Response) => {
     res.json(getAiFailoverHealth());
+  });
+
+  router.get('/ai/failover/export', (_req: Request, res: Response) => {
+    const report = exportFailoverReport();
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="rta-ai-failover-report.json"');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(JSON.stringify(report, null, 2));
   });
 
   const resetCooldownSchema = z.object({
@@ -1495,6 +1511,67 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
       return;
     }
     res.json(resetAiCooldowns(parsed.data.providerId));
+  });
+
+  const drainSchema = z.object({
+    providerId: z.string().trim().regex(/^[a-zA-Z0-9_-]{2,48}$/),
+    drained: z.boolean(),
+  });
+
+  router.post('/ai/failover/drain', (req: Request, res: Response) => {
+    const parsed = drainSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'Invalid drain request.' });
+      return;
+    }
+    const snap = drainAiProvider(parsed.data.providerId, parsed.data.drained);
+    if (!snap) {
+      res.status(404).json({ ok: false, error: 'Unknown AI provider.' });
+      return;
+    }
+    res.json(snap);
+  });
+
+  const overrideSchema = z.object({
+    providerId: z.string().trim().regex(/^[a-zA-Z0-9_-]{2,48}$/),
+    override: z
+      .object({
+        rotationStrategy: z.enum(['priority', 'round-robin', 'least-used', 'lowest-latency']).optional(),
+        defaultCooldownSec: z.number().int().min(5).max(3600).optional(),
+        maxCooldownSec: z.number().int().min(5).max(7200).optional(),
+        proactiveRotateThresholdPct: z.number().int().min(0).max(50).optional(),
+      })
+      .nullable(),
+  });
+
+  router.put('/ai/failover/override', (req: Request, res: Response) => {
+    const parsed = overrideSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'Invalid provider override.' });
+      return;
+    }
+    const cleanOverride = parsed.data.override
+      ? {
+          ...(parsed.data.override.rotationStrategy !== undefined
+            ? { rotationStrategy: parsed.data.override.rotationStrategy }
+            : {}),
+          ...(parsed.data.override.defaultCooldownSec !== undefined
+            ? { defaultCooldownSec: parsed.data.override.defaultCooldownSec }
+            : {}),
+          ...(parsed.data.override.maxCooldownSec !== undefined
+            ? { maxCooldownSec: parsed.data.override.maxCooldownSec }
+            : {}),
+          ...(parsed.data.override.proactiveRotateThresholdPct !== undefined
+            ? { proactiveRotateThresholdPct: parsed.data.override.proactiveRotateThresholdPct }
+            : {}),
+        }
+      : null;
+    const snap = updateProviderFailoverOverride(parsed.data.providerId, cleanOverride);
+    if (!snap) {
+      res.status(404).json({ ok: false, error: 'Unknown AI provider.' });
+      return;
+    }
+    res.json(snap);
   });
 
   router.post('/ai/failover/simulate', (req: Request, res: Response) => {
@@ -1655,6 +1732,105 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
         fetchedAt: new Date().toISOString(),
       });
     }
+  });
+
+  // Automated ops actions with single-use human approval gates & hash-chained audit
+  const proposeActionSchema = z.object({
+    kind: z.enum(OPS_ACTION_KINDS as [string, ...string[]]),
+    title: z.string().trim().min(3).max(140),
+    summary: z.string().trim().min(3).max(400),
+    targetRef: z.string().trim().max(80).optional(),
+    gate: z.enum(['G1', 'G2', 'G3', 'G4']).optional(),
+    payload: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional(),
+    proposedBy: z.string().trim().max(64).optional(),
+  });
+  const actorSchema = z.object({ actor: z.string().trim().max(64).optional() });
+  const rejectSchema = z.object({ actor: z.string().trim().max(64).optional(), reason: z.string().trim().max(200).optional() });
+  const executeSchema = z.object({ approvalToken: z.string().trim().min(8).max(128), actor: z.string().trim().max(64).optional() });
+  const pauseSchema = z.object({ paused: z.boolean(), actor: z.string().trim().max(64).optional() });
+
+  router.get('/approvals', (_req: Request, res: Response) => {
+    res.json({ ok: true, ...getOpsApprovalEngine().getSnapshot() });
+  });
+
+  router.get('/approvals/audit', (_req: Request, res: Response) => {
+    res.json({ ok: true, ...getOpsApprovalEngine().getAuditReport() });
+  });
+
+  router.post('/approvals', (req: Request, res: Response) => {
+    const parsed = proposeActionSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'Invalid ops action proposal.', details: parsed.error.flatten() });
+      return;
+    }
+    const record = getOpsApprovalEngine().propose({
+      kind: parsed.data.kind as (typeof OPS_ACTION_KINDS)[number],
+      title: parsed.data.title,
+      summary: parsed.data.summary,
+      targetRef: parsed.data.targetRef,
+      gate: parsed.data.gate,
+      payload: parsed.data.payload,
+      proposedBy: parsed.data.proposedBy,
+    });
+    res.status(201).json({ ok: true, action: record, snapshot: getOpsApprovalEngine().getSnapshot() });
+  });
+
+  router.post('/approvals/pause', (req: Request, res: Response) => {
+    const parsed = pauseSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'Expected boolean paused field.' });
+      return;
+    }
+    const snapshot = getOpsApprovalEngine().setPaused(parsed.data.paused, parsed.data.actor ?? 'owner');
+    res.json({ ok: true, ...snapshot });
+  });
+
+  router.post('/approvals/revoke-all', (req: Request, res: Response) => {
+    const parsed = actorSchema.safeParse(req.body ?? {});
+    const result = getOpsApprovalEngine().revokeAllPending(parsed.success ? parsed.data.actor ?? 'owner' : 'owner');
+    res.json({ ok: true, revokedCount: result.revokedCount, ...result.snapshot });
+  });
+
+  router.post('/approvals/:id/approve', (req: Request, res: Response) => {
+    const parsed = actorSchema.safeParse(req.body ?? {});
+    const id = Array.isArray(req.params.id) ? req.params.id[0] ?? '' : req.params.id ?? '';
+    const result = getOpsApprovalEngine().approve(id, parsed.success ? parsed.data.actor ?? 'owner' : 'owner');
+    if (!result.ok) {
+      res.status(result.code === 'NOT_FOUND' ? 404 : 409).json({ ok: false, code: result.code, error: result.message });
+      return;
+    }
+    res.json({ ok: true, action: result.record, approvalToken: result.approvalToken, snapshot: getOpsApprovalEngine().getSnapshot() });
+  });
+
+  router.post('/approvals/:id/reject', (req: Request, res: Response) => {
+    const parsed = rejectSchema.safeParse(req.body ?? {});
+    const id = Array.isArray(req.params.id) ? req.params.id[0] ?? '' : req.params.id ?? '';
+    const result = getOpsApprovalEngine().reject(
+      id,
+      parsed.success ? parsed.data.actor ?? 'owner' : 'owner',
+      parsed.success ? parsed.data.reason ?? '' : '',
+    );
+    if (!result.ok) {
+      res.status(result.code === 'NOT_FOUND' ? 404 : 409).json({ ok: false, code: result.code, error: result.message });
+      return;
+    }
+    res.json({ ok: true, action: result.record, snapshot: getOpsApprovalEngine().getSnapshot() });
+  });
+
+  router.post('/approvals/:id/execute', (req: Request, res: Response) => {
+    const parsed = executeSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'A valid single-use approvalToken is required.' });
+      return;
+    }
+    const id = Array.isArray(req.params.id) ? req.params.id[0] ?? '' : req.params.id ?? '';
+    const result = getOpsApprovalEngine().execute(id, parsed.data.approvalToken, parsed.data.actor ?? 'owner');
+    if (!result.ok) {
+      const status = result.code === 'NOT_FOUND' ? 404 : result.code === 'INVALID_TOKEN' ? 403 : 409;
+      res.status(status).json({ ok: false, code: result.code, error: result.message });
+      return;
+    }
+    res.json({ ok: true, action: result.record, snapshot: getOpsApprovalEngine().getSnapshot() });
   });
 
   return router;

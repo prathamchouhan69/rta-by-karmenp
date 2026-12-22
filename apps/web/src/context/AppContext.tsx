@@ -8,6 +8,7 @@ import {
 } from '../data/mockData';
 import { REFERENCES, ReferenceItem } from '../data/references';
 import { CHARTS, ChartItem } from '../data/charts';
+import { globalGovernor } from '../motion/governor';
 
 export type ScreenType =
   | 'dashboard' | 'now' | 'ledger' | 'harvest' | 'routes' | 'terrain' | 'gates' | 'aura' | 'ecosystems' | 'world'
@@ -155,10 +156,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isSpotlightOpen, setIsSpotlightOpen] = useState<boolean>(false);
   const [isLocked, setIsLocked] = useState<boolean>(false);
   const [isIslandExpanded, setIsIslandExpanded] = useState<boolean>(false);
-  const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+  const [reducedMotion, setReducedMotionState] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
+    try {
+      const saved = window.localStorage.getItem('karm_reduced_motion');
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+    } catch {
+      /* ignore storage restrictions */
+    }
     return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   });
+  const setReducedMotion = useCallback((val: boolean) => {
+    setReducedMotionState(val);
+    try {
+      window.localStorage.setItem('karm_reduced_motion', val ? '1' : '0');
+    } catch {
+      /* ignore storage restrictions */
+    }
+  }, []);
   const [isStandalone, setIsStandalone] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const nav = window.navigator as Navigator & { standalone?: boolean };
@@ -172,6 +188,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
   const autoLockTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastActivityAtRef = useRef<number>(Date.now());
+  const isLockedRef = useRef(isLocked);
+  isLockedRef.current = isLocked;
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('reduce-motion', reducedMotion);
+    document.body.classList.toggle('reduce-motion', reducedMotion);
+    const osReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    globalGovernor.updateSignals({ prefersReducedMotion: reducedMotion || osReduced });
+  }, [reducedMotion]);
 
   const resetAutoLockTimer = useCallback(() => {
     lastActivityAtRef.current = Date.now();
@@ -193,7 +218,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const visible = !document.hidden;
       setIsForeground(visible);
       document.body.dataset.bgPaused = visible ? 'false' : 'true';
-      if (visible && !isLocked && Date.now() - lastActivityAtRef.current >= AUTO_LOCK_MS) {
+      if (visible && !isLockedRef.current && Date.now() - lastActivityAtRef.current >= AUTO_LOCK_MS) {
         setIsLocked(true);
       }
     };
@@ -206,7 +231,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       document.body.dataset.bgPaused = 'true';
     };
     const motionMql = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    const onMotionChange = (ev: MediaQueryListEvent) => setReducedMotion(ev.matches);
+    const onMotionChange = (ev: MediaQueryListEvent) => {
+      try {
+        if (window.localStorage.getItem('karm_reduced_motion') === null) {
+          setReducedMotionState(ev.matches);
+        }
+      } catch {
+        setReducedMotionState(ev.matches);
+      }
+    };
     document.body.dataset.bgPaused = document.hidden ? 'true' : 'false';
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pageshow', onPageShow);
@@ -220,7 +253,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       window.removeEventListener('pagehide', onPageHide);
       motionMql?.removeEventListener?.('change', onMotionChange);
     };
-  }, [isLocked]);
+  }, []);
 
   const requestNotificationPermission = useCallback(async (): Promise<NotificationPermission | 'unsupported'> => {
     if (typeof window === 'undefined' || !('Notification' in window)) {

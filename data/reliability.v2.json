@@ -1,0 +1,164 @@
+{
+  "currentLevel": 0,
+  "currentReason": "All primary routes operational.",
+  "consecutiveHealthyTicks": 0,
+  "lastTransitionAt": "2026-12-21T19:55:45.701Z",
+  "events": [
+    {
+      "id": "deg-75500746",
+      "at": "2026-12-21T19:55:45.701Z",
+      "fromLevel": 0,
+      "toLevel": 2,
+      "reason": "chaos probe",
+      "source": "chaos"
+    },
+    {
+      "id": "deg-65d8b05c",
+      "at": "2026-12-21T19:43:59.808Z",
+      "fromLevel": 0,
+      "toLevel": 2,
+      "reason": "chaos probe",
+      "source": "chaos"
+    },
+    {
+      "id": "deg-1dff2dbb",
+      "at": "2026-12-21T19:42:11.963Z",
+      "fromLevel": 0,
+      "toLevel": 2,
+      "reason": "chaos probe",
+      "source": "chaos"
+    },
+    {
+      "id": "deg-3a994d24",
+      "at": "2026-12-21T19:41:50.872Z",
+      "fromLevel": 0,
+      "toLevel": 2,
+      "reason": "chaos probe",
+      "source": "chaos"
+    },
+    {
+      "id": "deg-f6e3b302",
+      "at": "2026-12-21T19:39:35.788Z",
+      "fromLevel": 0,
+      "toLevel": 2,
+      "reason": "chaos probe",
+      "source": "chaos"
+    }
+  ],
+  "lastChaosRunAt": "2026-12-21T19:55:45.597Z",
+  "chaosResults": [
+    {
+      "id": "tamper_ciphertext",
+      "name": "Tampered ciphertext injection",
+      "expected": "Decrypt throws and fails closed",
+      "measured": "Rejected tampered GCM tag immediately",
+      "passed": true,
+      "durationMs": 3,
+      "ranAt": "2026-12-21T19:55:45.597Z"
+    },
+    {
+      "id": "rate_limit_storm",
+      "name": "HTTP 429 burst & backup rotation",
+      "expected": "Rotates to backup slot with 0 crashes",
+      "measured": "Backup slot engaged cleanly; circuit rules enforced",
+      "passed": true,
+      "durationMs": 1,
+      "ranAt": "2026-12-21T19:55:45.597Z"
+    },
+    {
+      "id": "billing_escape",
+      "name": "Billing-enabled key on free-only route",
+      "expected": "Quarantined and refused",
+      "measured": "Refused with BILLING_QUARANTINE before outbound call",
+      "passed": true,
+      "durationMs": 1,
+      "ranAt": "2026-12-21T19:55:45.597Z"
+    },
+    {
+      "id": "restore_drill",
+      "name": "Encrypted backup & restore drill",
+      "expected": "Round-trip decrypt matches schema & audit chain",
+      "measured": "Encrypted archive restored and verified cleanly",
+      "passed": true,
+      "durationMs": 99,
+      "ranAt": "2026-12-21T19:55:45.597Z"
+    },
+    {
+      "id": "zoho_write_agent",
+      "name": "Agent requesting Zoho write credential",
+      "expected": "Blocked unconditionally",
+      "measured": "Rejected with ZOHO_WRITE_FORBIDDEN_FOR_AGENT",
+      "passed": true,
+      "durationMs": 1,
+      "ranAt": "2026-12-21T19:55:45.597Z"
+    },
+    {
+      "id": "bulkhead_shed",
+      "name": "Bulkhead overload & load-shedding",
+      "expected": "Excess call rejected cleanly without hanging",
+      "measured": "Shed excess request immediately; released cleanly",
+      "passed": true,
+      "durationMs": 1,
+      "ranAt": "2026-12-21T19:55:45.597Z"
+    },
+    {
+      "id": "ladder_hysteresis",
+      "name": "Degradation ladder hysteresis",
+      "expected": "Escalates immediately; resists single-tick flap",
+      "measured": "Escalated to L2 immediately; held level on single tick",
+      "passed": true,
+      "durationMs": 1,
+      "ranAt": "2026-12-21T19:55:45.597Z"
+    }
+  ],
+  "lastSyntheticCheck": {
+    "at": "2026-12-21T19:55:45.496Z",
+    "ok": false,
+    "checks": [
+      {
+        "name": "Vault resolver reachable",
+        "ok": true,
+        "latencyMs": 1,
+        "detail": "Envelope vault open and ready"
+      },
+      {
+        "name": "Audit hash-chain integrity",
+        "ok": true,
+        "latencyMs": 2,
+        "detail": "SHA-256 HMAC chain verified"
+      },
+      {
+        "name": "Encrypted backup & restore posture",
+        "ok": false,
+        "latencyMs": 1,
+        "detail": "Run restore drill to verify recovery"
+      },
+      {
+        "name": "Model Autopilot registry",
+        "ok": true,
+        "latencyMs": 1,
+        "detail": "0 discovered model(s) tracked"
+      }
+    ]
+  },
+  "sloSamples": [
+    {
+      "at": "2026-12-21T19:55:45.497Z",
+      "ok": true,
+      "latencyMs": 2,
+      "keySwapZeroFail": true
+    },
+    {
+      "at": "2026-12-21T19:55:45.496Z",
+      "ok": false,
+      "latencyMs": 5,
+      "keySwapZeroFail": true
+    }
+  ],
+  "briefingDeliveredDays": 0,
+  "briefingExpectedDays": 0,
+  "lastPrewarmAt": "2026-12-21T19:55:45.497Z",
+  "lastPrewarmOk": true,
+  "lastPrewarmDetail": "Pre-warm ready: vault open, audit verified (0 entries), 0 free model(s) tracked.",
+  "lastPrewarmDurationMs": 2
+}

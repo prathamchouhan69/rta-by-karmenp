@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { triggerHaptic } from '../../lib/haptics';
 import {
   Calendar,
   CheckCircle2,
@@ -38,6 +39,7 @@ import { Button, Modal, Tabs } from '../ui';
 import { useWorkspace } from '../workspace';
 import { ConfirmActionModal } from './ConfirmActionModal';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { useAnimatedMount, useDialogA11y } from '../hooks/useDialogA11y';
 
 interface CreatedResource {
   kind: QuickActionKind;
@@ -76,6 +78,8 @@ export const GlobalQuickAction: React.FC = () => {
   const { navigate } = useRouter();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const { mounted: menuMounted, closing: menuClosing } = useAnimatedMount(menuOpen, 150);
+  const menuRef = useDialogA11y<HTMLDivElement>(menuOpen, () => setMenuOpen(false));
   const [modalOpen, setModalOpen] = useState(false);
   const [kind, setKind] = useState<QuickActionKind>('doc');
 
@@ -131,15 +135,6 @@ export const GlobalQuickAction: React.FC = () => {
       window.removeEventListener('karm:google-auth', syncAuthFromMemory);
     };
   }, [syncAuthFromMemory]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
 
   useEffect(() => {
     if (!modalOpen || kind !== 'task' || !accessToken) return;
@@ -357,22 +352,29 @@ export const GlobalQuickAction: React.FC = () => {
 
   return (
     <>
-      {menuOpen ? (
+      {menuMounted ? (
         <button
           type="button"
-          className="fixed inset-0 z-[84] cursor-default bg-black/25"
+          className={cx(
+            'fixed inset-0 z-[84] cursor-default bg-black/25',
+            menuClosing ? 'k-backdrop-out' : 'k-backdrop-in',
+          )}
           onClick={() => setMenuOpen(false)}
           aria-label="Close quick action menu"
           tabIndex={-1}
         />
       ) : null}
 
-      <div className="fixed bottom-[82px] right-4 z-[85] flex flex-col items-end gap-2.5 lg:bottom-6 lg:right-6">
-        {menuOpen ? (
+      <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-[85] flex flex-col items-end gap-2.5 lg:bottom-6 lg:right-[max(1.5rem,env(safe-area-inset-right))]">
+        {menuMounted ? (
           <div
+            ref={menuRef}
             role="menu"
             aria-label="Global quick actions"
-            className="k-fade w-[288px] max-w-[calc(100vw-32px)] rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] p-2 shadow-2xl"
+            className={cx(
+              'w-[288px] max-w-[calc(100vw-32px)] rounded-2xl border border-[var(--k-line-strong)] bg-[var(--k-panel-solid)] p-2 shadow-2xl',
+              menuClosing ? 'k-dialog-out' : 'k-dialog-in',
+            )}
           >
             <div className="px-2.5 py-1.5 text-[10px] font-semibold tracking-[0.06em] text-[var(--k-t3)]">
               Quick create · Google Workspace
@@ -385,8 +387,11 @@ export const GlobalQuickAction: React.FC = () => {
                     key={item.kind}
                     type="button"
                     role="menuitem"
-                    onClick={() => openActionModal(item.kind)}
-                    className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--k-raised)] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
+                    onClick={() => {
+                      triggerHaptic('select');
+                      openActionModal(item.kind);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-[background-color,transform] hover:bg-[var(--k-raised)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
                   >
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] text-[var(--k-cyan)]">
                       <Icon size={16} />

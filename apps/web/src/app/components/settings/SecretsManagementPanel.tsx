@@ -17,6 +17,9 @@ import { cx } from '../../format';
 import { useAuth } from '../../auth';
 import { ZohoCredentialsModal } from './ZohoCredentialsModal';
 import { AiFailoverConsole, type FailoverPolicy, type RoutingSnapshot } from './AiFailoverConsole';
+import { SecretsVaultControlPanel } from './SecretsVaultControlPanel';
+import { ModelAutopilotPanel } from './ModelAutopilotPanel';
+import { ReliabilityControlPanel } from './ReliabilityControlPanel';
 
 export interface SecretVarStatus {
   key: string;
@@ -128,6 +131,7 @@ export const SecretsManagementPanel: React.FC<{
   const [savingRouting, setSavingRouting] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string>('all');
   const [query, setQuery] = useState('');
+  const [controlTab, setControlTab] = useState<'vault' | 'autopilot' | 'reliability' | 'env'>('vault');
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
@@ -469,6 +473,50 @@ export const SecretsManagementPanel: React.FC<{
     }
   };
 
+  const drainProvider = async (providerId: string, drained: boolean) => {
+    try {
+      const res = await fetch('/api/business-os/ai/failover/drain', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ providerId, drained }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.ok) {
+        setRouting(data);
+        notify(
+          drained ? `${providerId} placed in maintenance drain mode.` : `${providerId} resumed live routing.`,
+          'info',
+        );
+      } else {
+        notify('Could not update provider drain state.', 'warning');
+      }
+    } catch {
+      notify('Could not reach server to update drain mode.', 'warning');
+    }
+  };
+
+  const exportFailoverReport = async () => {
+    try {
+      const res = await fetch('/api/business-os/ai/failover/export');
+      if (!res.ok) {
+        notify('Could not export failover report.', 'warning');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'rta-ai-failover-report.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      notify('Exported secret-free failover report (JSON).', 'success');
+    } catch {
+      notify('Could not download failover report.', 'warning');
+    }
+  };
+
   const activeZoho = testResult ?? status?.zohoConnection ?? null;
   const activeDc = activeZoho?.dc ?? status?.zohoDc ?? 'in';
   const zohoRequiredTotal = totals.zohoRequiredTotal ?? 4;
@@ -487,6 +535,41 @@ export const SecretsManagementPanel: React.FC<{
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--k-line)] bg-[var(--k-panel)] p-1.5" role="tablist" aria-label="Secrets control center tabs">
+        {([
+          { id: 'vault', label: 'Vault & Keys' },
+          { id: 'autopilot', label: 'Model Autopilot' },
+          { id: 'reliability', label: 'Reliability & Ladder' },
+          { id: 'env', label: 'Env & 429 Failover' },
+        ] as const).map((t) => {
+          const active = controlTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setControlTab(t.id)}
+              className={cx(
+                'rounded-xl px-3.5 py-2 text-[12px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]',
+                active
+                  ? 'border border-[var(--k-cyan)]/60 text-[var(--k-t1)]'
+                  : 'border border-transparent text-[var(--k-t3)] hover:text-[var(--k-t1)]',
+              )}
+              style={active ? { background: 'color-mix(in srgb, var(--k-cyan) 14%, transparent)' } : undefined}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {controlTab === 'vault' ? <SecretsVaultControlPanel notify={notify} /> : null}
+      {controlTab === 'autopilot' ? <ModelAutopilotPanel notify={notify} /> : null}
+      {controlTab === 'reliability' ? <ReliabilityControlPanel notify={notify} /> : null}
+
+      {controlTab === 'env' ? (
+      <>
       <Panel className="p-5">
         <SectionHead
           eyebrow="Secrets Management · Minimal Setup"
@@ -728,7 +811,7 @@ export const SecretsManagementPanel: React.FC<{
                   <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                     <div
                       aria-label={`${item.key} masked status`}
-                      className="flex items-center gap-1.5 rounded-lg border border-[var(--k-line)] bg-[var(--k-surface)] px-2.5 py-1.5 k-mono text-[11px] text-[var(--k-t2)]"
+                      className="flex items-center gap-1.5 rounded-lg border border-[var(--k-line)] bg-[var(--k-panel-solid)] px-2.5 py-1.5 k-mono text-[11px] text-[var(--k-t2)]"
                     >
                       <Lock size={11} className="shrink-0 text-[var(--k-t3)]" />
                       <span>
@@ -792,6 +875,8 @@ export const SecretsManagementPanel: React.FC<{
           onSimulateFailover={simulateFailover}
           onClearEvents={clearFailoverEvents}
           onRefreshHealth={refreshRoutingTelemetry}
+          onDrainProvider={drainProvider}
+          onExportReport={exportFailoverReport}
         />
       ) : null}
 
@@ -939,6 +1024,8 @@ export const SecretsManagementPanel: React.FC<{
           await loadStatus();
         }}
       />
+      </>
+      ) : null}
     </div>
   );
 };

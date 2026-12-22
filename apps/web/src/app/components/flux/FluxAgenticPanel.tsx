@@ -13,8 +13,10 @@ import {
 } from 'lucide-react';
 import { Button, Chip, Panel, SectionHead } from '../../ui';
 import { cx } from '../../format';
+import { OpsApprovalQueue } from './OpsApprovalQueue';
+import { AdvancedAgentsWorkbench } from './AdvancedAgentsWorkbench';
 
-type HubTab = 'control' | 'missions' | 'policy' | 'memory-evals' | 'domains';
+type HubTab = 'approvals' | 'advanced' | 'control' | 'missions' | 'policy' | 'memory-evals' | 'domains';
 
 interface FlagItem {
   id: string;
@@ -63,7 +65,7 @@ interface FluxAgenticPanelProps {
 }
 
 export const FluxAgenticPanel: React.FC<FluxAgenticPanelProps> = ({ notify, onQueueAudit }) => {
-  const [hubTab, setHubTab] = useState<HubTab>('control');
+  const [hubTab, setHubTab] = useState<HubTab>('approvals');
   const [lang, setLang] = useState<'en' | 'hi'>('en');
   const [pauseAll, setPauseAll] = useState(false);
   const [flags, setFlags] = useState<Record<string, boolean>>(() => {
@@ -191,6 +193,8 @@ export const FluxAgenticPanel: React.FC<FluxAgenticPanelProps> = ({ notify, onQu
       {/* Sub-navigation */}
       <div className="flex flex-wrap gap-1.5 border-b border-[var(--k-line)] pb-2.5" role="tablist" aria-label="Agentic Hub sections">
         {([
+          ['approvals', 'Approvals Queue (Live)'],
+          ['advanced', 'Advanced (A1–A12)'],
           ['control', 'Flags & Control'],
           ['missions', 'Missions (P1)'],
           ['policy', 'Watchers & Policy (P2/P4)'],
@@ -214,6 +218,14 @@ export const FluxAgenticPanel: React.FC<FluxAgenticPanelProps> = ({ notify, onQu
           </button>
         ))}
       </div>
+
+      {hubTab === 'approvals' ? (
+        <OpsApprovalQueue notify={notify} onPauseChange={setPauseAll} />
+      ) : null}
+
+      {hubTab === 'advanced' ? (
+        <AdvancedAgentsWorkbench notify={notify} />
+      ) : null}
 
       {hubTab === 'control' ? (
         <div className="grid gap-3 md:grid-cols-2">

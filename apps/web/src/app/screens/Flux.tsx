@@ -26,12 +26,15 @@ import {
   Avatar,
   Button,
   Chip,
+  Modal,
   PageHeader,
   Panel,
   ScoreDial,
   SectionHead,
   toneVar,
 } from '../ui';
+import { useNetworkStatus } from '../../hooks/useNetworkStatus';
+import { triggerHaptic } from '../../lib/haptics';
 import { cx, timeStamp } from '../format';
 import type { FluxMessage } from '../types';
 import { SourcingSearchPanel, type SearchFormInput } from '../components/sourcing/SourcingSearchPanel';
@@ -103,6 +106,47 @@ export const FluxScreen: React.FC = () => {
   const { authMethod } = useAuth();
   const { route, setSub } = useRouter();
   const { snapshot, live, messages, asking, askFlux, clearConversation, source, notify } = useWorkspace();
+  const network = useNetworkStatus();
+  const [modelBadgeInfo, setModelBadgeInfo] = useState<{
+    badge: {
+      modelId: string;
+      provider: string;
+      costLabel: 'Free' | 'Local';
+      role: string;
+      fallbackUsed: boolean;
+      scoreDate: string | null;
+      compositeScore: number | null;
+    } | null;
+    scoreBreakdown: {
+      safetyFaithfulness: number;
+      accuracy: number;
+      jsonToolValidity: number;
+      latencyScore: number;
+      stabilityScore: number;
+      composite: number;
+      avgLatencyMs: number;
+      evaluatedAt: string;
+      syntheticDataUsed: boolean;
+    } | null;
+  } | null>(null);
+  const [scoreSheetOpen, setScoreSheetOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/v1/autopilot/badge/fast')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { ok?: boolean; badge?: typeof modelBadgeInfo extends infer T ? T extends { badge: infer B } ? B : never : never; scoreBreakdown?: typeof modelBadgeInfo extends infer T ? T extends { scoreBreakdown: infer S } ? S : never : never } | null) => {
+        if (active && data?.ok) {
+          setModelBadgeInfo({ badge: data.badge ?? null, scoreBreakdown: data.scoreBreakdown ?? null });
+        }
+      })
+      .catch(() => {
+        /* ignore badge fetch failure offline */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const isServerBacked = authMethod === 'setup_code' || (authMethod === 'google' && Boolean(api.readToken()));
 
@@ -1198,11 +1242,23 @@ export const FluxScreen: React.FC = () => {
                           </div>
                         ) : null}
 
-                        {message.role === 'assistant' && !message.pending && (message.evidence?.length || message.confidence) ? (
+                        {message.role === 'assistant' && !message.pending ? (
                           <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--k-line)] pt-2.5">
                             {message.confidence ? (
                               <Chip tone={CONFIDENCE_TONE[message.confidence]}>{message.confidence} confidence</Chip>
                             ) : null}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                triggerHaptic('tap');
+                                setScoreSheetOpen(true);
+                              }}
+                              title="Why this model?"
+                              className="inline-flex items-center gap-1 rounded-full border border-[var(--k-cyan)]/35 bg-[var(--k-inset)] px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--k-cyan)] transition-colors hover:border-[var(--k-cyan)]"
+                            >
+                              {modelBadgeInfo?.badge?.costLabel ?? 'Free'}
+                              {modelBadgeInfo?.badge?.compositeScore != null ? ` · ${modelBadgeInfo.badge.compositeScore}` : ''}
+                            </button>
                             {message.evidence?.map((item) => (
                               <span
                                 key={item}
@@ -1245,6 +1301,11 @@ export const FluxScreen: React.FC = () => {
             </div>
 
             <div className="border-t border-[var(--k-line)] p-3 md:p-4">
+              {!network.isOnline ? (
+                <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--k-rose)]/40 bg-[var(--k-inset)] px-3 py-2 text-[11px] text-[var(--k-rose)]">
+                  <span>L4 Offline Queue · Offline {network.offlineDurationLabel || 'now'}. Non-secret prompts wait safely; secrets are never queued on device.</span>
+                </div>
+              ) : null}
               {chatPhoto ? (
                 <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--k-cyan)]/35 bg-[var(--k-cyan-soft)] px-3 py-2 text-[10.5px]">
                   <div className="flex items-center gap-2">
@@ -1298,7 +1359,7 @@ export const FluxScreen: React.FC = () => {
                   <button
                     type="submit"
                     disabled={asking || (!draft.trim() && !chatPhoto)}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--k-violet)] text-white transition-opacity disabled:opacity-35"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--k-violet-deep)] text-[#f4f3ff] transition-opacity disabled:opacity-35"
                     aria-label="Send question"
                   >
                     <ArrowUp size={16} />
@@ -1505,6 +1566,74 @@ export const FluxScreen: React.FC = () => {
       ) : null}
         </div>
       </div>
+
+      <Modal
+        open={scoreSheetOpen}
+        onClose={() => setScoreSheetOpen(false)}
+        title="Why this model?"
+        subtitle="Free-Model Autopilot transparency sheet for Flux answers."
+      >
+        <div className="space-y-3 text-[12px]">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] p-2.5">
+              <div className="k-eyebrow">Cost Tier</div>
+              <div className="mt-0.5 font-semibold text-[var(--k-cyan)]">
+                {modelBadgeInfo?.badge?.costLabel ?? 'Free'} (zero silent paid usage)
+              </div>
+            </div>
+            <div className="rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] p-2.5">
+              <div className="k-eyebrow">Provider / Role</div>
+              <div className="mt-0.5 k-mono text-[11.5px] text-[var(--k-t1)]">
+                {modelBadgeInfo?.badge ? `${modelBadgeInfo.badge.provider} · ${modelBadgeInfo.badge.role}` : 'Auto free router · fast'}
+              </div>
+            </div>
+          </div>
+          {modelBadgeInfo?.badge ? (
+            <div className="rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2 text-[11px] text-[var(--k-t2)]">
+              Active model: <span className="k-mono text-[var(--k-t1)]">{modelBadgeInfo.badge.modelId}</span>
+              {modelBadgeInfo.badge.fallbackUsed ? ' · Fallback route active' : ' · Primary route'}
+            </div>
+          ) : (
+            <div className="rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-3 py-2 text-[11px] text-[var(--k-t3)]">
+              Discover free models and run the Golden-Set Check in Settings → Secrets Management → Model Autopilot to populate measured scores.
+            </div>
+          )}
+          {modelBadgeInfo?.scoreBreakdown ? (
+            <>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] p-2.5">
+                  <div className="k-eyebrow">Composite</div>
+                  <div className="k-num text-[16px] font-bold text-[var(--k-cyan)]">{modelBadgeInfo.scoreBreakdown.composite}/100</div>
+                </div>
+                <div className="rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] p-2.5">
+                  <div className="k-eyebrow">Safety (40%)</div>
+                  <div className="k-num text-[16px] font-bold text-[var(--k-t1)]">{modelBadgeInfo.scoreBreakdown.safetyFaithfulness}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] p-2.5">
+                  <div className="k-eyebrow">Accuracy (30%)</div>
+                  <div className="k-num text-[16px] font-bold text-[var(--k-t1)]">{modelBadgeInfo.scoreBreakdown.accuracy}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] p-2.5">
+                  <div className="k-eyebrow">JSON/Tool (15%)</div>
+                  <div className="k-num text-[16px] font-bold text-[var(--k-t1)]">{modelBadgeInfo.scoreBreakdown.jsonToolValidity}</div>
+                </div>
+                <div className="rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] p-2.5">
+                  <div className="k-eyebrow">Latency (10%)</div>
+                  <div className="k-num text-[16px] font-bold text-[var(--k-t1)]">{modelBadgeInfo.scoreBreakdown.avgLatencyMs} ms</div>
+                </div>
+                <div className="rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] p-2.5">
+                  <div className="k-eyebrow">Stability (5%)</div>
+                  <div className="k-num text-[16px] font-bold text-[var(--k-t1)]">{modelBadgeInfo.scoreBreakdown.stabilityScore}</div>
+                </div>
+              </div>
+              <div className="k-mono text-[10.5px] text-[var(--k-t3)]">
+                Evaluated {new Date(modelBadgeInfo.scoreBreakdown.evaluatedAt).toLocaleString()}
+                {modelBadgeInfo.scoreBreakdown.syntheticDataUsed ? ' · Synthetic golden-set harness' : ''}
+              </div>
+            </>
+          ) : null}
+        </div>
+      </Modal>
     </div>
   );
 };

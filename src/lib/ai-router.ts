@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import {
   AiFailoverEngine,
@@ -9,8 +9,17 @@ import {
   type FailoverEvent,
   type FailoverPolicy,
   type ProviderFailoverSnapshot,
+  type ProviderPolicyOverride,
   type RotationStrategy,
 } from './ai-failover.ts';
+import { getSecretsVault, VaultError, type SecretsVault } from './secrets-vault.ts';
+import {
+  getModelAutopilot,
+  type ModelAutopilotEngine,
+  type ModelBadge,
+  type ModelRole,
+} from './model-autopilot.ts';
+import { getReliabilityEngine, type ReliabilityEngine } from './reliability-engine.ts';
 
 export type {
   CircuitState,
@@ -18,6 +27,8 @@ export type {
   FailoverPolicy,
   KeySlotTelemetry,
   ProviderFailoverSnapshot,
+  ProviderPolicyOverride,
+  RateLimitQuotaSnapshot,
   RotationStrategy,
 } from './ai-failover.ts';
 
@@ -30,6 +41,7 @@ export interface AiProviderSpec {
   protocol: 'openai' | 'anthropic' | 'gemini';
   baseUrl: string;
   defaultModel: string;
+  fallbackModels?: readonly string[];
   costTier: AiCostTier;
   strengths: string;
   consoleUrl: string;
@@ -53,6 +65,8 @@ export interface AiCompletionResult {
   fallbackUsed: boolean;
   keySlot?: number;
   hedged?: boolean;
+  keySource?: 'vault' | 'env';
+  autopilotBadge?: ModelBadge;
   attempted: Array<{
     provider: string;
     ok: boolean;
@@ -72,6 +86,7 @@ export const AI_PROVIDER_SPECS: readonly AiProviderSpec[] = [
     protocol: 'openai',
     baseUrl: 'https://api.groq.com/openai/v1',
     defaultModel: 'llama-3.3-70b-versatile',
+    fallbackModels: ['llama-3.1-8b-instant', 'gemma2-9b-it'],
     costTier: 'free',
     strengths: 'Ultra-fast · Free tier',
     consoleUrl: 'https://console.groq.com/keys',
@@ -98,6 +113,7 @@ export const AI_PROVIDER_SPECS: readonly AiProviderSpec[] = [
     protocol: 'openai',
     baseUrl: 'https://openrouter.ai/api/v1',
     defaultModel: 'meta-llama/llama-3.3-70b-instruct:free',
+    fallbackModels: ['mistralai/mistral-7b-instruct:free', 'google/gemma-2-9b-it:free'],
     costTier: 'free',
     strengths: 'Multi-model gateway · :free routes',
     consoleUrl: 'https://openrouter.ai/keys',
@@ -111,6 +127,7 @@ export const AI_PROVIDER_SPECS: readonly AiProviderSpec[] = [
     protocol: 'openai',
     baseUrl: 'https://api.mistral.ai/v1',
     defaultModel: 'mistral-small-latest',
+    fallbackModels: ['open-mistral-nemo'],
     costTier: 'free',
     strengths: 'Structured JSON · Free experiment tier',
     consoleUrl: 'https://console.mistral.ai/api-keys/',
@@ -150,6 +167,7 @@ export const AI_PROVIDER_SPECS: readonly AiProviderSpec[] = [
     protocol: 'gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     defaultModel: 'gemini-2.5-flash',
+    fallbackModels: ['gemini-2.0-flash', 'gemini-1.5-flash'],
     costTier: 'free',
     strengths: 'Long context & vision · AI Studio free tier',
     consoleUrl: 'https://aistudio.google.com/apikey',
@@ -176,6 +194,7 @@ export const AI_PROVIDER_SPECS: readonly AiProviderSpec[] = [
     protocol: 'openai',
     baseUrl: 'https://api.openai.com/v1',
     defaultModel: 'gpt-4o-mini',
+    fallbackModels: ['gpt-3.5-turbo'],
     costTier: 'paid',
     strengths: 'Reliable JSON & tools · Paid tier',
     consoleUrl: 'https://platform.openai.com/api-keys',
@@ -189,6 +208,7 @@ export const AI_PROVIDER_SPECS: readonly AiProviderSpec[] = [
     protocol: 'anthropic',
     baseUrl: 'https://api.anthropic.com/v1',
     defaultModel: 'claude-3-5-sonnet-latest',
+    fallbackModels: ['claude-3-5-haiku-latest'],
     costTier: 'paid',
     strengths: 'Executive prose & analysis · Paid tier',
     consoleUrl: 'https://console.anthropic.com/settings/keys',
@@ -302,10 +322,48 @@ export const AI_PROVIDER_SPECS: readonly AiProviderSpec[] = [
 ];
 
 const ROUTING_FILE = resolve(process.cwd(), 'data', 'ai-routing.json');
+const FAILOVER_STATE_FILE = resolve(process.cwd(), 'data', 'ai-failover-state.json');
 
 const DEFAULT_ORDER = AI_PROVIDER_SPECS.map((p) => p.id);
 
-export const failoverEngine = new AiFailoverEngine();
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function flushFailoverStateToDisk(engine: AiFailoverEngine): void {
+  try {
+    const dir = dirname(FAILOVER_STATE_FILE);
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+    const tmpPath = `${FAILOVER_STATE_FILE}.${process.pid}.tmp`;
+    const serialized = JSON.stringify(engine.exportState());
+    writeFileSync(tmpPath, serialized, 'utf8');
+    renameSync(tmpPath, FAILOVER_STATE_FILE);
+  } catch {
+    /* ignore read-only or ephemeral filesystem failures */
+  }
+}
+
+function schedulePersistFailoverState(engine: AiFailoverEngine): void {
+  if (persistTimer) return;
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    flushFailoverStateToDisk(engine);
+  }, 400);
+  if (typeof persistTimer.unref === 'function') {
+    persistTimer.unref();
+  }
+}
+
+export const failoverEngine = new AiFailoverEngine({
+  onMutate: () => schedulePersistFailoverState(failoverEngine),
+});
+
+try {
+  if (existsSync(FAILOVER_STATE_FILE)) {
+    const raw = JSON.parse(readFileSync(FAILOVER_STATE_FILE, 'utf8')) as unknown;
+    failoverEngine.importState(raw);
+  }
+} catch {
+  /* ignore corrupt or unreadable persisted state */
+}
 
 export function isPlaceholderEnvValue(raw: string | undefined, envKey: string): boolean {
   const trimmed = raw?.trim();
@@ -356,6 +414,68 @@ export function getProviderKey(spec: AiProviderSpec): string | null {
   return getProviderKeys(spec)[0] ?? null;
 }
 
+export interface VaultKeyCandidateMeta {
+  source: 'vault' | 'env';
+  id: string;
+  envValue?: string;
+  fingerprintHint: string;
+  quarantined?: boolean;
+}
+
+/**
+ * Lists eligible vault credentials first (skipping disabled, compromised, expired,
+ * and billing-quarantined keys when freeOnly is active), then env fallback keys.
+ * Never decrypts vault material — decryption happens strictly inside resolveForUse().
+ */
+export function listProviderCandidateMeta(
+  spec: AiProviderSpec,
+  options?: { freeOnly?: boolean; vault?: SecretsVault; useVault?: boolean },
+): VaultKeyCandidateMeta[] {
+  const freeOnly = options?.freeOnly ?? false;
+  const out: VaultKeyCandidateMeta[] = [];
+
+  if (options?.useVault !== false) {
+    try {
+      const vault = options?.vault ?? getSecretsVault();
+      if (!vault.isFailClosed()) {
+        const secrets = vault.listSecrets({ provider: spec.id });
+        for (const s of secrets) {
+          if (s.state === 'disabled' || s.state === 'compromised' || s.state === 'expired') continue;
+          if (freeOnly && (s.quarantined || s.billingStatus !== 'free')) continue;
+          out.push({
+            source: 'vault',
+            id: s.id,
+            fingerprintHint: `vault:${s.id}:v${s.versionNumber}`,
+            quarantined: s.quarantined,
+          });
+        }
+      }
+    } catch {
+      /* gracefully fall back to env if vault unavailable */
+    }
+  }
+
+  const envKeys = getProviderKeys(spec);
+  for (let i = 0; i < envKeys.length; i += 1) {
+    const val = envKeys[i]!;
+    out.push({
+      source: 'env',
+      id: `env:${spec.id}:${i + 1}`,
+      envValue: val,
+      fingerprintHint: fingerprintKey(val),
+    });
+  }
+
+  return out;
+}
+
+export function hasEligibleProviderKey(
+  spec: AiProviderSpec,
+  options?: { freeOnly?: boolean; vault?: SecretsVault; useVault?: boolean },
+): boolean {
+  return listProviderCandidateMeta(spec, options).length > 0;
+}
+
 export function loadAiRoutingConfig(): AiRoutingConfig {
   const fallback: AiRoutingConfig = {
     priorityOrder: [...DEFAULT_ORDER],
@@ -403,6 +523,7 @@ export function saveAiRoutingConfig(
       | 'circuitBreakerOpenSec'
       | 'allowStaleKeyFallback'
       | 'hedgeTimeoutMs'
+      | 'proactiveRotateThresholdPct'
     >
   >,
 ): AiRoutingConfig {
@@ -441,6 +562,8 @@ export function rankProvidersForCall(options?: {
   skipOpenCircuits?: boolean;
   engine?: AiFailoverEngine;
   nowMs?: number;
+  vault?: SecretsVault;
+  useVault?: boolean;
 }): AiProviderSpec[] {
   const cfg = options?.config ?? loadAiRoutingConfig();
   const disabled = new Set(cfg.disabledProviders);
@@ -465,7 +588,16 @@ export function rankProvidersForCall(options?: {
   const engine = options?.engine ?? failoverEngine;
   return ranked.filter((p) => {
     if (disabled.has(p.id)) return false;
-    if (options?.configuredOnly !== false && !getProviderKey(p)) return false;
+    if (
+      options?.configuredOnly !== false &&
+      !hasEligibleProviderKey(p, {
+        freeOnly: cfg.preferFreeFirst && p.costTier === 'free',
+        ...(options?.vault ? { vault: options.vault } : {}),
+        ...(options?.useVault !== undefined ? { useVault: options.useVault } : {}),
+      })
+    ) {
+      return false;
+    }
     if (options?.skipOpenCircuits && !engine.isProviderAvailable(p.id, options.nowMs)) return false;
     return true;
   });
@@ -521,6 +653,7 @@ export function getPublicRoutingSnapshot(engine: AiFailoverEngine = failoverEngi
       circuitBreakerOpenSec: config.circuitBreakerOpenSec,
       allowStaleKeyFallback: config.allowStaleKeyFallback,
       hedgeTimeoutMs: config.hedgeTimeoutMs,
+      proactiveRotateThresholdPct: config.proactiveRotateThresholdPct,
     } satisfies FailoverPolicy,
     updatedAt: config.updatedAt,
     configuredCount: configuredProviders.length,
@@ -551,12 +684,147 @@ export function getAiFailoverHealth(engine: AiFailoverEngine = failoverEngine) {
 
 export function resetAiCooldowns(providerId?: string, engine: AiFailoverEngine = failoverEngine) {
   const cleared = engine.resetCooldowns(providerId);
+  if (engine === failoverEngine) flushFailoverStateToDisk(engine);
   return { ok: true, cleared, ...getPublicRoutingSnapshot(engine) };
 }
 
 export function clearFailoverEvents(engine: AiFailoverEngine = failoverEngine) {
   engine.clearEvents();
+  if (engine === failoverEngine) flushFailoverStateToDisk(engine);
   return { ok: true, events: [] as FailoverEvent[] };
+}
+
+export function drainAiProvider(
+  providerId: string,
+  drained: boolean,
+  engine: AiFailoverEngine = failoverEngine,
+) {
+  const valid = AI_PROVIDER_SPECS.some((p) => p.id === providerId);
+  if (!valid) return null;
+  engine.setProviderDrained(providerId, drained);
+  if (engine === failoverEngine) flushFailoverStateToDisk(engine);
+  return getPublicRoutingSnapshot(engine);
+}
+
+export function updateProviderFailoverOverride(
+  providerId: string,
+  override: ProviderPolicyOverride | null,
+  engine: AiFailoverEngine = failoverEngine,
+) {
+  const valid = AI_PROVIDER_SPECS.some((p) => p.id === providerId);
+  if (!valid) return null;
+  engine.setProviderPolicyOverride(providerId, override);
+  if (engine === failoverEngine) flushFailoverStateToDisk(engine);
+  return getPublicRoutingSnapshot(engine);
+}
+
+/**
+ * Generates a secret-free JSON audit report of current failover health, slot telemetry,
+ * policies, and recent rotation events (zero raw API keys or env values).
+ */
+export function exportFailoverReport(engine: AiFailoverEngine = failoverEngine) {
+  const snap = getPublicRoutingSnapshot(engine);
+  return {
+    schema: 'rta-ai-failover-report/v1',
+    exportedAt: new Date().toISOString(),
+    preferFreeFirst: snap.preferFreeFirst,
+    policy: snap.policy,
+    totals: snap.totals,
+    providers: snap.providers.map((p) => ({
+      id: p.id,
+      name: p.name,
+      configured: p.configured,
+      keyCount: p.keyCount,
+      enabled: p.enabled,
+      costTier: p.costTier,
+      priorityRank: p.priorityRank,
+      defaultModel: p.defaultModel,
+      failover: p.failover,
+    })),
+    events: engine.getEvents(100),
+  };
+}
+
+/**
+ * Runs an async @google/genai SDK operation across ALL configured Gemini API key slots
+ * with automatic 429/RESOURCE_EXHAUSTED/403/503 failover rotation and shared telemetry.
+ */
+export async function runGeminiWithFailover<T>(
+  operationName: string,
+  fn: (apiKey: string, slotNumber: number) => Promise<T>,
+  options?: { engine?: AiFailoverEngine; config?: AiRoutingConfig },
+): Promise<T> {
+  const geminiSpec = AI_PROVIDER_SPECS.find((p) => p.id === 'gemini')!;
+  const keys = getProviderKeys(geminiSpec);
+  // Fall back to process.env.API_KEY if injected by runtime without GEMINI_API_KEY
+  if (keys.length === 0) {
+    const runtimeKey = process.env.API_KEY?.trim();
+    if (runtimeKey && !isPlaceholderEnvValue(runtimeKey, 'API_KEY')) {
+      keys.push(runtimeKey);
+    }
+  }
+  if (keys.length === 0) {
+    throw new Error('GEMINI_API_KEY is not configured on the server. Add a Gemini API key in Settings > Secrets.');
+  }
+
+  const engine = options?.engine ?? failoverEngine;
+  const config = options?.config ?? loadAiRoutingConfig();
+  const fingerprints = keys.map(fingerprintKey);
+  const slotIndices = engine.selectOrderedSlotIndices('gemini', fingerprints, config.rotationStrategy, {
+    allowStaleFallback: config.allowStaleKeyFallback,
+  });
+
+  if (slotIndices.length === 0) {
+    throw new Error('All Gemini API key slots are cooling down or quarantined. Reset cooldowns in Settings → Secrets.');
+  }
+
+  let lastErr: unknown = null;
+  for (let orderIdx = 0; orderIdx < slotIndices.length; orderIdx += 1) {
+    const keyIdx = slotIndices[orderIdx]!;
+    const key = keys[keyIdx]!;
+    const fp = fingerprints[keyIdx]!;
+    const slotNum = keyIdx + 1;
+    const t0 = Date.now();
+    try {
+      const result = await fn(key, slotNum);
+      engine.recordSuccess('gemini', fp, slotNum, Date.now() - t0, {
+        wasFallback: orderIdx > 0,
+        status: 200,
+      });
+      return result;
+    } catch (err) {
+      lastErr = err;
+      const errObj = err as { status?: number; code?: number | string; message?: string } | undefined;
+      const rawMsg = errObj?.message || (err instanceof Error ? err.message : String(err));
+      const status =
+        typeof errObj?.status === 'number'
+          ? errObj.status
+          : /RESOURCE_EXHAUSTED|429/i.test(rawMsg)
+            ? 429
+            : /PERMISSION_DENIED|403/i.test(rawMsg)
+              ? 403
+              : /UNAUTHENTICATED|API_KEY_INVALID|401/i.test(rawMsg)
+                ? 401
+                : /503|UNAVAILABLE|OVERLOADED/i.test(rawMsg)
+                  ? 503
+                  : 0;
+      const nextSlotIdx = slotIndices[orderIdx + 1];
+      const cls = engine.recordFailure('gemini', fp, slotNum, status, config, {
+        errorBodyText: rawMsg.slice(0, 1024),
+        nextSlotNumber: nextSlotIdx !== undefined ? nextSlotIdx + 1 : undefined,
+        allSlotsExhausted: orderIdx === slotIndices.length - 1,
+      });
+      if (!cls.rotateKey) {
+        throw err;
+      }
+      if (orderIdx < slotIndices.length - 1) {
+        console.warn(
+          `[Gemini failover] ${operationName} slot #${slotNum} hit ${cls.reason}; rotating to slot #${(nextSlotIdx ?? 0) + 1}`,
+        );
+      }
+    }
+  }
+  throw lastErr ?? new Error(`Gemini ${operationName} failed across all key slots.`);
 }
 
 /**
@@ -660,9 +928,32 @@ async function discoverOpenAiModel(spec: AiProviderSpec, apiKey: string): Promis
   }
 }
 
+async function readBoundedErrorBody(res: Response): Promise<string> {
+  try {
+    const text = await res.text();
+    return text.slice(0, 2048);
+  } catch {
+    return '';
+  }
+}
+
+function buildCombinedSignal(timeoutMs: number, external?: AbortSignal): AbortSignal {
+  const timeoutSig = AbortSignal.timeout(timeoutMs);
+  if (!external) return timeoutSig;
+  if (typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([timeoutSig, external]);
+  }
+  const ctl = new AbortController();
+  const abort = () => ctl.abort();
+  timeoutSig.addEventListener('abort', abort, { once: true });
+  external.addEventListener('abort', abort, { once: true });
+  if (timeoutSig.aborted || external.aborted) ctl.abort();
+  return ctl.signal;
+}
+
 type SingleCallResult =
-  | { ok: true; text: string; model: string }
-  | { ok: false; status: number; reason: string; retryAfterMs: number | null };
+  | { ok: true; text: string; model: string; headers: Headers; fallbackFromModel?: string; fallbackStatus?: number }
+  | { ok: false; status: number; reason: string; retryAfterMs: number | null; headers?: Headers; errorBody?: string };
 
 async function callSingleProvider(
   spec: AiProviderSpec,
@@ -675,6 +966,8 @@ async function callSingleProvider(
     temperature?: number;
     timeoutMs?: number;
     maxCooldownMs?: number;
+    signal?: AbortSignal;
+    allowModelFallbackOnRateLimit?: boolean;
   },
 ): Promise<SingleCallResult> {
   const timeoutMs = params.timeoutMs ?? 12_000;
@@ -705,29 +998,45 @@ async function callSingleProvider(
             Authorization: `Bearer ${apiKey}`,
           },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: buildCombinedSignal(timeoutMs, params.signal),
         });
       };
 
       const initialModel = discoveredModelCache.get(spec.id) || spec.defaultModel;
       let res = await runOpenAi(initialModel);
       let usedModel = initialModel;
+      let fallbackFromModel: string | undefined;
+      let fallbackStatus: number | undefined;
 
-      if (res.status === 404 || res.status === 400) {
-        discoveredModelCache.delete(spec.id);
-        const liveModel = await discoverOpenAiModel(spec, apiKey);
-        if (liveModel && liveModel !== initialModel) {
-          res = await runOpenAi(liveModel);
-          usedModel = liveModel;
+      if (
+        res.status === 404 ||
+        res.status === 400 ||
+        (res.status === 429 && params.allowModelFallbackOnRateLimit)
+      ) {
+        const prevStatus = res.status;
+        if (prevStatus === 404 || prevStatus === 400) {
+          discoveredModelCache.delete(spec.id);
+        }
+        const altModel =
+          (spec.fallbackModels ?? []).find((m) => m !== initialModel) ??
+          (prevStatus === 404 || prevStatus === 400 ? await discoverOpenAiModel(spec, apiKey) : null);
+        if (altModel && altModel !== initialModel && !params.signal?.aborted) {
+          fallbackFromModel = initialModel;
+          fallbackStatus = prevStatus;
+          res = await runOpenAi(altModel);
+          usedModel = altModel;
         }
       }
 
       if (!res.ok) {
+        const errorBody = await readBoundedErrorBody(res);
         return {
           ok: false,
           status: res.status,
           reason: `HTTP ${res.status}`,
           retryAfterMs: parseRetryAfterMs(res.headers, Date.now(), maxCooldownMs),
+          headers: res.headers,
+          errorBody,
         };
       }
       const data = (await res.json().catch(() => ({}))) as {
@@ -735,32 +1044,59 @@ async function callSingleProvider(
         choices?: Array<{ message?: { content?: string } }>;
       };
       const text = data.choices?.[0]?.message?.content?.trim();
-      if (!text) return { ok: false, status: 502, reason: 'Empty response', retryAfterMs: null };
-      return { ok: true, text, model: data.model || usedModel };
+      if (!text) return { ok: false, status: 502, reason: 'Empty response', retryAfterMs: null, headers: res.headers };
+      return {
+        ok: true,
+        text,
+        model: data.model || usedModel,
+        headers: res.headers,
+        ...(fallbackFromModel ? { fallbackFromModel, fallbackStatus: fallbackStatus ?? 404 } : {}),
+      };
     }
 
     if (spec.protocol === 'anthropic') {
-      const res = await fetch(`${spec.baseUrl}/messages`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-        },
-        body: JSON.stringify({
-          model: spec.defaultModel,
-          max_tokens: maxTokens,
-          ...(params.system ? { system: params.system } : {}),
-          messages: [{ role: 'user', content: params.prompt }],
-        }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+      const runAnthropic = (modelId: string) =>
+        fetch(`${spec.baseUrl}/messages`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+          },
+          body: JSON.stringify({
+            model: modelId,
+            max_tokens: maxTokens,
+            ...(params.system ? { system: params.system } : {}),
+            messages: [{ role: 'user', content: params.prompt }],
+          }),
+          signal: buildCombinedSignal(timeoutMs, params.signal),
+        });
+
+      let usedModel = spec.defaultModel;
+      let res = await runAnthropic(usedModel);
+      let fallbackFromModel: string | undefined;
+      let fallbackStatus: number | undefined;
+      if (
+        (res.status === 404 ||
+          ((res.status === 429 || res.status === 529) && params.allowModelFallbackOnRateLimit)) &&
+        spec.fallbackModels?.[0] &&
+        !params.signal?.aborted
+      ) {
+        fallbackFromModel = usedModel;
+        fallbackStatus = res.status;
+        usedModel = spec.fallbackModels[0];
+        res = await runAnthropic(usedModel);
+      }
+
       if (!res.ok) {
+        const errorBody = await readBoundedErrorBody(res);
         return {
           ok: false,
           status: res.status,
           reason: `HTTP ${res.status}`,
           retryAfterMs: parseRetryAfterMs(res.headers, Date.now(), maxCooldownMs),
+          headers: res.headers,
+          errorBody,
         };
       }
       const data = (await res.json().catch(() => ({}))) as {
@@ -768,43 +1104,74 @@ async function callSingleProvider(
         content?: Array<{ text?: string }>;
       };
       const text = data.content?.[0]?.text?.trim();
-      if (!text) return { ok: false, status: 502, reason: 'Empty response', retryAfterMs: null };
-      return { ok: true, text, model: data.model || spec.defaultModel };
+      if (!text) return { ok: false, status: 502, reason: 'Empty response', retryAfterMs: null, headers: res.headers };
+      return {
+        ok: true,
+        text,
+        model: data.model || usedModel,
+        headers: res.headers,
+        ...(fallbackFromModel ? { fallbackFromModel, fallbackStatus: fallbackStatus ?? 404 } : {}),
+      };
     }
 
-    // Gemini REST fallback
-    const url = `${spec.baseUrl}/models/${spec.defaultModel}:generateContent`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        ...(params.system ? { system_instruction: { parts: [{ text: params.system }] } } : {}),
-        contents: [{ parts: [{ text: params.prompt }] }],
-        generationConfig: {
-          maxOutputTokens: maxTokens,
-          temperature,
-          ...(params.json ? { responseMimeType: 'application/json' } : {}),
+    // Gemini REST fallback with per-model fallback
+    const runGemini = (modelId: string) =>
+      fetch(`${spec.baseUrl}/models/${modelId}:generateContent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
         },
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+        body: JSON.stringify({
+          ...(params.system ? { system_instruction: { parts: [{ text: params.system }] } } : {}),
+          contents: [{ parts: [{ text: params.prompt }] }],
+          generationConfig: {
+            maxOutputTokens: maxTokens,
+            temperature,
+            ...(params.json ? { responseMimeType: 'application/json' } : {}),
+          },
+        }),
+        signal: buildCombinedSignal(timeoutMs, params.signal),
+      });
+
+    let usedModel = spec.defaultModel;
+    let res = await runGemini(usedModel);
+    let fallbackFromModel: string | undefined;
+    let fallbackStatus: number | undefined;
+    if (
+      (res.status === 404 || (res.status === 429 && params.allowModelFallbackOnRateLimit)) &&
+      spec.fallbackModels?.[0] &&
+      !params.signal?.aborted
+    ) {
+      fallbackFromModel = usedModel;
+      fallbackStatus = res.status;
+      usedModel = spec.fallbackModels[0];
+      res = await runGemini(usedModel);
+    }
+
     if (!res.ok) {
+      const errorBody = await readBoundedErrorBody(res);
       return {
         ok: false,
         status: res.status,
         reason: `HTTP ${res.status}`,
         retryAfterMs: parseRetryAfterMs(res.headers, Date.now(), maxCooldownMs),
+        headers: res.headers,
+        errorBody,
       };
     }
     const data = (await res.json().catch(() => ({}))) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!text) return { ok: false, status: 502, reason: 'Empty response', retryAfterMs: null };
-    return { ok: true, text, model: spec.defaultModel };
+    if (!text) return { ok: false, status: 502, reason: 'Empty response', retryAfterMs: null, headers: res.headers };
+    return {
+      ok: true,
+      text,
+      model: usedModel,
+      headers: res.headers,
+      ...(fallbackFromModel ? { fallbackFromModel, fallbackStatus: fallbackStatus ?? 404 } : {}),
+    };
   } catch (err) {
     return {
       ok: false,
@@ -824,16 +1191,31 @@ async function runProviderSlots(
     maxTokens?: number;
     temperature?: number;
     timeoutMs?: number;
+    signal?: AbortSignal;
+    role?: ModelRole;
+    vault?: SecretsVault;
+    useVault?: boolean;
+    autopilot?: ModelAutopilotEngine;
   },
   config: AiRoutingConfig,
   engine: AiFailoverEngine,
   isFallbackProvider: boolean,
   attempted: AiCompletionResult['attempted'],
 ): Promise<Omit<AiCompletionResult, 'attempted'> | null> {
-  const keys = getProviderKeys(spec);
-  if (keys.length === 0) return null;
+  if (params.signal?.aborted) return null;
+  const freeOnly = config.preferFreeFirst && spec.costTier === 'free';
+  const slots = listProviderCandidateMeta(spec, {
+    freeOnly,
+    ...(params.vault ? { vault: params.vault } : {}),
+    ...(params.useVault !== undefined ? { useVault: params.useVault } : {}),
+  });
+  if (slots.length === 0) return null;
 
-  const fingerprints = keys.map(fingerprintKey);
+  const vault = params.useVault === false ? null : (params.vault ?? getSecretsVault());
+  const autopilot = params.autopilot ?? getModelAutopilot();
+  const role: ModelRole = params.role ?? (params.json ? 'structured' : 'fast');
+
+  const fingerprints = slots.map((s) => s.fingerprintHint);
   const slotIndices = engine.selectOrderedSlotIndices(spec.id, fingerprints, config.rotationStrategy, {
     allowStaleFallback: config.allowStaleKeyFallback,
   });
@@ -849,23 +1231,80 @@ async function runProviderSlots(
   }
 
   for (let orderIdx = 0; orderIdx < slotIndices.length; orderIdx += 1) {
+    if (params.signal?.aborted) return null;
     const keyIdx = slotIndices[orderIdx]!;
-    const key = keys[keyIdx]!;
+    const slot = slots[keyIdx]!;
     const fp = fingerprints[keyIdx]!;
     const slotNum = keyIdx + 1;
     const t0 = Date.now();
-    const res = await callSingleProvider(spec, key, {
+    const callOpts = {
       ...params,
       maxCooldownMs: config.maxCooldownSec * 1000,
-    });
+      allowModelFallbackOnRateLimit: orderIdx === slotIndices.length - 1,
+    };
+
+    let res: Awaited<ReturnType<typeof callSingleProvider>>;
+    try {
+      if (slot.source === 'vault' && vault) {
+        res = await vault.resolveForUse(
+          slot.id,
+          { purpose: `ai_router:${role}`, freeOnly },
+          async (plaintext) => callSingleProvider(spec, plaintext, callOpts),
+        );
+      } else if (slot.envValue) {
+        res = await callSingleProvider(spec, slot.envValue, callOpts);
+      } else {
+        continue;
+      }
+    } catch (err) {
+      if (err instanceof VaultError && (err.code === 'BILLING_QUARANTINE' || err.code === 'SECRET_UNAVAILABLE')) {
+        attempted.push({
+          provider: spec.id,
+          ok: false,
+          skippedReason: err.code.toLowerCase(),
+          reason: err.message,
+        });
+        continue;
+      }
+      throw err;
+    }
+
+    if (params.signal?.aborted) return null;
     const latencyMs = Date.now() - t0;
-    const slotMeta = keys.length > 1 ? { keySlot: slotNum } : {};
+    const slotMeta = slots.length > 1 ? { keySlot: slotNum } : {};
 
     if (res.ok) {
+      if (res.fallbackFromModel) {
+        engine.recordModelFallback(spec.id, slotNum, res.fallbackFromModel, res.model, res.fallbackStatus ?? 404);
+      }
       engine.recordSuccess(spec.id, fp, slotNum, latencyMs, {
         wasFallback: isFallbackProvider || orderIdx > 0,
         status: 200,
       });
+      // Proactive pre-rotation when remaining quota drops below configured threshold
+      engine.recordRateLimitHeaders(spec.id, fp, slotNum, res.headers, config, {
+        totalSlots: slots.length,
+      });
+      try {
+        autopilot.recordQuotaSpend(spec.id, 1);
+      } catch {
+        /* non-fatal quota tracking */
+      }
+      const fallbackUsed = isFallbackProvider || orderIdx > 0 || Boolean(res.fallbackFromModel);
+      const roleBadge = autopilot.getBadgeForRole(role, fallbackUsed);
+      const autopilotBadge: ModelBadge = roleBadge
+        ? { ...roleBadge, provider: spec.id, modelId: res.model, fallbackUsed }
+        : {
+            modelId: res.model,
+            provider: spec.id,
+            costLabel: spec.id === 'ollama' || spec.id === 'local' ? 'Local' : 'Free',
+            role,
+            fallbackUsed,
+            scoreDate: null,
+            compositeScore: null,
+            dataClass: role === 'fast' ? 'D1' : 'D2',
+          };
+
       attempted.push({ provider: spec.id, ok: true, ...slotMeta });
       return {
         text: res.text,
@@ -873,15 +1312,23 @@ async function runProviderSlots(
         providerName: spec.name,
         model: res.model,
         latencyMs,
-        fallbackUsed: isFallbackProvider || orderIdx > 0,
-        ...(keys.length > 1 ? { keySlot: slotNum } : {}),
+        fallbackUsed,
+        keySource: slot.source,
+        autopilotBadge,
+        ...(slots.length > 1 ? { keySlot: slotNum } : {}),
       };
     }
 
+    if (res.headers) {
+      engine.recordRateLimitHeaders(spec.id, fp, slotNum, res.headers, config, {
+        totalSlots: slots.length,
+      });
+    }
     const nextSlotIdx = slotIndices[orderIdx + 1];
     const nextSlotNum = nextSlotIdx !== undefined ? nextSlotIdx + 1 : undefined;
     const cls = engine.recordFailure(spec.id, fp, slotNum, res.status, config, {
       retryAfterMs: res.retryAfterMs,
+      errorBodyText: res.errorBody ?? null,
       nextSlotNumber: nextSlotNum,
       allSlotsExhausted: orderIdx === slotIndices.length - 1,
     });
@@ -914,12 +1361,37 @@ export async function runUnifiedAiCompletion(params: {
   engine?: AiFailoverEngine;
   config?: AiRoutingConfig;
   rotationStrategy?: RotationStrategy;
+  role?: ModelRole;
+  vault?: SecretsVault;
+  useVault?: boolean;
+  autopilot?: ModelAutopilotEngine;
+  reliability?: ReliabilityEngine;
 }): Promise<AiCompletionResult | null> {
   const baseConfig = params.config ?? loadAiRoutingConfig();
   const config: AiRoutingConfig = params.rotationStrategy
     ? { ...baseConfig, rotationStrategy: params.rotationStrategy }
     : baseConfig;
   const engine = params.engine ?? failoverEngine;
+  const reliability = params.reliability ?? (params.engine ? null : getReliabilityEngine());
+
+  const recordOutcome = (res: AiCompletionResult | null) => {
+    if (!reliability) return;
+    try {
+      if (res) {
+        reliability.recordSloSample(true, res.latencyMs, true);
+        if (res.fallbackUsed) {
+          reliability.setLevel(1, `Served via fallback ${res.providerName} (${res.model}).`, 'ai_router');
+        } else {
+          reliability.setLevel(0, 'Primary AI route healthy.', 'ai_router');
+        }
+      } else {
+        reliability.recordSloSample(false, 0, true);
+        reliability.setLevel(2, 'All configured AI providers unavailable; cached/fallback mode active.', 'ai_router', true);
+      }
+    } catch {
+      /* never fail AI response due to telemetry */
+    }
+  };
 
   const allCandidates = rankProvidersForCall({
     config,
@@ -927,11 +1399,22 @@ export async function runUnifiedAiCompletion(params: {
     configuredOnly: true,
     skipOpenCircuits: false,
     engine,
+    ...(params.vault ? { vault: params.vault } : {}),
+    ...(params.useVault !== undefined ? { useVault: params.useVault } : {}),
   });
 
   const attempted: AiCompletionResult['attempted'] = [];
   const candidates = allCandidates
     .filter((spec) => {
+      if (engine.isProviderDrained(spec.id)) {
+        attempted.push({
+          provider: spec.id,
+          ok: false,
+          skippedReason: 'provider_drained',
+          reason: 'Provider in maintenance drain mode',
+        });
+        return false;
+      }
       if (!engine.isProviderAvailable(spec.id)) {
         attempted.push({
           provider: spec.id,
@@ -947,35 +1430,57 @@ export async function runUnifiedAiCompletion(params: {
 
   if (candidates.length === 0) return null;
 
-  // Optional hedged execution: if primary is slower than hedgeTimeoutMs, launch secondary in parallel
+  // Optional hedged execution with AbortController cancellation for the losing branch
   if (config.hedgeTimeoutMs > 0 && candidates.length >= 2) {
     const primary = candidates[0]!;
     const secondary = candidates[1]!;
+    const primaryCtl = new AbortController();
+    const secondaryCtl = new AbortController();
+    const primaryAttempts: AiCompletionResult['attempted'] = [];
+    const secondaryAttempts: AiCompletionResult['attempted'] = [];
+
     const hedgeResult = await new Promise<AiCompletionResult | null>((resolvePromise) => {
       let settled = false;
       let primaryDone = false;
       let secondaryStarted = false;
       let secondaryDone = false;
 
-      const finish = (val: AiCompletionResult | null) => {
+      const buildAttempted = () => [...attempted, ...primaryAttempts, ...secondaryAttempts];
+
+      const finish = (val: AiCompletionResult | null, cancelOther?: AbortController) => {
         if (settled) return;
         settled = true;
         clearTimeout(hedgeTimer);
+        if (cancelOther) {
+          try {
+            cancelOther.abort();
+          } catch {
+            /* ignore abort errors */
+          }
+        }
         resolvePromise(val);
       };
 
       const startSecondary = (asFallback = false) => {
         if (secondaryStarted || settled) return;
         secondaryStarted = true;
-        void runProviderSlots(secondary, params, config, engine, true, attempted).then((res) => {
+        void runProviderSlots(
+          secondary,
+          { ...params, signal: secondaryCtl.signal },
+          config,
+          engine,
+          true,
+          secondaryAttempts,
+        ).then((res) => {
           secondaryDone = true;
+          if (settled) return;
           if (res) {
             if (!asFallback && !primaryDone) {
               engine.recordHedgeWinner(secondary.id, res.latencyMs, primary.id);
-              finish({ ...res, hedged: true, attempted });
+              finish({ ...res, hedged: true, attempted: buildAttempted() }, primaryCtl);
             } else {
               engine.recordProviderFailover(primary.id, secondary.id, 'primary failed');
-              finish({ ...res, attempted });
+              finish({ ...res, attempted: buildAttempted() }, primaryCtl);
             }
           } else if (primaryDone) {
             finish(null);
@@ -985,31 +1490,45 @@ export async function runUnifiedAiCompletion(params: {
 
       const hedgeTimer = setTimeout(() => startSecondary(false), config.hedgeTimeoutMs);
 
-      void runProviderSlots(primary, params, config, engine, false, attempted).then((res) => {
+      void runProviderSlots(
+        primary,
+        { ...params, signal: primaryCtl.signal },
+        config,
+        engine,
+        false,
+        primaryAttempts,
+      ).then((res) => {
         primaryDone = true;
+        if (settled) return;
         if (res) {
           clearTimeout(hedgeTimer);
-          finish({ ...res, attempted });
+          finish({ ...res, attempted: buildAttempted() }, secondaryCtl);
         } else if (secondaryStarted) {
           if (secondaryDone) finish(null);
         } else {
-          // Primary failed before the hedge timer fired — immediately fail over to secondary
           clearTimeout(hedgeTimer);
           startSecondary(true);
         }
       });
     });
 
-    if (hedgeResult) return hedgeResult;
+    attempted.push(...primaryAttempts, ...secondaryAttempts);
+    if (hedgeResult) {
+      recordOutcome(hedgeResult);
+      return hedgeResult;
+    }
     // Continue through any remaining candidates (index >= 2)
     for (let i = 2; i < candidates.length; i += 1) {
       const spec = candidates[i]!;
       const res = await runProviderSlots(spec, params, config, engine, true, attempted);
       if (res) {
         engine.recordProviderFailover(candidates[i - 1]!.id, spec.id, 'hedge fallback');
-        return { ...res, attempted };
+        const full = { ...res, attempted };
+        recordOutcome(full);
+        return full;
       }
     }
+    recordOutcome(null);
     return null;
   }
 
@@ -1021,10 +1540,13 @@ export async function runUnifiedAiCompletion(params: {
         const prev = candidates[i - 1]!;
         engine.recordProviderFailover(prev.id, spec.id, 'automatic failover');
       }
-      return { ...res, attempted };
+      const full = { ...res, attempted };
+      recordOutcome(full);
+      return full;
     }
   }
 
+  recordOutcome(null);
   return null;
 }
 

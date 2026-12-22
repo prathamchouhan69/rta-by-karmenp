@@ -8,16 +8,19 @@ import {
 import {
   AI_PROVIDER_SPECS,
   extractJsonObjectFromText,
-  getProviderKey,
+  getProviderKeys,
+  runGeminiWithFailover,
   runUnifiedAiCompletion,
 } from './ai-router.ts';
 
 const GEMINI_MODEL = 'gemini-4-hydrogen';
 const GEMINI_SPEC = AI_PROVIDER_SPECS.find((p) => p.id === 'gemini');
 
-function createGeminiClient(): GoogleGenAI | null {
-  const apiKey = GEMINI_SPEC ? getProviderKey(GEMINI_SPEC) : null;
-  if (!apiKey) return null;
+function hasGeminiKeys(): boolean {
+  return GEMINI_SPEC ? getProviderKeys(GEMINI_SPEC).length > 0 : false;
+}
+
+function createGeminiClientForKey(apiKey: string): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
@@ -55,10 +58,9 @@ export async function runExecutiveBusinessQa(input: {
     pendingTasks: string[];
   };
 }): Promise<ExecutiveQaResult> {
-  const ai = createGeminiClient();
   const { question, context } = input;
 
-  if (ai) {
+  if (hasGeminiKeys()) {
     try {
       const prompt = [
         `You are Flux, the executive business intelligence co-pilot for ${context.businessName}.`,
@@ -74,25 +76,27 @@ export async function runExecutiveBusinessQa(input: {
         `Workspace Context JSON:\n${JSON.stringify(context)}`,
       ].join('\n');
 
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              answer: { type: Type.STRING },
-              confidence: { type: Type.STRING },
-              confidenceScore: { type: Type.NUMBER },
-              citations: { type: Type.ARRAY, items: { type: Type.STRING } },
-              unknowns: { type: Type.ARRAY, items: { type: Type.STRING } },
-              recommendedActions: { type: Type.ARRAY, items: { type: Type.STRING } },
+      const response = await runGeminiWithFailover('executiveQa', (apiKey) =>
+        createGeminiClientForKey(apiKey).models.generateContent({
+          model: GEMINI_MODEL,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                answer: { type: Type.STRING },
+                confidence: { type: Type.STRING },
+                confidenceScore: { type: Type.NUMBER },
+                citations: { type: Type.ARRAY, items: { type: Type.STRING } },
+                unknowns: { type: Type.ARRAY, items: { type: Type.STRING } },
+                recommendedActions: { type: Type.ARRAY, items: { type: Type.STRING } },
+              },
+              required: ['answer', 'confidence', 'confidenceScore', 'citations', 'unknowns', 'recommendedActions'],
             },
-            required: ['answer', 'confidence', 'confidenceScore', 'citations', 'unknowns', 'recommendedActions'],
           },
-        },
-      });
+        }),
+      );
 
       const parsed = JSON.parse(response.text || '{}') as Partial<ExecutiveQaResult>;
       if (parsed.answer) {
@@ -210,10 +214,9 @@ export async function runMeetingIntelligenceExtraction(input: {
   companyName?: string;
   operatorName?: string;
 }): Promise<ExtractedMeetingIntelligence> {
-  const ai = createGeminiClient();
   const operator = input.operatorName || 'Operator';
 
-  if (ai) {
+  if (hasGeminiKeys()) {
     try {
       const prompt = [
         'Extract structured business intelligence from the meeting notes below.',
@@ -228,38 +231,40 @@ export async function runMeetingIntelligenceExtraction(input: {
         `Meeting Notes:\n${input.rawNotes}`,
       ].join('\n');
 
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              summary: { type: Type.STRING },
-              decisions: { type: Type.ARRAY, items: { type: Type.STRING } },
-              risks: { type: Type.ARRAY, items: { type: Type.STRING } },
-              followUpDraft: { type: Type.STRING },
-              confidenceScore: { type: Type.NUMBER },
-              actions: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    title: { type: Type.STRING },
-                    owner: { type: Type.STRING },
-                    category: { type: Type.STRING },
-                    dueHint: { type: Type.STRING },
-                    priority: { type: Type.NUMBER },
+      const response = await runGeminiWithFailover('meetingExtract', (apiKey) =>
+        createGeminiClientForKey(apiKey).models.generateContent({
+          model: GEMINI_MODEL,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                summary: { type: Type.STRING },
+                decisions: { type: Type.ARRAY, items: { type: Type.STRING } },
+                risks: { type: Type.ARRAY, items: { type: Type.STRING } },
+                followUpDraft: { type: Type.STRING },
+                confidenceScore: { type: Type.NUMBER },
+                actions: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      owner: { type: Type.STRING },
+                      category: { type: Type.STRING },
+                      dueHint: { type: Type.STRING },
+                      priority: { type: Type.NUMBER },
+                    },
+                    required: ['title', 'owner', 'category', 'dueHint', 'priority'],
                   },
-                  required: ['title', 'owner', 'category', 'dueHint', 'priority'],
                 },
               },
+              required: ['summary', 'decisions', 'risks', 'followUpDraft', 'actions', 'confidenceScore'],
             },
-            required: ['summary', 'decisions', 'risks', 'followUpDraft', 'actions', 'confidenceScore'],
           },
-        },
-      });
+        }),
+      );
 
       const parsed = JSON.parse(response.text || '{}') as {
         summary?: string;
@@ -363,27 +368,28 @@ export async function runForecastNarrative(input: {
   sourceMode: 'gemini' | 'multi_provider' | 'grounded_analytics';
   providerUsed?: string;
 }> {
-  const ai = createGeminiClient();
-  if (ai) {
+  if (hasGeminiKeys()) {
     try {
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: `Write a crisp 2-sentence executive forecast commentary and 3 bullet keyDrivers for ${input.businessName} using ONLY this data: ${JSON.stringify({
-          totals90d: input.totals90d,
-          anomalies: input.anomalies.map((a) => a.title),
-        })}. Do not invent numbers.`,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              narrative: { type: Type.STRING },
-              keyDrivers: { type: Type.ARRAY, items: { type: Type.STRING } },
+      const response = await runGeminiWithFailover('forecastNarrative', (apiKey) =>
+        createGeminiClientForKey(apiKey).models.generateContent({
+          model: GEMINI_MODEL,
+          contents: `Write a crisp 2-sentence executive forecast commentary and 3 bullet keyDrivers for ${input.businessName} using ONLY this data: ${JSON.stringify({
+            totals90d: input.totals90d,
+            anomalies: input.anomalies.map((a) => a.title),
+          })}. Do not invent numbers.`,
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                narrative: { type: Type.STRING },
+                keyDrivers: { type: Type.ARRAY, items: { type: Type.STRING } },
+              },
+              required: ['narrative', 'keyDrivers'],
             },
-            required: ['narrative', 'keyDrivers'],
           },
-        },
-      });
+        }),
+      );
       const parsed = JSON.parse(response.text || '{}') as { narrative?: string; keyDrivers?: string[] };
       if (parsed.narrative) {
         return {
