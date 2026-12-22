@@ -146,7 +146,7 @@ export const PipelineScreen: React.FC<{
       <ScrollView
         style={{ flex: 1, backgroundColor: palette.bg }}
         contentContainerStyle={{
-          paddingTop: Math.max(16, insets.top + 8),
+          paddingTop: 14,
           paddingHorizontal: 16,
           paddingBottom: 32,
           gap: 12,

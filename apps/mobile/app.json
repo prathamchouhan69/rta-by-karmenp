@@ -28,9 +28,9 @@
       "package": "com.karmenterprises.rta"
     },
     "extra": {
-      "defaultApiUrl": "https://ais-pre-crjfkasmrffqcnjb4jpryw-589181018738.asia-east1.run.app",
-      "sharedApiUrl": "https://ais-pre-crjfkasmrffqcnjb4jpryw-589181018738.asia-east1.run.app",
-      "devApiUrl": "https://ais-dev-crjfkasmrffqcnjb4jpryw-589181018738.asia-east1.run.app"
+      "defaultApiUrl": "https://ais-pre-pbtcbrxf6qbywogbbjlgei-821355262312.asia-east1.run.app",
+      "sharedApiUrl": "https://ais-pre-pbtcbrxf6qbywogbbjlgei-821355262312.asia-east1.run.app",
+      "devApiUrl": "https://ais-dev-pbtcbrxf6qbywogbbjlgei-821355262312.asia-east1.run.app"
     }
   }
 }

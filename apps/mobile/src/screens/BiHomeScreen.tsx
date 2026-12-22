@@ -12,7 +12,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { formatInrCompactMobile, MOBILE_TYPOGRAPHY, type AppPalette } from '../theme';
@@ -57,7 +56,6 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
   onDeleteTask,
   onJumpToTab,
 }) => {
-  const insets = useSafeAreaInsets();
   const taskInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [scenario, setScenario] = useState<'conservative' | 'base' | 'upside'>('base');
   const [taskDraft, setTaskDraft] = useState('');
@@ -116,7 +114,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
       <ScrollView
         style={{ flex: 1, backgroundColor: palette.bg }}
         contentContainerStyle={{
-          paddingTop: Math.max(16, insets.top + 8),
+          paddingTop: 14,
           paddingBottom: 32,
           paddingHorizontal: 16,
           gap: 14,

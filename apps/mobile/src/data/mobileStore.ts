@@ -197,10 +197,12 @@ export interface MobileAppData {
 }
 
 export const PRESET_API_URLS = {
-  shared: 'https://ais-pre-crjfkasmrffqcnjb4jpryw-589181018738.asia-east1.run.app',
-  dev: 'https://ais-dev-crjfkasmrffqcnjb4jpryw-589181018738.asia-east1.run.app',
+  shared: 'https://ais-pre-pbtcbrxf6qbywogbbjlgei-821355262312.asia-east1.run.app',
+  dev: 'https://ais-dev-pbtcbrxf6qbywogbbjlgei-821355262312.asia-east1.run.app',
   lan: 'http://192.168.1.10:3000',
 } as const;
+
+const LEGACY_API_HOST = 'crjfkasmrffqcnjb4jpryw-589181018738';
 
 const DATA_CACHE_KEY = 'karm_mobile_data_v2';
 const QUEUE_KEY = 'karm_mobile_sync_queue_v2';
@@ -381,7 +383,13 @@ export async function saveThemePreference(pref: ThemePreference): Promise<void> 
 export async function loadApiBaseUrl(): Promise<string> {
   try {
     const stored = await AsyncStorage.getItem(API_URL_KEY);
-    return stored?.trim() ? sanitizeApiBaseUrl(stored) : PRESET_API_URLS.shared;
+    if (!stored?.trim()) return PRESET_API_URLS.shared;
+    const clean = sanitizeApiBaseUrl(stored);
+    if (clean.includes(LEGACY_API_HOST)) {
+      await AsyncStorage.setItem(API_URL_KEY, PRESET_API_URLS.shared);
+      return PRESET_API_URLS.shared;
+    }
+    return clean;
   } catch {
     return PRESET_API_URLS.shared;
   }

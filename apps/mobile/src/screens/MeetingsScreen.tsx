@@ -11,7 +11,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { MOBILE_TYPOGRAPHY, type AppPalette } from '../theme';
@@ -43,7 +42,6 @@ export const MeetingsScreen: React.FC<{
     extraction: MobileMeetingExtraction,
   ) => void;
 }> = ({ data, apiBaseUrl, palette, onApproveActions }) => {
-  const insets = useSafeAreaInsets();
   const [company, setCompany] = useState('Dilip Buildcon Ltd');
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
@@ -121,7 +119,7 @@ export const MeetingsScreen: React.FC<{
       <ScrollView
         style={{ flex: 1, backgroundColor: palette.bg }}
         contentContainerStyle={{
-          paddingTop: Math.max(16, insets.top + 8),
+          paddingTop: 14,
           paddingHorizontal: 16,
           paddingBottom: 32,
           gap: 14,

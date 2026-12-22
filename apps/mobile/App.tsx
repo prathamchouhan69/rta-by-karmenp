@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
@@ -32,6 +32,8 @@ import {
   type MobileMeetingExtraction,
 } from './src/data/mobileStore';
 import { PinLockScreen } from './src/components/PinLockScreen';
+import { MobileLiveHeader } from './src/components/MobileLiveHeader';
+import { useMobileLiveChannel } from './src/lib/useMobileLiveChannel';
 import { BiHomeScreen } from './src/screens/BiHomeScreen';
 import { FluxAiScreen } from './src/screens/FluxAiScreen';
 import { PipelineScreen } from './src/screens/PipelineScreen';
@@ -84,6 +86,8 @@ export default function App() {
   const [syncNotice, setSyncNotice] = useState<{ message: string; tone: 'success' | 'warning' | 'info' } | null>(null);
   const [pinHash, setPinHash] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
+  const navRef = useNavigationContainerRef<RootTabParamList>();
+  const liveChannel = useMobileLiveChannel(apiBaseUrl);
 
   const palette = resolvePalette(themePref, systemScheme);
 
@@ -348,7 +352,27 @@ export default function App() {
         {locked && pinHash ? (
           <PinLockScreen expectedHash={pinHash} palette={palette} onUnlock={() => setLocked(false)} />
         ) : (
-          <NavigationContainer theme={navTheme}>
+          <View style={{ flex: 1, backgroundColor: palette.bg }}>
+            <MobileLiveHeader
+              palette={palette}
+              live={liveChannel}
+              alertCount={openTaskCount}
+              queuedCount={data.queuedSyncCount}
+              pinEnabled={Boolean(pinHash)}
+              onReconnect={() => {
+                liveChannel.reconnectNow();
+                void handleSyncNow();
+              }}
+              onRefreshScan={liveChannel.refreshScanSummary}
+              onOpenFlux={() => {
+                if (navRef.isReady()) navRef.navigate('FluxAI');
+              }}
+              onOpenAlerts={() => {
+                if (navRef.isReady()) navRef.navigate('BIHome');
+              }}
+              onLockNow={() => setLocked(true)}
+            />
+            <NavigationContainer ref={navRef} theme={navTheme}>
             <Tab.Navigator
               screenOptions={({ route }) => ({
                 headerShown: false,
@@ -479,7 +503,8 @@ export default function App() {
                 )}
               </Tab.Screen>
             </Tab.Navigator>
-          </NavigationContainer>
+            </NavigationContainer>
+          </View>
         )}
       </SafeAreaProvider>
     </MobileErrorBoundary>

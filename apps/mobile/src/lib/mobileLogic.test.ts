@@ -8,7 +8,7 @@ import {
   isValidPinCode,
   sanitizeApiBaseUrl,
   validateGstinLocal,
-} from './mobileLogic';
+} from './mobileLogic.ts';
 
 test('computeNextStage advances deals cleanly and reopens lost deals', () => {
   assert.deepEqual(computeNextStage('discovery'), { stage: 'qualified', probabilityBump: 20 });

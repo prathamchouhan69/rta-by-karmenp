@@ -10,7 +10,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { formatInrCompactMobile, MOBILE_TYPOGRAPHY, MONO_FONT, type AppPalette } from '../theme';
@@ -41,7 +40,6 @@ export const FluxAiScreen: React.FC<{
   apiBaseUrl: string;
   palette: AppPalette;
 }> = ({ data, apiBaseUrl, palette }) => {
-  const insets = useSafeAreaInsets();
   const [subTab, setSubTab] = useState<'qa' | 'tools' | 'briefing'>('qa');
 
   // Q&A state
@@ -189,7 +187,7 @@ export const FluxAiScreen: React.FC<{
     >
       <ScrollView
         contentContainerStyle={{
-          paddingTop: Math.max(16, insets.top + 8),
+          paddingTop: 14,
           paddingHorizontal: 16,
           paddingBottom: 32,
           gap: 14,
