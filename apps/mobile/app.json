@@ -3,12 +3,14 @@
     "name": "ṚTA by KARM",
     "slug": "rta-by-karm-mobile",
     "version": "2.5.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "automatic",
     "scheme": "rta-karm",
-    "backgroundColor": "#050508",
+    "icon": "./assets/app-icon.png",
+    "backgroundColor": "#11132a",
     "splash": {
-      "backgroundColor": "#050508",
+      "image": "./assets/splash-mark.png",
+      "backgroundColor": "#11132a",
       "resizeMode": "contain"
     },
     "ios": {
@@ -17,13 +19,13 @@
       "userInterfaceStyle": "automatic",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSSupportsLiveActivities": true,
-        "NSSupportsLiveActivitiesFrequentUpdates": true
+        "CFBundleDisplayName": "ṚTA by KARM"
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#050508"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#11132a"
       },
       "package": "com.karmenterprises.rta"
     },

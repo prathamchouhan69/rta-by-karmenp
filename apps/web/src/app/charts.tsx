@@ -441,7 +441,7 @@ export const DottedArcDonut: React.FC<{
       {timeRanges && timeRanges.length > 0 && onRangeChange ? (
         <div className="flex justify-end">
           <div
-            role="tablist"
+            role="group"
             aria-label="Timeframe filter"
             className="inline-flex items-center gap-0.5 rounded-full border border-[var(--k-line)] bg-[var(--k-inset)] p-1"
           >
@@ -451,11 +451,10 @@ export const DottedArcDonut: React.FC<{
                 <button
                   key={tr.id}
                   type="button"
-                  role="tab"
-                  aria-selected={isSelected}
+                  aria-pressed={isSelected}
                   onClick={() => onRangeChange(tr.id)}
                   className={cx(
-                    'rounded-full px-3 py-1 k-mono text-[10.5px] font-semibold transition-colors whitespace-nowrap shrink-0',
+                    'min-h-11 min-w-11 rounded-full px-3 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] motion-safe:transition-colors',
                     isSelected
                       ? 'bg-[var(--k-cyan)] text-[#05141a] shadow-sm'
                       : 'text-[var(--k-t3)] hover:text-[var(--k-t1)]',
@@ -485,7 +484,7 @@ export const DottedArcDonut: React.FC<{
             height={size}
             viewBox={`0 0 ${size} ${size}`}
             className="absolute inset-0"
-            role="img"
+            role="group"
             aria-label={`Dithered distribution: ${data.map((item) => `${item.name} ${valueFormatter(item.value)}`).join(', ')}`}
           >
             {segmentsMeta.map(({ seg, val, start, end }) => {
@@ -496,7 +495,9 @@ export const DottedArcDonut: React.FC<{
               const x2 = center + Math.cos(end) * midR;
               const y2 = center + Math.sin(end) * midR;
               const largeArc = end - start > Math.PI ? 1 : 0;
-              const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${midR} ${midR} 0 ${largeArc} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+              const d = end - start >= 2 * Math.PI - 0.0001
+                ? `M ${center} ${center - midR} A ${midR} ${midR} 0 1 1 ${center} ${center + midR} A ${midR} ${midR} 0 1 1 ${center} ${center - midR}`
+                : `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${midR} ${midR} 0 ${largeArc} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
               const isSelected = selectedSegment === seg.name;
               const interactive = Boolean(onSelectSegment);
               return (
@@ -525,7 +526,7 @@ export const DottedArcDonut: React.FC<{
                         }
                       : undefined
                   }
-                  className={cx(interactive ? 'cursor-pointer' : 'cursor-default', 'outline-none')}
+                  className={interactive ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]' : 'cursor-default'}
                 />
               );
             })}
@@ -883,7 +884,7 @@ export const DispatchMap: React.FC<{
           )}
         />
         <span className="k-mono text-[10px] uppercase tracking-[0.12em] text-[#eef3fc]">
-          {activeRoute?.statusLabel ?? 'Live'} · LIVE
+          {activeRoute?.statusLabel ?? 'No route'} · Schematic
         </span>
       </div>
 
@@ -910,7 +911,7 @@ export const DispatchMap: React.FC<{
               {activeRoute.coords} · {activeRoute.units} unit{activeRoute.units === 1 ? '' : 's'} · {activeRoute.challans} challan{activeRoute.challans === 1 ? '' : 's'}
             </div>
           </div>
-          {onNavigateRoute ? (
+          {onNavigateRoute && activeRoute.projectId ? (
             <button
               type="button"
               onClick={() => onNavigateRoute(activeRoute)}

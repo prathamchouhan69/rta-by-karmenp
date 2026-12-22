@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+# Match the repository's predev hook before replacing the shell with the app.
+if [ ! -f packages/shared/dist/index.js ]; then
+  npm run build -w packages/shared
+fi
+
+export APP_PORT="${PORT:?Figma preview port is required}"
+export HOST=0.0.0.0
+export ZOHO_MODE=mock
+exec node --import tsx server.ts

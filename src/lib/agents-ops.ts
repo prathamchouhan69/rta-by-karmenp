@@ -84,7 +84,7 @@ export function buildDayPlan(
   const icsLines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//RTA by KARM//Day Planner//EN',
+    'PRODID:-//ṚTA by KARM//Day Planner//EN',
     ...blocks.flatMap((b) => [
       'BEGIN:VEVENT',
       `UID:${b.taskId}@rta-karm`,

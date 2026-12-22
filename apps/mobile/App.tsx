@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, useColorScheme, View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
 import { DarkTheme, DefaultTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StatusBar } from 'expo-status-bar';
@@ -83,6 +83,8 @@ export default function App() {
   const dataRef = useRef<MobileAppData>(DEFAULT_MOBILE_DATA);
   const [apiBaseUrl, setApiBaseUrl] = useState<string>(PRESET_API_URLS.shared);
   const [syncing, setSyncing] = useState(false);
+  const queueSyncInFlight = useRef(false);
+  const lastQueueSyncAt = useRef(0);
   const [syncNotice, setSyncNotice] = useState<{ message: string; tone: 'success' | 'warning' | 'info' } | null>(null);
   const [pinHash, setPinHash] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
@@ -163,8 +165,10 @@ export default function App() {
     [apiBaseUrl],
   );
 
-  const handleSyncNow = useCallback(async () => {
-    if (syncing) return;
+  const syncQueue = useCallback(async (quiet: boolean) => {
+    if (queueSyncInFlight.current || locked) return;
+    queueSyncInFlight.current = true;
+    lastQueueSyncAt.current = Date.now();
     setSyncing(true);
     try {
       const res = await flushOfflineSyncMobile(apiBaseUrl);
@@ -176,35 +180,31 @@ export default function App() {
       dataRef.current = updated;
       setData(updated);
       await saveCachedMobileData(updated);
-      setSyncNotice({
+      if (!quiet) setSyncNotice({
         message: res.message,
         tone: res.ok ? 'success' : 'warning',
       });
-      if (res.ok) {
+      if (!quiet && res.ok) {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } else {
+      } else if (!quiet) {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       }
     } finally {
+      queueSyncInFlight.current = false;
       setSyncing(false);
     }
-  }, [apiBaseUrl, syncing]);
+  }, [apiBaseUrl, locked]);
+  const handleSyncNow = useCallback(() => syncQueue(false), [syncQueue]);
 
   // Foreground AppState auto-sync (Expo Go–compatible alternative to background fetch)
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        void flushOfflineSyncMobile(apiBaseUrl).then((res) => {
-          setData((prev) => ({
-            ...prev,
-            queuedSyncCount: res.remaining,
-            lastSyncedAt: res.ok ? new Date().toISOString() : prev.lastSyncedAt,
-          }));
-        });
+      if (state === 'active' && (dataRef.current.queuedSyncCount > 0 || Date.now() - lastQueueSyncAt.current > 60_000)) {
+        void syncQueue(true);
       }
     });
     return () => sub.remove();
-  }, [apiBaseUrl]);
+  }, [syncQueue]);
 
   const handleToggleTask = useCallback(
     (taskId: string) => {
@@ -347,12 +347,12 @@ export default function App() {
 
   return (
     <MobileErrorBoundary>
-      <SafeAreaProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <StatusBar style={palette.statusBarStyle} />
         {locked && pinHash ? (
           <PinLockScreen expectedHash={pinHash} palette={palette} onUnlock={() => setLocked(false)} />
         ) : (
-          <View style={{ flex: 1, backgroundColor: palette.bg }}>
+          <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: palette.bg }}>
             <MobileLiveHeader
               palette={palette}
               live={liveChannel}
@@ -388,9 +388,7 @@ export default function App() {
                   backgroundColor: palette.tabBarBg,
                   borderTopColor: palette.border,
                   borderTopWidth: 1,
-                  height: 84,
                   paddingTop: 8,
-                  paddingBottom: 24,
                 },
                 tabBarLabelStyle: { ...MOBILE_TYPOGRAPHY.navLabel },
                 tabBarIcon: ({ color, size, focused }) => {
@@ -504,7 +502,7 @@ export default function App() {
               </Tab.Screen>
             </Tab.Navigator>
             </NavigationContainer>
-          </View>
+          </SafeAreaView>
         )}
       </SafeAreaProvider>
     </MobileErrorBoundary>

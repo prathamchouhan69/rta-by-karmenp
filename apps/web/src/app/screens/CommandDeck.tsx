@@ -32,18 +32,18 @@ import {
   toneVar,
 } from '../ui';
 import { CashFlowArea, DottedArcDonut } from '../charts';
+import { RearrangeableCardGrid } from '../components/RearrangeableCardGrid';
 import { HomeHeaderTabs, homeTabToRoute, type HomeViewTab } from '../components/dashboard/HomeHeaderTabs';
 import {
   buildReceivablesAgingBuckets,
   buildSequencedMoves,
   buildWorkflowMatrix,
-  classifyInvoiceAgeingBucket,
   filterCashflowByRange,
+  filterReceivablesInvoices,
   type ReceivablesWindow,
 } from '../components/dashboard/homeTelemetry';
 import type { RevenueRange } from '../components/dashboard/financialSummary';
 import { dayGreeting, dueLabel, inrCompact, longDate } from '../format';
-import { hasOpenBalance } from '../../lib/workspace-helpers';
 import type { Tone } from '../types';
 
 const TONE_ICON: Record<Tone, LucideIcon> = {
@@ -56,7 +56,7 @@ const TONE_ICON: Record<Tone, LucideIcon> = {
 };
 
 export const CommandDeckScreen: React.FC = () => {
-  const { snapshot, source, refresh, loading, notify } = useWorkspace();
+  const { snapshot, source, refresh, loading } = useWorkspace();
   const { navigate } = useRouter();
   const [cashflowRange, setCashflowRange] = useState<RevenueRange>('YTD');
   const [steppedLine, setSteppedLine] = useState(false);
@@ -67,38 +67,28 @@ export const CommandDeckScreen: React.FC = () => {
     () => snapshot.invoices.filter((invoice) => invoice.status === 'overdue'),
     [snapshot.invoices],
   );
-  const openInvoices = useMemo(
-    () =>
-      snapshot.invoices.filter(
-        (invoice) =>
-          invoice.status !== 'draft' &&
-          invoice.status !== 'paid' &&
-          invoice.status !== 'void' &&
-          hasOpenBalance(invoice.balance),
-      ),
-    [snapshot.invoices],
-  );
+  const ageingDay = new Date().toISOString().slice(0, 10);
+  const ageingReference = Date.parse(ageingDay);
   const visibleCashflow = useMemo(
     () => filterCashflowByRange(snapshot.cashflow, cashflowRange),
     [cashflowRange, snapshot.cashflow],
   );
   const agingSummary = useMemo(
-    () => buildReceivablesAgingBuckets(snapshot, receivablesRange),
-    [snapshot, receivablesRange],
+    () => buildReceivablesAgingBuckets({ invoices: snapshot.invoices, receivables: [] }, receivablesRange, ageingReference),
+    [snapshot.invoices, receivablesRange, ageingReference],
   );
   const receivablesData = agingSummary.buckets;
-  const bucketFilteredInvoices = useMemo(() => {
-    if (!selectedBucket) return overdue;
-    const refMs = Date.now();
-    return openInvoices.filter((inv) => classifyInvoiceAgeingBucket(inv.dueDate, refMs) === selectedBucket);
-  }, [openInvoices, overdue, selectedBucket]);
+  const bucketFilteredInvoices = useMemo(
+    () => filterReceivablesInvoices(snapshot.invoices, receivablesRange, ageingReference, selectedBucket),
+    [snapshot.invoices, receivablesRange, ageingReference, selectedBucket],
+  );
   const insight = snapshot.insights[0];
   const overdueValue = overdue.reduce((sum, invoice) => sum + Number.parseFloat(invoice.balance || '0'), 0);
   const latestCashflow = visibleCashflow[visibleCashflow.length - 1];
   const cashKpi = snapshot.kpis.find((kpi) => kpi.id === 'cash');
   const receivablesKpi = snapshot.kpis.find((kpi) => kpi.id === 'receivables');
   const activeDispatches = snapshot.dispatches.filter((dispatch) => dispatch.status !== 'delivered');
-  const criticalGates = snapshot.gates.filter((gate) => gate.severity === 'critical');
+  const criticalGates = snapshot.gates.filter((gate) => gate.severity === 'critical' && gate.status !== 'cleared');
   const sequencedMoves = useMemo(() => buildSequencedMoves(snapshot), [snapshot]);
   const urgentCount = useMemo(
     () => buildWorkflowMatrix(snapshot).filter((row) => row.tone === 'rose').length,
@@ -178,6 +168,24 @@ export const CommandDeckScreen: React.FC = () => {
 
       <HomeHeaderTabs active="today" onSelect={handleSelectHomeTab} actionCount={urgentCount} />
 
+      <RearrangeableCardGrid
+        storageKey="karm.command-deck.metric-order"
+        heading="Workspace metrics"
+        timeContext="Current snapshot"
+        items={[
+          { id: 'cash', label: 'Cash & bank', value: cashKpi?.value ?? '—', tone: 'cyan' as const },
+          { id: 'receivables', label: 'Open receivables', value: receivablesKpi?.value ?? '—', tone: 'violet' as const },
+          { id: 'dispatch', label: 'Open dispatches', value: String(activeDispatches.length), tone: 'neutral' as const },
+          { id: 'gates', label: 'Open critical gates', value: String(criticalGates.length), tone: 'amber' as const },
+        ]}
+        renderCard={(item) => (
+          <Panel className="h-full min-w-0 p-4 pb-2">
+            <h2 className="text-sm font-semibold text-[var(--k-t2)]">{item.label}</h2>
+            <div className="mt-1 break-words k-num text-xl font-bold" style={{ color: toneVar(item.tone) }}>{item.value}</div>
+          </Panel>
+        )}
+      />
+
       {/* Signal + attention */}
       <div className="grid gap-3 xl:grid-cols-[1.62fr_1fr]">
         <Panel className="k-reveal k-reveal-1 overflow-hidden !p-0">
@@ -239,7 +247,7 @@ export const CommandDeckScreen: React.FC = () => {
             <div className="relative border-t border-[var(--k-line)] p-4 lg:border-l lg:border-t-0">
               <div className="mb-3 flex items-center justify-between px-1">
                 <span className="k-eyebrow">Attention · {attention.length}</span>
-                <span className="k-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--k-rose)]">live</span>
+                <span className="k-mono text-xs font-semibold uppercase tracking-[0.1em] text-[var(--k-t2)]">{source}</span>
               </div>
               <div className="space-y-1.5">
                 {attention.map((item) => {
@@ -265,20 +273,13 @@ export const CommandDeckScreen: React.FC = () => {
                   );
                 })}
               </div>
-              <div className="mt-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
+              {criticalGates[0] ? <div className="mt-3 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-3">
                 <div className="flex items-center justify-between">
-                  <span className="k-eyebrow">decision clock</span>
-                  <span className="k-mono text-[11px] font-semibold text-[var(--k-amber)]">2h 18m</span>
+                  <span className="k-eyebrow">Critical gate</span>
+                  <span className="k-mono text-sm font-semibold text-[var(--k-amber)]">{criticalGates[0].due}</span>
                 </div>
-                <p className="mt-1.5 text-[12px] leading-[1.55] k-muted">
-                  E-way extensions must be filed before the NH-46 gate closes at 18:00.
-                </p>
-                <div className="mt-2.5">
-                  <div className="k-progress">
-                    <span style={{ width: '62%', background: 'linear-gradient(90deg, var(--k-amber), var(--k-rose))' }} />
-                  </div>
-                </div>
-              </div>
+                <p className="mt-1.5 text-sm k-muted">{criticalGates[0].title}</p>
+              </div> : null}
             </div>
           </div>
         </Panel>
@@ -450,6 +451,7 @@ export const CommandDeckScreen: React.FC = () => {
           <SectionHead
             eyebrow="Receivables"
             title="Where the money is ageing."
+            subtitle="Balances from loaded invoices. The workspace total is shown separately."
             action={
               <Chip tone="amber" dot>
                 {overdue.length} past due
@@ -498,7 +500,8 @@ export const CommandDeckScreen: React.FC = () => {
           <div className="p-5 pb-3.5">
             <SectionHead
               eyebrow="Collections"
-              title={selectedBucket ? `Ageing bucket · ${selectedBucket}` : 'Past due, in priority order.'}
+              title={selectedBucket ? `Ageing bucket · ${selectedBucket}` : 'Open receivables'}
+              subtitle={`${bucketFilteredInvoices.length} loaded ${bucketFilteredInvoices.length === 1 ? 'invoice' : 'invoices'} · ${receivablesRange === 'all' ? 'all ages' : `up to ${receivablesRange} past due`}`}
               action={
                 <div className="flex items-center gap-2.5">
                   {selectedBucket ? (
@@ -555,7 +558,17 @@ export const CommandDeckScreen: React.FC = () => {
                       <Amount value={invoice.balance} className="text-[13px] font-bold text-[var(--k-t1)]" />
                     </td>
                     <td className="text-right">
-                      <ChevronRight size={13} className="inline text-[var(--k-t4)]" />
+                      <button
+                        type="button"
+                        aria-label={`Open invoice ${invoice.number}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          navigate('money', { sub: 'invoice', id: invoice.id });
+                        }}
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--k-t2)] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
+                      >
+                        <ChevronRight size={15} aria-hidden="true" />
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -564,7 +577,7 @@ export const CommandDeckScreen: React.FC = () => {
                     <td colSpan={5} className="py-8 text-center text-[12.5px] k-faint">
                       {selectedBucket
                         ? `No loaded open invoices fall in ${selectedBucket}.`
-                        : 'No overdue invoices in the loaded record set.'}
+                        : 'No loaded open invoices match this time range.'}
                     </td>
                   </tr>
                 ) : null}
@@ -573,21 +586,13 @@ export const CommandDeckScreen: React.FC = () => {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--k-line)] px-5 py-3">
             <span className="text-[11.5px] k-faint">
-              {overdue.length} invoices · {inrCompact(overdueValue)} at risk
+              {overdue.length} past due across all ages · {inrCompact(overdueValue)}
             </span>
             <button
-              onClick={() => {
-                notify(
-                  overdue.length > 0
-                    ? `Reminder drafted for ${overdue.length} past-due account${overdue.length === 1 ? '' : 's'}.`
-                    : 'No overdue invoices to remind.',
-                  'info',
-                );
-                navigate('flux', { sub: 'copilot' });
-              }}
+              onClick={() => navigate('flux', { sub: 'copilot' })}
               className="flex items-center gap-1 text-[12px] font-semibold tracking-[-0.008em] text-[var(--k-amber)] hover:underline"
             >
-              Draft reminders with Flux <Sparkles size={11} />
+              Open Flux Copilot <Sparkles size={11} />
             </button>
           </div>
         </Panel>
@@ -603,7 +608,7 @@ export const CommandDeckScreen: React.FC = () => {
             }
           />
           <div className="mt-4 space-y-1.5">
-            {snapshot.dispatches.slice(0, 3).map((dispatch) => (
+            {activeDispatches.slice(0, 3).map((dispatch) => (
               <button
                 key={dispatch.id}
                 onClick={() => navigate('fleet')}

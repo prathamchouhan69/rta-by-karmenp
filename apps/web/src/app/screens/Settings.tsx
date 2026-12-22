@@ -111,8 +111,7 @@ export const SettingsScreen: React.FC = () => {
           swActive = Boolean(reg?.active);
         }
         if ('caches' in window) {
-          const keys = await window.caches.keys();
-          fontCacheReady = keys.some((k) => k.includes('fonts'));
+          fontCacheReady = Boolean(await window.caches.match('/fonts/type.css', { ignoreSearch: true }));
         }
       } catch {
         // ignore unsupported browser storage APIs
@@ -591,7 +590,7 @@ export const SettingsScreen: React.FC = () => {
                       },
                       {
                         label: 'Web app manifest',
-                        value: pwaChecks.manifestLinked ? 'Linked (ṚTA KARM)' : 'Missing link',
+                        value: pwaChecks.manifestLinked ? 'Linked (ṚTA by KARM)' : 'Missing link',
                         ok: pwaChecks.manifestLinked,
                       },
                       {

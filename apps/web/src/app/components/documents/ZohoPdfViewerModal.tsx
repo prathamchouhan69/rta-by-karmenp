@@ -46,29 +46,39 @@ export const ZohoPdfViewerModal: React.FC<ZohoPdfViewerModalProps> = ({
 
     const buildPracticePdf = (label: string): Uint8Array => {
       const safe = label.replace(/[()\\]/g, ' ');
-      // Draw a crisp underdot directly beneath "R" so "ṚTA by KARM" renders faithfully in Type1 Helvetica without WinAnsi mojibake.
+      // Helvetica supplies the base R; the underdot is drawn in the stream.
+      // The heading's separate font maps just that R to Ṛ for text extraction.
       const stream = [
-        'BT /F1 16 Tf 48 740 Td (RTA by KARM - Zoho Practice PDF Preview) Tj',
+        'BT /F2 16 Tf 48 740 Td <52> Tj /F1 16 Tf (TA by KARM - Zoho Practice PDF Preview) Tj',
         '/F1 12 Tf 0 -28 Td (Document: ' + safe + ') Tj',
         '0 -22 Td (Sign in to Zoho proxy to download live Zoho Books PDF bytes.) Tj ET',
         '1.9 w 1 J 53.8 736.2 m 53.8 736.2 l S',
       ].join(' ');
+      const cmap = '/CIDInit /ProcSet findresource begin 12 dict begin begincmap '
+        + '/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def '
+        + '/CMapName /KarmUnicode def /CMapType 2 def '
+        + '1 begincodespacerange <00> <FF> endcodespacerange '
+        + '1 beginbfchar <52> <1E5A> endbfchar '
+        + 'endcmap CMapName currentdict /CMap defineresource pop end end';
+      const encoder = new TextEncoder();
       const header = '%PDF-1.4\n';
       const objects = [
         '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n',
         '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n',
-        '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n',
-        `4 0 obj << /Length ${stream.length} >> stream\n${stream}\nendstream endobj\n`,
+        '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >> endobj\n',
+        `4 0 obj << /Length ${encoder.encode(stream).length} >> stream\n${stream}\nendstream endobj\n`,
         '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n',
+        '6 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /ToUnicode 7 0 R >> endobj\n',
+        `7 0 obj << /Length ${cmap.length} >> stream\n${cmap}\nendstream endobj\n`,
       ];
       let offset = header.length;
       const xrefEntries = ['0000000000 65535 f \n'];
       for (const obj of objects) {
         xrefEntries.push(`${String(offset).padStart(10, '0')} 00000 n \n`);
-        offset += obj.length;
+        offset += encoder.encode(obj).length;
       }
       const pdf = `${header}${objects.join('')}xref\n0 ${objects.length + 1}\n${xrefEntries.join('')}trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${offset}\n%%EOF`;
-      return new TextEncoder().encode(pdf);
+      return encoder.encode(pdf);
     };
 
     fetch(pdfUrl, { credentials: 'include' })

@@ -23,7 +23,7 @@ function readStoredOrder(storageKey: string, defaultIds: string[]): string[] {
     if (!raw) return defaultIds;
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return defaultIds;
-    const valid = parsed.filter((id): id is string => typeof id === 'string' && defaultIds.includes(id));
+    const valid = [...new Set(parsed.filter((id): id is string => typeof id === 'string' && defaultIds.includes(id)))];
     const missing = defaultIds.filter((id) => !valid.includes(id));
     return [...valid, ...missing];
   } catch {
@@ -101,6 +101,7 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
       if (!moved) return;
       next.splice(toIdx, 0, moved);
       persist(next);
+      setAnnouncement(`Moved ${orderedItems[fromIdx]?.label ?? 'card'} to position ${toIdx + 1} of ${orderedItems.length}.`);
     },
     [orderedItems, persist],
   );
@@ -110,6 +111,7 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
 
   const resetOrder = () => {
     persist(defaultIds);
+    setAnnouncement('Card order reset.');
   };
 
   return (
@@ -125,14 +127,14 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
           ) : null}
         </div>
         <div className="flex items-center gap-2">
-          <span className="hidden items-center gap-1 k-mono text-[10px] text-[var(--k-t3)] sm:inline-flex">
-            <GripHorizontal size={11} aria-hidden="true" /> Drag or focus arrows to reorder · saved locally
+          <span className="inline-flex items-center gap-1 text-sm text-[var(--k-t2)]">
+            <GripHorizontal size={14} aria-hidden="true" /> Drag or use arrows · saved on this browser
           </span>
           {isCustomized ? (
             <button
               type="button"
               onClick={resetOrder}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-2 py-1 k-mono text-[10px] font-semibold text-[var(--k-t2)] transition-colors hover:border-[var(--k-cyan)]/40 hover:text-[var(--k-cyan)] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-[var(--k-line)] bg-[var(--k-inset)] px-3 text-sm font-semibold text-[var(--k-t2)] transition-colors hover:text-[var(--k-cyan)] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)]"
             >
               <RotateCcw size={10} /> Reset order
             </button>
@@ -173,20 +175,18 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
                 setDragOverId(null);
               }}
               className={cx(
-                'group/reorder relative rounded-[20px] transition-[transform,opacity,background-color,border-color,color,box-shadow] cursor-grab active:cursor-grabbing',
+                'flex min-w-0 flex-col rounded-[20px] transition-opacity motion-reduce:transition-none cursor-grab active:cursor-grabbing',
                 isDragging && 'opacity-55 scale-[0.98]',
                 isDragOver && 'ring-2 ring-[var(--k-cyan)] ring-offset-2 ring-offset-transparent',
               )}
             >
-              {renderCard(item, index)}
+              <div className="min-w-0 flex-1">{renderCard(item, index)}</div>
               <div
                 className="
-                  absolute right-2.5 top-2.5 z-20 flex items-center gap-0.5 rounded-lg border border-[var(--k-line)]
-                  bg-[var(--k-panel-solid)]/92 px-1 py-0.5 shadow-sm backdrop-blur-sm
-                  opacity-95 transition-opacity duration-150 sm:opacity-0 sm:group-hover/reorder:opacity-100 sm:group-focus-within/reorder:opacity-100
+                  flex items-center justify-end gap-1 px-1
                 "
               >
-                <span className="k-mono px-1 text-[9.5px] text-[var(--k-t3)]" aria-hidden="true">
+                <span className="k-mono px-1 text-xs text-[var(--k-t2)]" aria-hidden="true">
                   {index + 1}
                 </span>
                 <button
@@ -198,9 +198,9 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
                   }}
                   aria-label={`Move ${item.label} earlier`}
                   title={`Move ${item.label} earlier`}
-                  className="flex h-7 w-7 items-center justify-center rounded text-[var(--k-t3)] transition-colors hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)] disabled:opacity-30 sm:h-5 sm:w-5"
+                  className="flex h-11 w-11 items-center justify-center rounded text-[var(--k-t2)] hover:bg-[var(--k-inset)] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] disabled:opacity-40"
                 >
-                  <ArrowLeft size={10} />
+                  <ArrowLeft size={16} />
                 </button>
                 <button
                   type="button"
@@ -211,9 +211,9 @@ export function RearrangeableCardGrid<T extends RearrangeableItem>({
                   }}
                   aria-label={`Move ${item.label} later`}
                   title={`Move ${item.label} later`}
-                  className="flex h-7 w-7 items-center justify-center rounded text-[var(--k-t3)] transition-colors hover:bg-[var(--k-inset)] hover:text-[var(--k-t1)] disabled:opacity-30 sm:h-5 sm:w-5"
+                  className="flex h-11 w-11 items-center justify-center rounded text-[var(--k-t2)] hover:bg-[var(--k-inset)] focus-visible:outline-2 focus-visible:outline-[var(--k-cyan)] disabled:opacity-40"
                 >
-                  <ArrowRight size={10} />
+                  <ArrowRight size={16} />
                 </button>
               </div>
             </div>
