@@ -21,14 +21,18 @@ const idKeys = {
 };
 const fingerprint = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
-export async function createPostgresStore(databaseUrl, seed, injectedPool) {
-  const pool = injectedPool ?? new Pool({
+export function createPool(databaseUrl) {
+  return new Pool({
     connectionString: databaseUrl,
     max: 10,
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 30_000,
     statement_timeout: 30_000,
   });
+}
+
+export async function createPostgresStore(databaseUrl, seed, injectedPool) {
+  const pool = injectedPool ?? createPool(databaseUrl);
 
   try {
     await pool.query(`

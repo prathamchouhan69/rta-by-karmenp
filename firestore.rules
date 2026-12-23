@@ -19,7 +19,7 @@ service cloud.firestore {
     }
 
     function isBootstrapOwner() {
-      return isSignedIn() && request.auth.token.email == 'prafulrane333@gmail.com';
+      return isSignedIn() && request.auth.token.email in ['prathamchouhan73@gmail.com', 'karmenterprises69@gmail.com'];
     }
 
     function isValidId(id) {

@@ -507,7 +507,15 @@ export async function softDeleteOperationalRecord(
 // Multi-User Role-Based Access Control (workspace_members)
 // ---------------------------------------------------------------------------
 
-const DEFAULT_OWNER_EMAIL = 'prafulrane333@gmail.com';
+const DEFAULT_OWNER_EMAILS: string[] = (() => {
+  const parsed = (process.env.KARM_OWNER_EMAIL ?? '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  return parsed.length > 0
+    ? parsed
+    : ['prathamchouhan73@gmail.com', 'karmenterprises69@gmail.com'];
+})();
 
 export async function listWorkspaceMembers(workspaceId: number) {
   return runDbQuery(async () => {
@@ -519,21 +527,23 @@ export async function listWorkspaceMembers(workspaceId: number) {
 
     if (existing.length > 0) return existing;
 
-    // Auto-bootstrap initial owner so RBAC always has an active owner
-    const [owner] = await db
+    // Auto-bootstrap initial owners so RBAC always has active owners
+    const owners = await db
       .insert(workspaceMembers)
-      .values({
-        workspaceId,
-        email: DEFAULT_OWNER_EMAIL,
-        displayName: 'Karmen Parmar',
-        role: 'owner',
-        status: 'active',
-        invitedBy: 'System Bootstrap',
-        lastActiveAt: new Date(),
-      })
+      .values(
+        DEFAULT_OWNER_EMAILS.map((email) => ({
+          workspaceId,
+          email,
+          displayName: email === 'karmenterprises69@gmail.com' ? 'Karm Enterprises' : 'Pratham Chouhan',
+          role: 'owner',
+          status: 'active',
+          invitedBy: 'System Bootstrap',
+          lastActiveAt: new Date(),
+        })),
+      )
       .returning();
 
-    return owner ? [owner] : [];
+    return owners;
   });
 }
 

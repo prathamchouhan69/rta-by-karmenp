@@ -35,10 +35,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Build Docker image
         run: |
@@ -84,8 +86,8 @@ jobs:
             # Pull new image
             docker compose pull
             
-            # Run database migrations if needed
-            docker compose run --rm app npm run db:migrate || true
+            # Run database migrations
+            docker compose run --rm app npm run migrate:up
             
             # Rolling restart
             docker compose up -d --no-deps app

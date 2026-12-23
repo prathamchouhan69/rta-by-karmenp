@@ -2,10 +2,10 @@ import { readFile, readdir, writeFile, access } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { resolve, join, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createPool } from './postgres-store.mjs';
+import { createPool } from '../postgres-store.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const MIGRATIONS_DIR = resolve(__dirname, 'migrations');
+const MIGRATIONS_DIR = __dirname;
 const MIGRATION_TABLE = '_karm_migrations';
 
 export async function runMigrations(databaseUrl, direction = 'up', targetVersion = null) {

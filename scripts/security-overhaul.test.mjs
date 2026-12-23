@@ -65,15 +65,28 @@ test('3-tier RBAC: canonical normalization, hierarchy, email-spoof defense, and 
   assert.equal(canAccessAssignedTask('staff', 'worker@karm.in', 'other@karm.in'), false);
   assert.equal(canAccessAssignedTask('staff', 'worker@karm.in', null), false);
 
-  // Unverified owner email MUST NOT escalate to owner
+  // Unverified owner emails MUST NOT escalate to owner
   assert.equal(
-    resolveEffectiveRole({ email: 'prafulrane333@gmail.com', emailVerified: false }),
+    resolveEffectiveRole({ email: 'prathamchouhan73@gmail.com', emailVerified: false }),
     'staff',
   );
-  // Verified owner email resolves to owner
+  assert.equal(
+    resolveEffectiveRole({ email: 'karmenterprises69@gmail.com', emailVerified: false }),
+    'staff',
+  );
+  // Verified owner emails resolve to owner
+  assert.equal(
+    resolveEffectiveRole({ email: 'prathamchouhan73@gmail.com', emailVerified: true }),
+    'owner',
+  );
+  assert.equal(
+    resolveEffectiveRole({ email: 'karmenterprises69@gmail.com', emailVerified: true }),
+    'owner',
+  );
+  // Removed legacy owner email must default strictly to staff
   assert.equal(
     resolveEffectiveRole({ email: 'prafulrane333@gmail.com', emailVerified: true }),
-    'owner',
+    'staff',
   );
   // DB member role resolves accurately
   assert.equal(

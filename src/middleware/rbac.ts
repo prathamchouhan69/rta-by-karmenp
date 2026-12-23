@@ -13,9 +13,18 @@ import {
 } from '../db/business-os.ts';
 import type { AuthRequest } from './auth.ts';
 
-export const DEFAULT_OWNER_EMAIL = (process.env.KARM_OWNER_EMAIL || 'prafulrane333@gmail.com')
-  .trim()
-  .toLowerCase();
+const FALLBACK_OWNER_EMAILS = ['prathamchouhan73@gmail.com', 'karmenterprises69@gmail.com'] as const;
+
+export function parseOwnerEmails(raw?: string | undefined): string[] {
+  const parsed = (raw ?? '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  return parsed.length > 0 ? parsed : [...FALLBACK_OWNER_EMAILS];
+}
+
+export const DEFAULT_OWNER_EMAILS: string[] = parseOwnerEmails(process.env.KARM_OWNER_EMAIL);
+export const DEFAULT_OWNER_EMAIL = DEFAULT_OWNER_EMAILS[0];
 
 export interface RbacRequest extends AuthRequest {
   userRole?: RoleTier;
@@ -35,11 +44,16 @@ export function resolveEffectiveRole(input: {
   dbMemberRole?: string | null | undefined;
   customClaimRole?: unknown;
   ownerEmail?: string | undefined;
+  ownerEmails?: string[] | undefined;
 }): RoleTier {
   const cleanEmail = (input.email ?? '').trim().toLowerCase();
-  const cleanOwner = (input.ownerEmail ?? DEFAULT_OWNER_EMAIL).trim().toLowerCase();
+  const allowedOwners = input.ownerEmails?.length
+    ? input.ownerEmails.map((entry) => entry.trim().toLowerCase()).filter(Boolean)
+    : input.ownerEmail
+      ? parseOwnerEmails(input.ownerEmail)
+      : DEFAULT_OWNER_EMAILS;
 
-  if (cleanEmail && input.emailVerified === true && cleanEmail === cleanOwner) {
+  if (cleanEmail && input.emailVerified === true && allowedOwners.includes(cleanEmail)) {
     return 'owner';
   }
 

@@ -673,8 +673,16 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
         members: [
           {
             id: 1,
-            email: 'prafulrane333@gmail.com',
-            displayName: 'Karmen Parmar',
+            email: 'prathamchouhan73@gmail.com',
+            displayName: 'Pratham Chouhan',
+            role: 'owner',
+            status: 'active',
+            invitedBy: 'System Bootstrap',
+          },
+          {
+            id: 2,
+            email: 'karmenterprises69@gmail.com',
+            displayName: 'Karm Enterprises',
             role: 'owner',
             status: 'active',
             invitedBy: 'System Bootstrap',
@@ -1103,7 +1111,7 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
         status: firebaseReady && (postgresReachable ? teamMemberCount > 0 : true) ? 'ready' : 'configured',
         weight: 15,
         detail: firebaseReady
-          ? `Firebase configured · 5-tier RBAC active (${teamMemberCount || 1} member)`
+          ? `Firebase configured · 3-tier RBAC active (owner / manager / staff) (${teamMemberCount || 2} member(s))`
           : 'Firebase config not detected',
       },
       {
