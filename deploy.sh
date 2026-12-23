@@ -36,10 +36,9 @@ check_env_files() {
 
 build_web() {
     log_info "Building web frontend..."
-    cd apps/web
-    npm ci
-    npm run build
-    cd ../..
+    bun install --frozen-lockfile
+    npm run build -w packages/shared
+    npm run build -w apps/web
     log_success "Web build complete"
 }
 

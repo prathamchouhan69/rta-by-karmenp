@@ -1,10 +1,11 @@
 FROM node:22-bookworm-slim AS build
+COPY --from=oven/bun:1-slim /usr/local/bin/bun /usr/local/bin/bun
 
 WORKDIR /app
 COPY . .
-RUN npm ci
+RUN bun install --frozen-lockfile
 RUN npm run build
-RUN npm prune --omit=dev
+RUN bun install --frozen-lockfile --production
 
 FROM node:22-bookworm-slim AS runtime
 
