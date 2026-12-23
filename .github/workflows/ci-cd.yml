@@ -2,9 +2,9 @@ name: ṚTA by KARM - CI/CD Pipeline
 
 on:
   push:
-    branches: [main, develop]
+    branches: [master]
   pull_request:
-    branches: [main, develop]
+    branches: [master]
   release:
     types: [published]
   workflow_dispatch:

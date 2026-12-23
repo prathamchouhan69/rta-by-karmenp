@@ -175,7 +175,7 @@ function prepareServerRuntimeEnv(gatewayPort: number, fluxPort: number): NodeJS.
   const explicitPractice = rawZohoMode === 'mock' || rawZohoMode === 'practice';
   const rawWriteFlag = (process.env.ZOHO_WRITE_ENABLED || '').trim().toLowerCase();
   if (!rawWriteFlag) {
-    process.env.ZOHO_WRITE_ENABLED = missingZoho.length === 0 && !explicitPractice ? 'true' : 'false';
+    process.env.ZOHO_WRITE_ENABLED = 'false';
   }
   if (!explicitPractice && missingZoho.length === 0) {
     process.env.ZOHO_MODE = 'live';

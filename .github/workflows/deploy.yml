@@ -12,12 +12,13 @@ on:
           - production
           - staging
       version:
-        description: 'Version tag to deploy (optional, defaults to latest main)'
+        description: 'Version tag to deploy (optional, defaults to latest master)'
         required: false
         type: string
 
 permissions:
   contents: read
+  packages: write
   id-token: write
 
 jobs:
@@ -29,7 +30,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.version || 'main' }}
+          ref: ${{ github.event.inputs.version || 'master' }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -42,11 +43,26 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build Docker image
-        run: |
-          IMAGE_TAG=${{ github.event.inputs.version || github.sha }}
-          docker build -t karm-os:${IMAGE_TAG} .
-          echo "IMAGE_TAG=${IMAGE_TAG}" >> $GITHUB_ENV
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ github.event.inputs.version || github.sha }}
+            ghcr.io/${{ github.repository }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: Validate Docker Compose
         run: docker compose config
@@ -60,10 +76,13 @@ jobs:
           script: |
             cd /opt/karm-os
             git fetch origin
-            git checkout ${{ github.event.inputs.version || 'main' }}
+            git checkout ${{ github.event.inputs.version || 'master' }}
             
-            # Copy environment file
-            cp .env.production.example .env.production
+            # Require pre-configured server environment file (never overwrite live secrets)
+            if [ ! -f .env.production ]; then
+              echo "ERROR: .env.production missing on server"
+              exit 1
+            fi
             
             # Validate required secrets are set
             required_vars=(

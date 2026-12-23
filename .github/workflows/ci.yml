@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [master]
   pull_request:
-    branches: [main, develop]
+    branches: [master]
   schedule:
     - cron: '0 2 * * 1'  # Weekly on Monday 2 AM
 
@@ -65,7 +65,7 @@ jobs:
 
       - name: Run Trivy Docker image scan
         uses: aquasecurity/trivy-action@master
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         with:
           image-ref: 'karm-os:${{ github.sha }}'
           format: 'table'

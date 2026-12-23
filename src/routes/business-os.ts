@@ -654,7 +654,7 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
   const teamInviteSchema = z.object({
     email: z.string().trim().email().max(180),
     displayName: z.string().trim().min(2).max(120),
-    role: z.enum(MEMBER_ROLES).default('operations'),
+    role: z.enum(MEMBER_ROLES).default('staff'),
     invitedBy: z.string().trim().min(1).max(120).default('Karmen Parmar'),
   });
 
