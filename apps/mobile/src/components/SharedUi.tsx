@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
 import { MOBILE_TYPOGRAPHY, MONO_FONT, type AppPalette } from '../theme';
 
 export const ScreenHeader: React.FC<{
@@ -79,7 +79,7 @@ export function SegmentBar<T extends string>({
             key={opt.key}
             activeOpacity={0.72}
             onPress={() => {
-              void Haptics.selectionAsync();
+              triggerSelectionHaptic();
               onChange(opt.key);
             }}
             accessibilityRole="tab"
@@ -110,7 +110,7 @@ export const PrimaryButton: React.FC<{
   <TouchableOpacity
     activeOpacity={0.76}
     onPress={() => {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      triggerImpactHaptic('standard');
       onPress();
     }}
     disabled={disabled || loading}
@@ -151,7 +151,7 @@ export const SecondaryButton: React.FC<{
     <TouchableOpacity
       activeOpacity={0.72}
       onPress={() => {
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        triggerImpactHaptic('soft');
         onPress();
       }}
       disabled={disabled}

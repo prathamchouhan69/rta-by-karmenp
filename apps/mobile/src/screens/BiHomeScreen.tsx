@@ -12,8 +12,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  triggerImpactHaptic,
+  triggerNotificationHaptic,
+  triggerSelectionHaptic,
+} from '../lib/haptics';
 import { formatInrCompactMobile, MOBILE_TYPOGRAPHY, type AppPalette } from '../theme';
 import { computePipelineBi } from '../lib/mobileLogic';
 import type { MobileAppData } from '../data/mobileStore';
@@ -82,11 +86,11 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
   const handleQuickAdd = () => {
     const clean = taskDraft.trim();
     if (clean.length < 3) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      triggerNotificationHaptic('warning');
       setTaskError('Enter at least 3 characters to add a task.');
       return;
     }
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    triggerNotificationHaptic('success');
     onAddTask(clean);
     setTaskDraft('');
     setTaskError(null);
@@ -99,7 +103,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
-          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          triggerImpactHaptic('strong');
           onDeleteTask(taskId);
         },
       },
@@ -133,7 +137,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
             <TouchableOpacity
               activeOpacity={0.72}
               onPress={() => {
-                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                triggerImpactHaptic('soft');
                 onSyncNow();
               }}
               disabled={syncing}
@@ -167,7 +171,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
           <TouchableOpacity
             activeOpacity={0.76}
             onPress={() => {
-              void Haptics.selectionAsync();
+              triggerSelectionHaptic();
               onJumpToTab('More');
             }}
             accessibilityRole="button"
@@ -196,7 +200,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
           <TouchableOpacity
             activeOpacity={0.76}
             onPress={() => {
-              void Haptics.selectionAsync();
+              triggerSelectionHaptic();
               onJumpToTab('FluxAI');
             }}
             accessibilityRole="button"
@@ -227,7 +231,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
           <TouchableOpacity
             activeOpacity={0.76}
             onPress={() => {
-              void Haptics.selectionAsync();
+              triggerSelectionHaptic();
               onJumpToTab('Pipeline', { initialView: 'deals' });
             }}
             accessibilityRole="button"
@@ -247,7 +251,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
           <TouchableOpacity
             activeOpacity={0.76}
             onPress={() => {
-              void Haptics.selectionAsync();
+              triggerSelectionHaptic();
               onJumpToTab('Pipeline', { initialView: 'money' });
             }}
             accessibilityRole="button"
@@ -291,7 +295,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
           <TouchableOpacity
             activeOpacity={0.76}
             onPress={() => {
-              void Haptics.selectionAsync();
+              triggerSelectionHaptic();
               onJumpToTab('Pipeline', { initialView: 'money' });
             }}
             accessibilityRole="button"
@@ -309,7 +313,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
           <TouchableOpacity
             activeOpacity={0.76}
             onPress={() => {
-              void Haptics.selectionAsync();
+              triggerSelectionHaptic();
               taskInputRef.current?.focus();
             }}
             accessibilityRole="button"
@@ -393,7 +397,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
                   <TouchableOpacity
                     activeOpacity={0.7}
                     onPress={() => {
-                      void Haptics.selectionAsync();
+                      triggerSelectionHaptic();
                       onToggleTask(task.id);
                     }}
                     accessibilityRole="checkbox"
@@ -447,7 +451,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
             stages={computed.funnel}
             palette={palette}
             onSelectStage={() => {
-              void Haptics.selectionAsync();
+              triggerSelectionHaptic();
               onJumpToTab('Pipeline', { initialView: 'deals' });
             }}
           />
@@ -470,7 +474,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
                 key={d.id}
                 activeOpacity={0.72}
                 onPress={() => {
-                  void Haptics.selectionAsync();
+                  triggerSelectionHaptic();
                   onJumpToTab('Pipeline', { initialView: 'deals' });
                 }}
                 accessibilityRole="button"

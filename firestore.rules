@@ -18,6 +18,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isBootstrapOwner() {
+      return isSignedIn() && request.auth.token.email == 'prafulrane333@gmail.com';
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -28,6 +32,30 @@ service cloud.firestore {
 
     function existing() {
       return resource.data;
+    }
+
+    function isMember(workspaceId) {
+      return isSignedIn() && (
+        isBootstrapOwner() ||
+        (
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.status == 'active'
+        )
+      );
+    }
+
+    function memberRole(workspaceId) {
+      return isBootstrapOwner()
+        ? 'owner'
+        : get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role;
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isMember(workspaceId) && memberRole(workspaceId) == 'owner';
+    }
+
+    function isWorkspaceManagerOrOwner(workspaceId) {
+      return isMember(workspaceId) && memberRole(workspaceId) in ['owner', 'manager'];
     }
 
     function isAllowedModel(model) {
@@ -79,6 +107,42 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['name', 'ownerId', 'currency', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'ownerId', 'currency', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidId(data.ownerId)
+        && data.currency == 'INR'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceMember(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role is string && data.role in ['owner', 'manager', 'staff']
+        && data.status is string && data.status in ['active', 'invited', 'revoked']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceTask(data) {
+      return data.keys().hasAll(['title', 'category', 'assignedUid', 'assignedEmail', 'status', 'completed', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'category', 'assignedUid', 'assignedEmail', 'status', 'completed', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && isValidId(data.assignedUid)
+        && data.assignedEmail is string && data.assignedEmail.size() >= 3 && data.assignedEmail.size() <= 200
+        && data.status is string && data.status in ['open', 'in_progress', 'completed']
+        && data.completed is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // -----------------------------------------------------------------------
     // /users/{userId} — Private Profile (Strict PII Isolation)
     // -----------------------------------------------------------------------
@@ -100,10 +164,7 @@ service cloud.firestore {
         && incoming().email == existing().email
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          // Action: Update Preferences & Profile
-          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredModel', 'updatedAt'])
-        );
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredModel', 'updatedAt']);
 
       allow delete: if isValidId(userId) && isOwner(userId);
 
@@ -138,9 +199,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/users/$(userId))
           && (
-            // Action: Toggle Pin
             incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt']) ||
-            // Action: Edit Title or Summary
             incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'updatedAt'])
           );
 
@@ -148,6 +207,123 @@ service cloud.firestore {
           && isValidId(insightId)
           && isOwner(userId)
           && existing().ownerId == request.auth.uid;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // /workspaces/{workspaceId} — 3-Tier RBAC Business Workspace
+    // -----------------------------------------------------------------------
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isMember(workspaceId);
+      allow list: if isSignedIn() && (isBootstrapOwner() || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isValidId(workspaceId)
+        && isBootstrapOwner()
+        && isValidWorkspace(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(workspaceId)
+        && isWorkspaceOwner(workspaceId)
+        && isValidWorkspace(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']);
+
+      allow delete: if isValidId(workspaceId) && isWorkspaceOwner(workspaceId);
+
+      // ---------------------------------------------------------------------
+      // /workspaces/{workspaceId}/members/{memberUid} — Owner-Managed RBAC
+      // ---------------------------------------------------------------------
+      match /members/{memberUid} {
+        // PII isolation: owners/managers or the member themself can read their record
+        allow get: if isValidId(workspaceId)
+          && isValidId(memberUid)
+          && (isOwner(memberUid) || isWorkspaceManagerOrOwner(workspaceId));
+
+        allow list: if isValidId(workspaceId)
+          && (isWorkspaceManagerOrOwner(workspaceId) || resource.data.uid == request.auth.uid);
+
+        // Only Owners can assign or revoke roles (blocks self-assigned privilege escalation)
+        allow create: if isValidId(workspaceId)
+          && isValidId(memberUid)
+          && isWorkspaceOwner(workspaceId)
+          && isValidWorkspaceMember(incoming())
+          && incoming().uid == memberUid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId));
+
+        allow update: if isValidId(workspaceId)
+          && isValidId(memberUid)
+          && isWorkspaceOwner(workspaceId)
+          && isValidWorkspaceMember(incoming())
+          && incoming().uid == existing().uid
+          && incoming().email == existing().email
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'status', 'updatedAt']);
+
+        allow delete: if isValidId(workspaceId)
+          && isValidId(memberUid)
+          && isWorkspaceOwner(workspaceId);
+      }
+
+      // ---------------------------------------------------------------------
+      // /workspaces/{workspaceId}/tasks/{taskId} — Tiered Operational Tasks
+      // Owner/Manager: full access | Staff: assigned tasks only
+      // ---------------------------------------------------------------------
+      match /tasks/{taskId} {
+        allow get: if isValidId(workspaceId)
+          && isValidId(taskId)
+          && (
+            isWorkspaceManagerOrOwner(workspaceId) ||
+            (isMember(workspaceId) && existing().assignedUid == request.auth.uid)
+          );
+
+        allow list: if isValidId(workspaceId)
+          && (
+            isWorkspaceManagerOrOwner(workspaceId) ||
+            (isMember(workspaceId) && resource.data.assignedUid == request.auth.uid)
+          );
+
+        allow create: if isValidId(workspaceId)
+          && isValidId(taskId)
+          && isWorkspaceManagerOrOwner(workspaceId)
+          && isValidWorkspaceTask(incoming())
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId));
+
+        allow update: if isValidId(workspaceId)
+          && isValidId(taskId)
+          && isValidWorkspaceTask(incoming())
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Tier 1: Owner or Manager can edit any task field (except immutable createdBy/createdAt)
+            (
+              isWorkspaceManagerOrOwner(workspaceId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'assignedUid', 'assignedEmail', 'status', 'completed', 'updatedAt'])
+            ) ||
+            // Tier 2: Staff can ONLY update completion/status of their own assigned task (unless already completed)
+            (
+              isMember(workspaceId) &&
+              existing().assignedUid == request.auth.uid &&
+              existing().status != 'completed' &&
+              incoming().assignedUid == existing().assignedUid &&
+              incoming().assignedEmail == existing().assignedEmail &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completed', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isValidId(workspaceId)
+          && isValidId(taskId)
+          && isWorkspaceManagerOrOwner(workspaceId);
       }
     }
   }

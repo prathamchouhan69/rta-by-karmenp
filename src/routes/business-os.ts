@@ -20,13 +20,18 @@ import {
   upsertOperationalRecord,
 } from '../db/business-os.ts';
 import {
+  canAccessAssignedTask,
   computeReadinessSummary,
+  hasMinimumRole,
   MEMBER_ROLES,
   OPERATIONAL_DOMAINS,
   ROLE_PERMISSIONS,
   type OperationalDomain,
   type ReadinessCheckItem,
+  type RoleTier,
 } from '../lib/operations-engine.ts';
+import { isValidInrDecimalInput } from '../lib/paise-validation.ts';
+import { type RbacRequest } from '../middleware/rbac.ts';
 import { getOpsApprovalEngine, OPS_ACTION_KINDS } from '../lib/ops-approvals.ts';
 import {
   buildBiSummary,
@@ -61,12 +66,20 @@ import {
 
 const GEMINI_SPEC = AI_PROVIDER_SPECS.find((p) => p.id === 'gemini')!;
 
+const exactInrSchema = z
+  .number()
+  .finite()
+  .min(0)
+  .refine((v) => isValidInrDecimalInput(v), {
+    message: 'Monetary value must have at most 2 decimal places (integer-paise exact).',
+  });
+
 const dealSchema = z.object({
   id: z.string().min(1).max(120),
   companyName: z.string().min(1).max(200),
   title: z.string().min(1).max(240),
   stage: z.enum(['discovery', 'qualified', 'proposal', 'negotiation', 'won', 'lost']),
-  valueInr: z.number().finite().min(0),
+  valueInr: exactInrSchema,
   probability: z.number().finite().min(0).max(100),
   momentum: z.enum(['accelerating', 'steady', 'stalling', 'at_risk']).default('steady'),
   lastActivityDate: z.string().max(40).optional(),
@@ -168,6 +181,7 @@ const syncPayloadSchema = z.object({
         category: z.string().max(40).optional(),
         priority: z.number().int().min(1).max(3).optional(),
         completed: z.boolean().optional(),
+        assignedEmail: z.string().trim().email().max(180).optional(),
         dueDate: z.string().max(40).optional(),
       }),
     )
@@ -181,7 +195,7 @@ const syncPayloadSchema = z.object({
         title: z.string().min(1).max(240),
         segment: z.string().max(80).optional(),
         stage: z.string().min(1).max(40),
-        valueInr: z.number().finite().min(0),
+        valueInr: exactInrSchema,
         probability: z.number().int().min(0).max(100),
         momentum: z.string().max(40).optional(),
         nextStep: z.string().max(300).optional(),
@@ -192,10 +206,10 @@ const syncPayloadSchema = z.object({
   kpi: z
     .object({
       periodKey: z.string().min(1).max(40),
-      cashInr: z.number().finite().min(0),
-      receivablesInr: z.number().finite().min(0),
-      revenueInr: z.number().finite().min(0),
-      weightedPipelineInr: z.number().finite().min(0),
+      cashInr: exactInrSchema,
+      receivablesInr: exactInrSchema,
+      revenueInr: exactInrSchema,
+      weightedPipelineInr: exactInrSchema,
       tasksCompleted: z.number().int().min(0),
       outreachSent: z.number().int().min(0),
       meetingsBooked: z.number().int().min(0),
@@ -216,8 +230,45 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
   const router = express.Router();
   router.use(express.json({ limit: '1mb' }));
 
-  // Mobile & web discovery endpoint
-  router.get('/status', async (_req: Request, res: Response) => {
+  const enforceTier = (minRole: RoleTier): express.RequestHandler => (req, res, next) => {
+    const rbacReq = req as RbacRequest;
+    // When authentication is enforced (default), req.user is guaranteed by server middleware.
+    // Enforce strict RBAC whenever req.user is attached.
+    if (rbacReq.user) {
+      const role = rbacReq.userRole ?? 'staff';
+      if (!hasMinimumRole(role, minRole)) {
+        res.status(403).json({
+          ok: false,
+          error: `Forbidden: "${minRole}" access required (current role: "${role}").`,
+        });
+        return;
+      }
+    }
+    next();
+  };
+
+  // Declarative 3-tier RBAC route protections
+  router.use('/team', enforceTier('owner'));
+  router.use('/secrets', enforceTier('owner'));
+  router.use('/ai/routing', enforceTier('owner'));
+  router.use('/ai/failover', enforceTier('owner'));
+  router.post('/approvals/pause', enforceTier('owner'));
+  router.post('/approvals/revoke-all', enforceTier('owner'));
+  router.post('/approvals/:id/execute', enforceTier('owner'));
+  router.delete('/operations/:domain/:externalId', enforceTier('owner'));
+
+  router.use('/bi', enforceTier('manager'));
+  router.use('/ai', enforceTier('manager'));
+  router.use('/meetings', enforceTier('manager'));
+  router.use('/zoho', enforceTier('manager'));
+  router.post('/operations/upsert', enforceTier('manager'));
+  router.post('/approvals', enforceTier('manager'));
+  router.post('/approvals/:id/approve', enforceTier('manager'));
+  router.post('/approvals/:id/reject', enforceTier('manager'));
+
+  // Mobile & web discovery endpoint (returns caller's effective RBAC tier when signed in)
+  router.get('/status', async (req: Request, res: Response) => {
+    const rbacReq = req as RbacRequest;
     const dbConfigured = isPostgresConfigured();
     const aiConfigured = getProviderKeys(GEMINI_SPEC).length > 0;
     res.json({
@@ -225,20 +276,34 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
       postgresConfigured: dbConfigured,
       aiConfigured,
       expoCompatible: true,
+      role: rbacReq.userRole ?? (rbacReq.user ? 'staff' : undefined),
       timestamp: new Date().toISOString(),
     });
   });
 
-  // Normalized PostgreSQL overview
-  router.get('/overview', async (_req: Request, res: Response) => {
+  // Normalized PostgreSQL overview (staff see only their assigned tasks)
+  router.get('/overview', async (req: Request, res: Response) => {
+    const rbacReq = req as RbacRequest;
     if (!isPostgresConfigured()) {
-      res.json({ ok: true, persisted: false, overview: null });
+      res.json({ ok: true, persisted: false, overview: null, role: rbacReq.userRole ?? 'staff' });
       return;
     }
     try {
       const workspace = await ensureBusinessWorkspace();
       const overview = await listBusinessOverviewFromDb(workspace.id);
-      res.json({ ok: true, persisted: true, workspace, overview });
+      const role = rbacReq.userRole ?? 'staff';
+      const userEmail = rbacReq.user?.email;
+      const scopedOverview =
+        rbacReq.user && role === 'staff'
+          ? {
+              ...overview,
+              tasks: overview.tasks.filter((t) => canAccessAssignedTask(role, userEmail, t.assignedEmail)),
+              deals: [],
+              kpis: [],
+              audits: [],
+            }
+          : overview;
+      res.json({ ok: true, persisted: true, workspace, overview: scopedOverview, role });
     } catch (error) {
       res.status(200).json({
         ok: true,
@@ -249,21 +314,35 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
     }
   });
 
-  // Offline queue & snapshot sync to PostgreSQL
+  // Offline queue & snapshot sync to PostgreSQL (staff limited to assigned tasks only)
   router.post('/sync', async (req: Request, res: Response) => {
+    const rbacReq = req as RbacRequest;
     const parsed = syncPayloadSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message || 'Invalid sync payload.' });
       return;
     }
+    const role = rbacReq.userRole ?? (rbacReq.user ? 'staff' : 'owner');
+    const userEmail = rbacReq.user?.email;
+    const scopedData =
+      rbacReq.user && role === 'staff'
+        ? {
+            actor: parsed.data.actor,
+            actorRole: role,
+            tasks: (parsed.data.tasks ?? []).filter((t) =>
+              canAccessAssignedTask(role, userEmail, t.assignedEmail),
+            ),
+          }
+        : { ...parsed.data, actorRole: role };
+
     if (!isPostgresConfigured()) {
-      res.json({ ok: true, persisted: false, syncedAt: new Date().toISOString() });
+      res.json({ ok: true, persisted: false, role, syncedAt: new Date().toISOString() });
       return;
     }
     try {
       const workspace = await ensureBusinessWorkspace();
-      const result = await syncSnapshotToPostgres(workspace.id, parsed.data);
-      res.json({ ok: true, persisted: true, ...result });
+      const result = await syncSnapshotToPostgres(workspace.id, scopedData);
+      res.json({ ok: true, persisted: true, role, ...result });
     } catch (error) {
       res.status(200).json({
         ok: true,

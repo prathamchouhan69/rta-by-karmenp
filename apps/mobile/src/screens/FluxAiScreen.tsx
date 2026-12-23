@@ -10,8 +10,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import { triggerNotificationHaptic } from '../lib/haptics';
 import { formatInrCompactMobile, MOBILE_TYPOGRAPHY, MONO_FONT, type AppPalette } from '../theme';
 import {
   loadFluxAudit,
@@ -117,7 +117,7 @@ export const FluxAiScreen: React.FC<{
   const handleAsk = async (preset?: string) => {
     const q = (preset ?? question).trim();
     if (q.length < 3) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      triggerNotificationHaptic('warning');
       setQaError('Enter at least 3 characters to query Flux AI.');
       return;
     }
@@ -127,7 +127,7 @@ export const FluxAiScreen: React.FC<{
       const qa = await runMobileExecutiveQa(apiBaseUrl, q, data);
       setQaResult(qa);
       if (!preset) setQuestion('');
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      triggerNotificationHaptic('success');
     } finally {
       setLoadingQa(false);
     }
@@ -136,7 +136,7 @@ export const FluxAiScreen: React.FC<{
   const handleCheckGstin = async () => {
     const clean = gstin.trim();
     if (clean.length < 15) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      triggerNotificationHaptic('warning');
       setGstinError('Enter a full 15-character GSTIN (e.g. 23AABCK1234F1Z5).');
       return;
     }
@@ -145,9 +145,7 @@ export const FluxAiScreen: React.FC<{
     try {
       const res = await runFluxGstinCheck(apiBaseUrl, clean);
       setGstinOut(res);
-      void Haptics.notificationAsync(
-        res.validFormat ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
-      );
+      triggerNotificationHaptic(res.validFormat ? 'success' : 'warning');
     } finally {
       setGstinBusy(false);
     }
@@ -158,7 +156,7 @@ export const FluxAiScreen: React.FC<{
     const m = Number(mileage);
     const p = Number(dieselPrice);
     if (!Number.isFinite(d) || d <= 0 || !Number.isFinite(m) || m <= 0 || !Number.isFinite(p) || p <= 0) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      triggerNotificationHaptic('warning');
       setFuelError('Enter positive numbers for distance, mileage, and diesel price.');
       return;
     }
@@ -174,7 +172,7 @@ export const FluxAiScreen: React.FC<{
         freightRevenueInr: Number(revenue) || 0,
       });
       setFuelOut(res);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      triggerNotificationHaptic('success');
     } finally {
       setFuelBusy(false);
     }

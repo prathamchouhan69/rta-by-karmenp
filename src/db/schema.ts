@@ -1,6 +1,8 @@
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
+  check,
   doublePrecision,
   index,
   integer,
@@ -9,6 +11,7 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
@@ -92,6 +95,8 @@ export const businessGoals = pgTable(
     title: text('title').notNull(),
     targetValue: doublePrecision('target_value').default(0).notNull(),
     actualValue: doublePrecision('actual_value').default(0).notNull(),
+    targetPaise: bigint('target_paise', { mode: 'bigint' }).default(0n).notNull(),
+    actualPaise: bigint('actual_paise', { mode: 'bigint' }).default(0n).notNull(),
     unit: text('unit').default('INR').notNull(),
     status: text('status').default('on_track').notNull(),
     ownerName: text('owner_name').default('Operator').notNull(),
@@ -103,6 +108,9 @@ export const businessGoals = pgTable(
   (table) => [
     index('idx_business_goals_workspace').on(table.workspaceId),
     index('idx_business_goals_horizon').on(table.workspaceId, table.horizon),
+    uniqueIndex('uq_business_goals_ws_ext').on(table.workspaceId, table.externalId),
+    check('chk_business_goals_target_nonneg', sql`${table.targetPaise} >= 0`),
+    check('chk_business_goals_actual_nonneg', sql`${table.actualPaise} >= 0`),
   ],
 );
 
@@ -140,6 +148,7 @@ export const businessTasks = pgTable(
     whyItMatters: text('why_it_matters'),
     expectedOutcome: text('expected_outcome'),
     ownerName: text('owner_name').default('Operator').notNull(),
+    assignedEmail: text('assigned_email'),
     dueDate: text('due_date'),
     completed: boolean('completed').default(false).notNull(),
     completedAt: timestamp('completed_at'),
@@ -150,6 +159,9 @@ export const businessTasks = pgTable(
   (table) => [
     index('idx_business_tasks_workspace').on(table.workspaceId),
     index('idx_business_tasks_completed').on(table.workspaceId, table.completed),
+    index('idx_business_tasks_assigned_email').on(table.workspaceId, table.assignedEmail),
+    uniqueIndex('uq_business_tasks_ws_ext').on(table.workspaceId, table.externalId),
+    check('chk_business_tasks_priority_range', sql`${table.priority} >= 1 AND ${table.priority} <= 3`),
   ],
 );
 
@@ -224,6 +236,7 @@ export const businessDeals = pgTable(
     segment: text('segment').default('Mid-Market').notNull(),
     stage: text('stage').default('qualified').notNull(),
     valueInr: doublePrecision('value_inr').default(0).notNull(),
+    valuePaise: bigint('value_paise', { mode: 'bigint' }).default(0n).notNull(),
     probability: integer('probability').default(30).notNull(),
     momentum: text('momentum').default('steady').notNull(),
     ownerName: text('owner_name').default('Operator').notNull(),
@@ -237,6 +250,9 @@ export const businessDeals = pgTable(
   (table) => [
     index('idx_business_deals_workspace').on(table.workspaceId),
     index('idx_business_deals_stage').on(table.workspaceId, table.stage),
+    uniqueIndex('uq_business_deals_ws_ext').on(table.workspaceId, table.externalId),
+    check('chk_business_deals_value_nonneg', sql`${table.valuePaise} >= 0`),
+    check('chk_business_deals_probability_range', sql`${table.probability} >= 0 AND ${table.probability} <= 100`),
   ],
 );
 
@@ -301,13 +317,23 @@ export const businessKpiSnapshots = pgTable(
     receivablesInr: doublePrecision('receivables_inr').default(0).notNull(),
     revenueInr: doublePrecision('revenue_inr').default(0).notNull(),
     weightedPipelineInr: doublePrecision('weighted_pipeline_inr').default(0).notNull(),
+    cashPaise: bigint('cash_paise', { mode: 'bigint' }).default(0n).notNull(),
+    receivablesPaise: bigint('receivables_paise', { mode: 'bigint' }).default(0n).notNull(),
+    revenuePaise: bigint('revenue_paise', { mode: 'bigint' }).default(0n).notNull(),
+    weightedPipelinePaise: bigint('weighted_pipeline_paise', { mode: 'bigint' }).default(0n).notNull(),
     tasksCompleted: integer('tasks_completed').default(0).notNull(),
     outreachSent: integer('outreach_sent').default(0).notNull(),
     meetingsBooked: integer('meetings_booked').default(0).notNull(),
     snapshot: jsonb('snapshot').$type<Record<string, unknown> | null>(),
     recordedAt: timestamp('recorded_at').defaultNow().notNull(),
   },
-  (table) => [index('idx_business_kpi_workspace_period').on(table.workspaceId, table.periodKey)],
+  (table) => [
+    index('idx_business_kpi_workspace_period').on(table.workspaceId, table.periodKey),
+    check('chk_business_kpi_cash_nonneg', sql`${table.cashPaise} >= 0`),
+    check('chk_business_kpi_receivables_nonneg', sql`${table.receivablesPaise} >= 0`),
+    check('chk_business_kpi_revenue_nonneg', sql`${table.revenuePaise} >= 0`),
+    check('chk_business_kpi_pipeline_nonneg', sql`${table.weightedPipelinePaise} >= 0`),
+  ],
 );
 
 export const businessAiInsights = pgTable(
@@ -375,7 +401,7 @@ export const workspaceMembers = pgTable(
       .notNull(),
     email: text('email').notNull(),
     displayName: text('display_name').notNull(),
-    role: text('role').default('viewer').notNull(), // owner | admin | finance | operations | viewer
+    role: text('role').default('staff').notNull(), // owner | manager | staff
     status: text('status').default('active').notNull(), // active | invited | revoked
     invitedBy: text('invited_by').default('System').notNull(),
     lastActiveAt: timestamp('last_active_at'),
@@ -385,7 +411,9 @@ export const workspaceMembers = pgTable(
   },
   (table) => [
     index('idx_workspace_members_workspace').on(table.workspaceId),
-    index('idx_workspace_members_email').on(table.workspaceId, table.email),
+    uniqueIndex('uq_workspace_members_ws_email').on(table.workspaceId, table.email),
+    check('chk_workspace_members_role', sql`${table.role} IN ('owner', 'manager', 'staff')`),
+    check('chk_workspace_members_status', sql`${table.status} IN ('active', 'invited', 'revoked')`),
   ],
 );
 
@@ -400,6 +428,7 @@ export const operationalRecords = pgTable(
     externalId: text('external_id').notNull(),
     status: text('status').default('active').notNull(),
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    assignedEmail: text('assigned_email'),
     updatedBy: text('updated_by').default('Operator').notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -407,7 +436,11 @@ export const operationalRecords = pgTable(
   },
   (table) => [
     index('idx_operational_records_workspace_domain').on(table.workspaceId, table.domain),
-    index('idx_operational_records_lookup').on(table.workspaceId, table.domain, table.externalId),
+    uniqueIndex('uq_operational_records_ws_domain_ext').on(
+      table.workspaceId,
+      table.domain,
+      table.externalId,
+    ),
   ],
 );
 

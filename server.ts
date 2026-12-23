@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { prepareEnvironment } from './apps/gateway/src/config.mjs';
 import { startGateway } from './apps/gateway/src/server.mjs';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
+import { attachRbacRole, type RbacRequest } from './src/middleware/rbac.ts';
 import { closePool } from './src/db/index.ts';
 import { getOrCreateUser } from './src/db/users.ts';
 import {
@@ -811,8 +812,28 @@ async function main() {
       });
     }
   });
+  // Auth enforced by default across all business-critical routes.
+  // Explicitly set ENFORCE_BUSINESS_OS_AUTH=false only for isolated local development.
+  const enforceBusinessOsAuth = process.env.ENFORCE_BUSINESS_OS_AUTH !== 'false';
+  const businessOsAuthGuard: express.RequestHandler = enforceBusinessOsAuth
+    ? (req, res, next) => {
+        if (req.path === '/readiness' || req.path === '/health/ready') {
+          next();
+          return;
+        }
+        void requireAuth(req as AuthRequest, res, (err?: unknown) => {
+          if (err) {
+            next(err);
+            return;
+          }
+          void attachRbacRole(req as RbacRequest, res, next);
+        });
+      }
+    : (_req, _res, next) => next();
+
   app.use(
     '/api/business-os',
+    businessOsAuthGuard,
     createBusinessOsRouter({
       onZohoConfigChanged: async () => {
         const proxyModule = await import('./apps/proxy/src/server.mjs');
@@ -836,16 +857,16 @@ async function main() {
       },
     }),
   );
-  app.use('/api/ai-suite', createAiSuiteRouter());
+  app.use('/api/ai-suite', businessOsAuthGuard, createAiSuiteRouter());
   const liveChannel = createLiveChannelRouter();
-  app.use('/v1/events', liveChannel);
-  app.use('/api/business-os/live', liveChannel);
+  app.use('/v1/events', businessOsAuthGuard, liveChannel);
+  app.use('/api/business-os/live', businessOsAuthGuard, liveChannel);
   const v3Agents = createV3AgentsRouter();
-  app.use('/v1/agents', v3Agents);
-  app.use('/api/business-os/v1/agents', v3Agents);
+  app.use('/v1/agents', businessOsAuthGuard, v3Agents);
+  app.use('/api/business-os/v1/agents', businessOsAuthGuard, v3Agents);
   const v1ControlCenter = createV1ControlCenterRouter();
-  app.use('/v1', v1ControlCenter);
-  app.use('/api/business-os/v1', v1ControlCenter);
+  app.use('/v1', businessOsAuthGuard, v1ControlCenter);
+  app.use('/api/business-os/v1', businessOsAuthGuard, v1ControlCenter);
   app.use('/api', gatewayHandler);
   app.use('/flux', (req, res, next) => {
     // Browser deep links share this prefix with the Flux API. Only explicit

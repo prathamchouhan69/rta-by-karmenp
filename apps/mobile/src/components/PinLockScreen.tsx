@@ -1,12 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { hashPinLocal } from '../lib/mobileLogic';
+import {
+  triggerImpactHaptic,
+  triggerNotificationHaptic,
+  triggerSelectionHaptic,
+} from '../lib/haptics';
+import { verifyPinLocal } from '../lib/mobileLogic';
 import { MOBILE_TYPOGRAPHY, MONO_FONT, type AppPalette } from '../theme';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
+const MAX_ATTEMPTS = 5;
+const LOCKOUT_MS = 30_000;
 
 export const PinLockScreen: React.FC<{
   expectedHash: string;
@@ -16,28 +22,62 @@ export const PinLockScreen: React.FC<{
   const insets = useSafeAreaInsets();
   const [digits, setDigits] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [lockedUntilMs, setLockedUntilMs] = useState<number | null>(null);
+  const [remainingSec, setRemainingSec] = useState(0);
+
+  useEffect(() => {
+    if (!lockedUntilMs) return;
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((lockedUntilMs - Date.now()) / 1000));
+      setRemainingSec(rem);
+      if (rem === 0) {
+        setLockedUntilMs(null);
+        setFailedAttempts(0);
+        setError(null);
+      }
+    };
+    tick();
+    const id = setInterval(tick, 500);
+    return () => clearInterval(id);
+  }, [lockedUntilMs]);
 
   const handlePress = (key: (typeof KEYS)[number]) => {
     if (!key) return;
+    if (lockedUntilMs && Date.now() < lockedUntilMs) {
+      triggerNotificationHaptic('warning', 'keypad');
+      setError(`Too many attempts. Try again in ${remainingSec}s.`);
+      return;
+    }
     if (key === 'del') {
-      void Haptics.selectionAsync();
+      triggerSelectionHaptic('keypad');
       setDigits((prev) => prev.slice(0, -1));
       setError(null);
       return;
     }
     if (digits.length >= 4) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    triggerImpactHaptic('soft', 'keypad');
     const next = `${digits}${key}`;
     setDigits(next);
     setError(null);
     if (next.length === 4) {
-      if (hashPinLocal(next) === expectedHash) {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (verifyPinLocal(next, expectedHash)) {
+        triggerNotificationHaptic('success', 'keypad');
         setDigits('');
+        setFailedAttempts(0);
+        setLockedUntilMs(null);
         onUnlock();
       } else {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        setError('Incorrect 4-digit PIN. Try again.');
+        const nextAttempts = failedAttempts + 1;
+        setFailedAttempts(nextAttempts);
+        triggerNotificationHaptic('error', 'keypad');
+        if (nextAttempts >= MAX_ATTEMPTS) {
+          setLockedUntilMs(Date.now() + LOCKOUT_MS);
+          setError(`Too many attempts. Locked for 30 seconds.`);
+        } else {
+          const left = MAX_ATTEMPTS - nextAttempts;
+          setError(`Incorrect 4-digit PIN (${left} attempt${left === 1 ? '' : 's'} left).`);
+        }
         setTimeout(() => setDigits(''), 180);
       }
     }

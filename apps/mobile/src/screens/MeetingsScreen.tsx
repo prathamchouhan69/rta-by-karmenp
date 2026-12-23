@@ -11,8 +11,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  triggerImpactHaptic,
+  triggerNotificationHaptic,
+  triggerSelectionHaptic,
+} from '../lib/haptics';
 import { MOBILE_TYPOGRAPHY, type AppPalette } from '../theme';
 import {
   runMobileMeetingExtract,
@@ -51,12 +55,12 @@ export const MeetingsScreen: React.FC<{
 
   const handleExtract = async () => {
     if (company.trim().length < 2) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      triggerNotificationHaptic('warning');
       setError('Enter an account or company name.');
       return;
     }
     if (notes.trim().length < 12) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      triggerNotificationHaptic('warning');
       setError('Enter at least 12 characters of meeting notes.');
       return;
     }
@@ -71,7 +75,7 @@ export const MeetingsScreen: React.FC<{
         operatorName: data.operatorName,
       });
       setExtracted(res);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      triggerNotificationHaptic('success');
     } finally {
       setLoading(false);
     }
@@ -79,7 +83,7 @@ export const MeetingsScreen: React.FC<{
 
   const handleApprove = () => {
     if (!extracted) return;
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    triggerNotificationHaptic('success');
     onApproveActions(
       extracted.actions.map((a) => ({ title: a.title, category: a.category, dueHint: a.dueHint })),
       extracted,
@@ -96,7 +100,7 @@ export const MeetingsScreen: React.FC<{
         text: 'Discard',
         style: 'destructive',
         onPress: () => {
-          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          triggerImpactHaptic('soft');
           setExtracted(null);
         },
       },
@@ -137,7 +141,7 @@ export const MeetingsScreen: React.FC<{
             <TouchableOpacity
               activeOpacity={0.72}
               onPress={() => {
-                void Haptics.selectionAsync();
+                triggerSelectionHaptic();
                 setNotes(SAMPLE);
                 setError(null);
               }}

@@ -6,14 +6,26 @@ import {
   Platform,
   RefreshControl,
   ScrollView,
+  Share,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  HAPTIC_INTENSITY_OPTIONS,
+  HAPTIC_TOGGLE_OPTIONS,
+  previewHapticIntensity,
+  previewHapticNotification,
+  triggerNotificationHaptic,
+  triggerSelectionHaptic,
+  type HapticChannel,
+  type HapticIntensity,
+  type HapticPreferences,
+} from '../lib/haptics';
 import {
   formatInrCompactMobile,
   MOBILE_TYPOGRAPHY,
@@ -24,6 +36,7 @@ import {
 } from '../theme';
 import { isValidPinCode, sanitizeApiBaseUrl } from '../lib/mobileLogic';
 import {
+  exportMobileBackupJson,
   fetchMobileSecretsStatus,
   PRESET_API_URLS,
   testZohoConnectionMobile,
@@ -43,12 +56,14 @@ export const MoreSettingsScreen: React.FC<{
   data: MobileAppData;
   apiBaseUrl: string;
   themePref: ThemePreference;
+  hapticPrefs: HapticPreferences;
   palette: AppPalette;
   syncing: boolean;
   syncNotice: { message: string; tone: 'success' | 'warning' | 'info' } | null;
   onDismissNotice: () => void;
   pinEnabled: boolean;
   onChangeTheme: (pref: ThemePreference) => void;
+  onChangeHapticPrefs: (prefs: HapticPreferences) => void;
   onSaveApiUrl: (url: string) => void;
   onFlushQueue: () => void;
   onResetDemoData: () => void;
@@ -58,12 +73,14 @@ export const MoreSettingsScreen: React.FC<{
   data,
   apiBaseUrl,
   themePref,
+  hapticPrefs,
   palette,
   syncing,
   syncNotice,
   onDismissNotice,
   pinEnabled,
   onChangeTheme,
+  onChangeHapticPrefs,
   onSaveApiUrl,
   onFlushQueue,
   onResetDemoData,
@@ -134,9 +151,7 @@ export const MoreSettingsScreen: React.FC<{
     try {
       const res = await testZohoConnectionMobile(apiBaseUrl);
       setZohoTestMessage(res.message);
-      void Haptics.notificationAsync(
-        res.connected ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
-      );
+      triggerNotificationHaptic(res.connected ? 'success' : 'warning');
     } finally {
       setZohoTestBusy(false);
     }
@@ -146,7 +161,7 @@ export const MoreSettingsScreen: React.FC<{
     const raw = urlDraft.trim();
     if (!raw || /\s/.test(raw) || !raw.includes('.')) {
       if (!/^https?:\/\/localhost(:\d+)?$/i.test(raw)) {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        triggerNotificationHaptic('warning');
         setUrlError('Enter a valid URL (e.g. https://... or http://192.168.1.10:3000).');
         return;
       }
@@ -156,7 +171,7 @@ export const MoreSettingsScreen: React.FC<{
     setUrlError(null);
     onSaveApiUrl(clean);
     setSavedNotice(true);
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    triggerNotificationHaptic('success');
   };
 
   const handleTestConnection = async () => {
@@ -172,7 +187,7 @@ export const MoreSettingsScreen: React.FC<{
         metrics?: { postgresReachable: boolean; teamMemberCount: number };
       };
       if (json.ok && json.summary) {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        triggerNotificationHaptic('success');
         setProbeStatus(
           `Connected · Readiness ${json.summary.scorePct}% · Postgres ${json.metrics?.postgresReachable ? 'Live' : 'Offline'} · ${json.metrics?.teamMemberCount ?? 1} member(s)`,
         );
@@ -180,7 +195,7 @@ export const MoreSettingsScreen: React.FC<{
         setProbeStatus('Server responded, but readiness payload was incomplete.');
       }
     } catch {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      triggerNotificationHaptic('error');
       setProbeStatus('Could not reach backend URL. Verify HTTPS preset or LAN IP.');
     } finally {
       setProbing(false);
@@ -189,11 +204,11 @@ export const MoreSettingsScreen: React.FC<{
 
   const handleSavePin = () => {
     if (!isValidPinCode(pinDraft)) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      triggerNotificationHaptic('warning');
       setPinNotice('Enter exactly 4 digits to enable privacy lock.');
       return;
     }
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    triggerNotificationHaptic('success');
     onSetPin(pinDraft);
     setPinDraft('');
     setPinNotice('4-digit privacy PIN saved securely on this device.');
@@ -213,22 +228,66 @@ export const MoreSettingsScreen: React.FC<{
     ]);
   };
 
+  const handleExportBackup = async () => {
+    try {
+      const payload = exportMobileBackupJson(data);
+      const stamp = new Date().toISOString().slice(0, 10);
+      await Share.share({
+        title: `RTA-KARM-Backup-${stamp}.json`,
+        message: payload,
+      });
+      triggerNotificationHaptic('success');
+    } catch {
+      triggerNotificationHaptic('error');
+      Alert.alert('Export Failed', 'Could not open the share sheet for the local JSON backup.');
+    }
+  };
+
   const confirmResetDemo = () => {
     Alert.alert(
-      'Reset Sample Data?',
-      'This restores default deals, tasks, and clears any queued offline changes on this device.',
+      'Clear Local Data & Reset?',
+      'This clears queued offline changes and restores default sample books on this device only. It does not delete server or Zoho Books accounts.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Reset',
+          text: 'Clear Local Data',
           style: 'destructive',
           onPress: () => {
-            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            triggerNotificationHaptic('warning');
             onResetDemoData();
           },
         },
       ],
     );
+  };
+
+  const handleToggleMasterHaptics = (enabled: boolean) => {
+    const next: HapticPreferences = { ...hapticPrefs, enabled };
+    onChangeHapticPrefs(next);
+    if (enabled) {
+      previewHapticIntensity(next.intensity);
+    }
+  };
+
+  const handleSelectIntensity = (intensity: HapticIntensity) => {
+    onChangeHapticPrefs({ ...hapticPrefs, intensity });
+    if (hapticPrefs.enabled) {
+      previewHapticIntensity(intensity);
+    }
+  };
+
+  const handleToggleHapticChannel = (channel: HapticChannel, value: boolean) => {
+    const next: HapticPreferences = {
+      ...hapticPrefs,
+      toggles: {
+        ...hapticPrefs.toggles,
+        [channel]: value,
+      },
+    };
+    onChangeHapticPrefs(next);
+    if (next.enabled && value) {
+      previewHapticIntensity(next.intensity);
+    }
   };
 
   return (
@@ -284,49 +343,157 @@ export const MoreSettingsScreen: React.FC<{
         />
 
         {section === 'theme' ? (
-          <Card palette={palette} style={{ gap: 12 }}>
-            <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>Workspace Theme &amp; Colors</Text>
-            <Text style={[styles.cardSub, { color: palette.textMuted }]}>
-              Synced 1:1 with the web app palettes. Switching updates every screen, tab bar, status bar, and chart immediately.
-            </Text>
-            <View style={styles.themeGrid}>
-              {THEME_OPTIONS.map((opt) => {
-                const active = themePref === opt.pref;
-                return (
-                  <TouchableOpacity
-                    key={opt.pref}
-                    activeOpacity={0.75}
-                    onPress={() => {
-                      void Haptics.selectionAsync();
-                      onChangeTheme(opt.pref);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${opt.label} theme`}
-                    accessibilityState={{ selected: active }}
-                    style={[
-                      styles.themeCard,
-                      {
-                        backgroundColor: palette.inset,
-                        borderColor: active ? palette.cyan : palette.border,
-                      },
-                    ]}
-                  >
-                    <View style={[styles.swatchBar, { backgroundColor: opt.previewBg, borderColor: palette.borderStrong }]}>
-                      <View style={[styles.swatchChip, { backgroundColor: opt.previewSurface }]} />
-                      <View style={[styles.swatchAccent, { backgroundColor: opt.previewAccent }]} />
+          <>
+            <Card palette={palette} style={{ gap: 12 }}>
+              <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>Workspace Theme &amp; Colors</Text>
+              <Text style={[styles.cardSub, { color: palette.textMuted }]}>
+                Synced 1:1 with the web app palettes. Switching updates every screen, tab bar, status bar, and chart immediately.
+              </Text>
+              <View style={styles.themeGrid}>
+                {THEME_OPTIONS.map((opt) => {
+                  const active = themePref === opt.pref;
+                  return (
+                    <TouchableOpacity
+                      key={opt.pref}
+                      activeOpacity={0.75}
+                      onPress={() => {
+                        triggerSelectionHaptic();
+                        onChangeTheme(opt.pref);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${opt.label} theme`}
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        styles.themeCard,
+                        {
+                          backgroundColor: palette.inset,
+                          borderColor: active ? palette.cyan : palette.border,
+                        },
+                      ]}
+                    >
+                      <View style={[styles.swatchBar, { backgroundColor: opt.previewBg, borderColor: palette.borderStrong }]}>
+                        <View style={[styles.swatchChip, { backgroundColor: opt.previewSurface }]} />
+                        <View style={[styles.swatchAccent, { backgroundColor: opt.previewAccent }]} />
+                      </View>
+                      <View style={styles.rowBetween}>
+                        <Text style={[styles.themeName, { color: palette.textPrimary }]}>{opt.label}</Text>
+                        {active ? <Ionicons name="checkmark-circle" size={16} color={palette.cyan} /> : null}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <Text style={[styles.metaLabel, { color: palette.textMuted }]}>
+                Active: {palette.label} — {palette.tagline}
+              </Text>
+            </Card>
+
+            <Card palette={palette} style={{ gap: 14 }}>
+              <View style={styles.rowBetween}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>Haptics &amp; Tactile Feedback</Text>
+                  <Text style={[styles.cardSub, { color: palette.textMuted, marginTop: 2 }]}>
+                    Customize iPhone Taptic Engine intensity and choose which interactions trigger feedback.
+                  </Text>
+                </View>
+                <Switch
+                  value={hapticPrefs.enabled}
+                  onValueChange={handleToggleMasterHaptics}
+                  trackColor={{ false: palette.inset, true: palette.cyan }}
+                  thumbColor={palette.surface}
+                  accessibilityRole="switch"
+                  accessibilityLabel="Enable haptic feedback"
+                  accessibilityState={{ checked: hapticPrefs.enabled }}
+                />
+              </View>
+
+              <View style={{ gap: 8, opacity: hapticPrefs.enabled ? 1 : 0.5 }}>
+                <Text style={[styles.metaLabel, { color: palette.cyan }]}>Haptic Intensity</Text>
+                <View style={styles.intensityRow}>
+                  {HAPTIC_INTENSITY_OPTIONS.map((opt) => {
+                    const active = hapticPrefs.intensity === opt.key;
+                    return (
+                      <TouchableOpacity
+                        key={opt.key}
+                        activeOpacity={0.75}
+                        disabled={!hapticPrefs.enabled}
+                        onPress={() => handleSelectIntensity(opt.key)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${opt.label} haptic intensity. ${opt.description}`}
+                        accessibilityState={{ selected: active, disabled: !hapticPrefs.enabled }}
+                        style={[
+                          styles.intensityCard,
+                          {
+                            backgroundColor: active ? palette.cyanSoft : palette.inset,
+                            borderColor: active ? palette.cyan : palette.border,
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.intensityLabel, { color: active ? palette.cyan : palette.textPrimary }]}>
+                          {opt.label}
+                        </Text>
+                        <Text style={[styles.intensityDesc, { color: palette.textMuted }]} numberOfLines={2}>
+                          {opt.description}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={{ gap: 8, opacity: hapticPrefs.enabled ? 1 : 0.5 }}>
+                <Text style={[styles.metaLabel, { color: palette.violet }]}>Feedback Toggles</Text>
+                {HAPTIC_TOGGLE_OPTIONS.map((opt) => {
+                  const checked = hapticPrefs.toggles[opt.key];
+                  return (
+                    <View
+                      key={opt.key}
+                      style={[
+                        styles.toggleRow,
+                        { backgroundColor: palette.inset, borderColor: palette.border },
+                      ]}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.themeName, { color: palette.textPrimary }]}>{opt.label}</Text>
+                        <Text style={[styles.cardSub, { color: palette.textMuted, fontSize: 12, marginTop: 1 }]}>
+                          {opt.description}
+                        </Text>
+                      </View>
+                      <Switch
+                        value={checked}
+                        disabled={!hapticPrefs.enabled}
+                        onValueChange={(val) => handleToggleHapticChannel(opt.key, val)}
+                        trackColor={{ false: palette.raised, true: palette.violet }}
+                        thumbColor={palette.surface}
+                        accessibilityRole="switch"
+                        accessibilityLabel={opt.label}
+                        accessibilityState={{ checked, disabled: !hapticPrefs.enabled }}
+                      />
                     </View>
-                    <View style={styles.rowBetween}>
-                      <Text style={[styles.themeName, { color: palette.textPrimary }]}>{opt.label}</Text>
-                      {active ? <Ionicons name="checkmark-circle" size={16} color={palette.cyan} /> : null}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <Text style={[styles.metaLabel, { color: palette.textMuted }]}>
-              Active: {palette.label} — {palette.tagline}
-            </Text>
-          </Card>
+                  );
+                })}
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <SecondaryButton
+                  label="Test Tap"
+                  icon="radio-outline"
+                  disabled={!hapticPrefs.enabled}
+                  palette={palette}
+                  onPress={() => previewHapticIntensity(hapticPrefs.intensity)}
+                  style={{ flex: 1 }}
+                />
+                <SecondaryButton
+                  label="Test Alert"
+                  icon="notifications-outline"
+                  disabled={!hapticPrefs.enabled}
+                  palette={palette}
+                  onPress={() => previewHapticNotification('success')}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            </Card>
+          </>
         ) : null}
 
         {section === 'server' ? (
@@ -346,7 +513,7 @@ export const MoreSettingsScreen: React.FC<{
                     key={p.label}
                     activeOpacity={0.72}
                     onPress={() => {
-                      void Haptics.selectionAsync();
+                      triggerSelectionHaptic();
                       setUrlDraft(p.url);
                       setUrlError(null);
                       setSavedNotice(false);
@@ -411,12 +578,21 @@ export const MoreSettingsScreen: React.FC<{
                 onPress={onFlushQueue}
               />
               <SecondaryButton
-                label="Reset Sample Data"
+                label="Export Backup JSON"
+                icon="download-outline"
+                palette={palette}
+                onPress={() => void handleExportBackup()}
+              />
+              <SecondaryButton
+                label="Clear Local Data & Reset"
                 icon="refresh-outline"
                 destructive
                 palette={palette}
                 onPress={confirmResetDemo}
               />
+              <Text style={[styles.cardSub, { color: palette.textMuted, fontSize: 12 }]}>
+                Clears this device&apos;s cached workspace and offline queue only. Server/Zoho account deletion is managed in the web workspace.
+              </Text>
             </Card>
           </>
         ) : null}
@@ -587,12 +763,32 @@ export const MoreSettingsScreen: React.FC<{
               ))}
             </Card>
 
-            <Card palette={palette}>
+            <Card palette={palette} style={{ gap: 8 }}>
               <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>On-Device Diagnostics</Text>
-              <Text style={[styles.note, { color: palette.textSecondary }]}>
+              {!data.lastSyncedAt ? (
+                <View
+                  style={{
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: palette.amber,
+                    backgroundColor: palette.inset,
+                    paddingHorizontal: 10,
+                    paddingVertical: 8,
+                  }}
+                >
+                  <Text style={[styles.metaLabel, { color: palette.amber }]}>
+                    Offline Sample Data Active
+                  </Text>
+                  <Text style={[styles.cardSub, { color: palette.textMuted, fontSize: 12, marginTop: 2 }]}>
+                    Showing bundled sample books until connected and synced with your live server.
+                  </Text>
+                </View>
+              ) : null}
+              <Text style={[styles.note, { color: palette.textSecondary, marginTop: 0 }]}>
                 • Expo SDK 58 managed · Theme: {palette.label}{'\n'}
+                • Haptics: {hapticPrefs.enabled ? `${hapticPrefs.intensity.toUpperCase()} intensity` : 'Off'}{'\n'}
                 • Cached records: {data.deals.length} deals, {data.tasks.length} tasks, {data.meetingHistory.length} meetings{'\n'}
-                • Offline queue: {data.queuedSyncCount} pending · PIN Lock: {pinEnabled ? 'Enabled' : 'Off'}{'\n'}
+                • Offline queue: {data.queuedSyncCount} pending · PIN Lock: {pinEnabled ? 'Enabled (SHA-256 salted)' : 'Off'}{'\n'}
                 • Hardware Face ID, APNs Push &amp; WidgetKit require a custom EAS build outside Expo Go.
               </Text>
             </Card>
@@ -626,4 +822,27 @@ const styles = StyleSheet.create({
   },
   secretRow: { borderRadius: 12, borderWidth: 1, padding: 12 },
   note: { ...MOBILE_TYPOGRAPHY.supporting, lineHeight: 20, marginTop: 8 },
+  intensityRow: { flexDirection: 'row', gap: 8 },
+  intensityCard: {
+    flex: 1,
+    minHeight: 62,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    justifyContent: 'center',
+    gap: 2,
+  },
+  intensityLabel: { ...MOBILE_TYPOGRAPHY.cta, fontSize: 13 },
+  intensityDesc: { ...MOBILE_TYPOGRAPHY.supporting, fontSize: 11, lineHeight: 14 },
+  toggleRow: {
+    minHeight: 58,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
 });

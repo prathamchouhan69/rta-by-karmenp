@@ -9,6 +9,12 @@ import {
   type FuelEstimateInput,
   type MobileDealStage,
 } from '../lib/mobileLogic';
+import {
+  decryptCachePayload,
+  encryptCachePayload,
+  generateSecureSaltAsync,
+} from '../lib/secureCrypto';
+import { authorizedFetch, getFreshIdToken } from '../lib/firebaseAuth';
 
 export type { MobileDealStage };
 
@@ -339,24 +345,50 @@ export async function loadCachedMobileData(): Promise<MobileAppData> {
   try {
     const raw = await AsyncStorage.getItem(DATA_CACHE_KEY);
     if (!raw) return DEFAULT_MOBILE_DATA;
-    const parsed = JSON.parse(raw) as Partial<MobileAppData>;
-    return {
+    const { data: parsed, migratedFromPlaintext } = await decryptCachePayload<Partial<MobileAppData>>(raw);
+    const hydrated: MobileAppData = {
       ...DEFAULT_MOBILE_DATA,
       ...parsed,
       money: { ...DEFAULT_MOBILE_DATA.money, ...(parsed.money ?? {}) },
       operations: { ...DEFAULT_MOBILE_DATA.operations, ...(parsed.operations ?? {}) },
       meetingHistory: Array.isArray(parsed.meetingHistory) ? parsed.meetingHistory : [],
     };
+    if (migratedFromPlaintext) {
+      // Immediately re-save legacy plaintext JSON as AES-256-GCM encrypted envelope
+      void saveCachedMobileData(hydrated);
+    }
+    return hydrated;
   } catch {
     return DEFAULT_MOBILE_DATA;
   }
 }
 
-export async function saveCachedMobileData(data: MobileAppData): Promise<void> {
+export interface StorageWriteResult {
+  ok: boolean;
+  error?: string;
+}
+
+export function exportMobileBackupJson(data: MobileAppData): string {
+  return JSON.stringify(
+    {
+      schemaVersion: 2,
+      exportedAt: new Date().toISOString(),
+      app: 'ṚTA by KARM Mobile',
+      data,
+    },
+    null,
+    2,
+  );
+}
+
+export async function saveCachedMobileData(data: MobileAppData): Promise<StorageWriteResult> {
   try {
-    await AsyncStorage.setItem(DATA_CACHE_KEY, JSON.stringify(data));
-  } catch {
-    /* ignore storage errors */
+    const encrypted = await encryptCachePayload(data);
+    await AsyncStorage.setItem(DATA_CACHE_KEY, encrypted);
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Encrypted storage write failed';
+    return { ok: false, error: msg };
   }
 }
 
@@ -406,6 +438,8 @@ export async function saveApiBaseUrl(url: string): Promise<string> {
 }
 
 export async function getSecureSessionToken(): Promise<string | null> {
+  const firebaseToken = await getFreshIdToken(false);
+  if (firebaseToken) return firebaseToken;
   try {
     return await SecureStore.getItemAsync(AUTH_TOKEN_KEY);
   } catch {
@@ -427,7 +461,8 @@ export async function saveStoredPin(pin: string | null): Promise<string | null> 
       await SecureStore.deleteItemAsync(PIN_HASH_KEY);
       return null;
     }
-    const hashed = hashPinLocal(pin);
+    const salt = await generateSecureSaltAsync(16);
+    const hashed = hashPinLocal(pin, salt);
     await SecureStore.setItemAsync(PIN_HASH_KEY, hashed);
     return hashed;
   } catch {
@@ -435,15 +470,26 @@ export async function saveStoredPin(pin: string | null): Promise<string | null> 
   }
 }
 
-export async function enqueueOfflineSyncMobile(payload: Record<string, unknown>): Promise<number> {
+export async function enqueueOfflineSyncMobile(
+  payload: Record<string, unknown>,
+): Promise<{ ok: boolean; count: number; error?: string }> {
   try {
     const raw = await AsyncStorage.getItem(QUEUE_KEY);
-    const list: Array<Record<string, unknown>> = raw ? JSON.parse(raw) : [];
-    const next = [...list, { id: `m-${Date.now()}`, createdAt: new Date().toISOString(), payload }].slice(-40);
-    await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(next));
-    return next.length;
-  } catch {
-    return 0;
+    let safeList: Array<Record<string, unknown>> = [];
+    if (raw) {
+      const { data: parsed } = await decryptCachePayload<Array<Record<string, unknown>>>(raw);
+      safeList = Array.isArray(parsed) ? parsed : [];
+    }
+    // Never silently drop oldest offline edits; preserve full encrypted queue until synced
+    const next = [
+      ...safeList,
+      { id: `m-${Date.now()}-${safeList.length}`, createdAt: new Date().toISOString(), payload },
+    ];
+    await AsyncStorage.setItem(QUEUE_KEY, await encryptCachePayload(next));
+    return { ok: true, count: next.length };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Encrypted offline queue write failed';
+    return { ok: false, count: 0, error: msg };
   }
 }
 
@@ -460,13 +506,16 @@ export async function flushOfflineSyncMobile(
 ): Promise<{ ok: boolean; flushed: number; remaining: number; message: string }> {
   try {
     const raw = await AsyncStorage.getItem(QUEUE_KEY);
-    const list: Array<{ id: string; payload: Record<string, unknown> }> = raw ? JSON.parse(raw) : [];
-    const token = await getSecureSessionToken();
+    let list: Array<{ id: string; payload: Record<string, unknown> }> = [];
+    if (raw) {
+      const { data: parsed } = await decryptCachePayload<Array<{ id: string; payload: Record<string, unknown> }>>(raw);
+      list = Array.isArray(parsed) ? parsed : [];
+    }
 
     if (list.length === 0) {
       // Honest server reachability probe so lastSyncedAt never fakes success while offline
       try {
-        const probe = await fetch(`${baseUrl}/api/business-os/readiness`);
+        const probe = await authorizedFetch(`${baseUrl}/api/business-os/readiness`);
         if (probe.ok) {
           return { ok: true, flushed: 0, remaining: 0, message: 'Workspace is up to date with the live server.' };
         }
@@ -481,12 +530,9 @@ export async function flushOfflineSyncMobile(
 
     for (const item of list) {
       try {
-        const res = await fetch(`${baseUrl}/api/business-os/sync`, {
+        const res = await authorizedFetch(`${baseUrl}/api/business-os/sync`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(item.payload),
         });
         if (res.ok) flushed += 1;
@@ -496,7 +542,7 @@ export async function flushOfflineSyncMobile(
       }
     }
 
-    await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(remaining));
+    await AsyncStorage.setItem(QUEUE_KEY, await encryptCachePayload(remaining));
     const ok = remaining.length === 0;
     return {
       ok,
@@ -507,7 +553,7 @@ export async function flushOfflineSyncMobile(
         : `Synced ${flushed}, ${remaining.length} still queued (server unreachable).`,
     };
   } catch {
-    return { ok: false, flushed: 0, remaining: 0, message: 'Sync failed — local cache preserved.' };
+    return { ok: false, flushed: 0, remaining: 0, message: 'Sync failed — encrypted local cache preserved.' };
   }
 }
 
@@ -515,7 +561,7 @@ export async function testZohoConnectionMobile(
   baseUrl: string,
 ): Promise<{ ok: boolean; connected: boolean; message: string; missingKeys?: string[] }> {
   try {
-    const res = await fetch(`${baseUrl}/api/business-os/secrets/test-zoho`, {
+    const res = await authorizedFetch(`${baseUrl}/api/business-os/secrets/test-zoho`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
     });
@@ -541,7 +587,7 @@ export async function testZohoConnectionMobile(
 
 export async function fetchMobileSecretsStatus(baseUrl: string): Promise<MobileSecretsStatus | null> {
   try {
-    const res = await fetch(`${baseUrl}/api/business-os/secrets/status`);
+    const res = await authorizedFetch(`${baseUrl}/api/business-os/secrets/status`);
     if (!res.ok) return null;
     const json = (await res.json()) as MobileSecretsStatus;
     return json.ok ? json : null;
@@ -556,13 +602,9 @@ export async function runMobileExecutiveQa(
   data: MobileAppData,
 ): Promise<MobileQaResult> {
   try {
-    const token = await getSecureSessionToken();
-    const res = await fetch(`${baseUrl}/api/business-os/ai/qa`, {
+    const res = await authorizedFetch(`${baseUrl}/api/business-os/ai/qa`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         question,
         businessName: data.businessName,
@@ -609,13 +651,9 @@ export async function runMobileMeetingExtract(
   input: { title: string; companyName: string; rawNotes: string; operatorName: string },
 ): Promise<MobileMeetingExtraction> {
   try {
-    const token = await getSecureSessionToken();
-    const res = await fetch(`${baseUrl}/api/business-os/ai/meetings/extract`, {
+    const res = await authorizedFetch(`${baseUrl}/api/business-os/ai/meetings/extract`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...input, persist: true }),
     });
     if (res.ok) {
@@ -669,13 +707,9 @@ export async function runMobileMeetingExtract(
 
 export async function runFluxGstinCheck(baseUrl: string, gstin: string) {
   try {
-    const token = await getSecureSessionToken();
-    const res = await fetch(`${baseUrl}/flux/v1/tools/gstin`, {
+    const res = await authorizedFetch(`${baseUrl}/flux/v1/tools/gstin`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ gstin: gstin.trim().toUpperCase() }),
     });
     if (res.ok) {
@@ -709,13 +743,9 @@ export async function runFluxGstinCheck(baseUrl: string, gstin: string) {
 export async function runFluxFuelTool(baseUrl: string, input: FuelEstimateInput) {
   const local = calculateFuelTripEstimate(input);
   try {
-    const token = await getSecureSessionToken();
-    const res = await fetch(`${baseUrl}/flux/v1/tools/fuel`, {
+    const res = await authorizedFetch(`${baseUrl}/flux/v1/tools/fuel`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     });
     if (res.ok) {
@@ -756,7 +786,7 @@ const FALLBACK_SCHEMES: MobileSchemeItem[] = [
 
 export async function loadFluxSchemes(baseUrl: string): Promise<{ schemes: MobileSchemeItem[]; source: 'live' | 'local' }> {
   try {
-    const res = await fetch(`${baseUrl}/flux/v1/opportunities/schemes`);
+    const res = await authorizedFetch(`${baseUrl}/flux/v1/opportunities/schemes`);
     if (res.ok) {
       const json = (await res.json()) as { schemes?: MobileSchemeItem[] };
       if (Array.isArray(json.schemes) && json.schemes.length > 0) {
@@ -771,7 +801,7 @@ export async function loadFluxSchemes(baseUrl: string): Promise<{ schemes: Mobil
 
 export async function loadFluxBriefing(baseUrl: string, data: MobileAppData): Promise<MobileBriefing> {
   try {
-    const res = await fetch(`${baseUrl}/flux/v1/briefing/today`);
+    const res = await authorizedFetch(`${baseUrl}/flux/v1/briefing/today`);
     if (res.ok) {
       const json = (await res.json()) as { briefing?: { date?: string; headline?: string; highlights?: string[]; risks?: string[] } };
       if (json.briefing?.headline) {
@@ -808,8 +838,8 @@ export async function loadFluxAudit(
 ): Promise<{ rows: MobileAuditRow[]; verified: boolean; source: 'live' | 'local' }> {
   try {
     const [auditRes, verifyRes] = await Promise.all([
-      fetch(`${baseUrl}/flux/v1/audit?limit=8`),
-      fetch(`${baseUrl}/flux/v1/audit/verify`),
+      authorizedFetch(`${baseUrl}/flux/v1/audit?limit=8`),
+      authorizedFetch(`${baseUrl}/flux/v1/audit/verify`),
     ]);
     if (auditRes.ok) {
       const aJson = (await auditRes.json()) as {
@@ -845,10 +875,7 @@ export async function loadFluxAudit(
 
 export async function loadMobileZohoSnapshot(baseUrl: string): Promise<MobileZohoSnapshot> {
   try {
-    const token = await getSecureSessionToken();
-    const res = await fetch(`${baseUrl}/api/business-os/zoho/mobile-snapshot`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const res = await authorizedFetch(`${baseUrl}/api/business-os/zoho/mobile-snapshot`);
     if (!res.ok) {
       return {
         ok: false,

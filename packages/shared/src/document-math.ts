@@ -1,10 +1,68 @@
 // Deterministic Indian financial calculations, amount-in-words, IST dates, and HSN verification.
 // Never uses LLM arithmetic. All monetary figures round to 2 decimal places.
 
+// Exact decimal-string to BigInt integer-paise helpers (half-away-from-zero, symmetric for negatives)
+function numberToDecimalString(num: number): string {
+  const s = String(num);
+  if (!/[eE]/.test(s)) return s;
+  const [coeff = '0', expStr = '0'] = s.split(/[eE]/);
+  const exp = Number(expStr);
+  const neg = coeff.startsWith('-');
+  const unsigned = neg ? coeff.slice(1) : coeff;
+  const [intPart = '0', fracPart = ''] = unsigned.split('.');
+  const digits = intPart + fracPart;
+  const shift = exp - fracPart.length;
+  let result: string;
+  if (shift >= 0) {
+    result = digits + '0'.repeat(shift);
+  } else {
+    const pos = digits.length + shift;
+    result = pos <= 0 ? `0.${'0'.repeat(-pos)}${digits}` : `${digits.slice(0, pos)}.${digits.slice(pos)}`;
+  }
+  return neg ? `-${result}` : result;
+}
+
+function toRoundedPaiseBigInt(num: number): bigint {
+  if (!Number.isFinite(num) || num === 0) return 0n;
+  const dec = numberToDecimalString(num);
+  const neg = dec.startsWith('-');
+  const unsigned = neg ? dec.slice(1) : dec;
+  const [intPart = '0', fracPart = ''] = unsigned.split('.');
+  const cleanInt = intPart.replace(/[^0-9]/g, '') || '0';
+  const cleanFrac = fracPart.replace(/[^0-9]/g, '');
+  const padded = (cleanFrac + '000').slice(0, 3);
+  const wholePaise = BigInt(cleanInt) * 100n + BigInt(padded.slice(0, 2));
+  const thirdDigit = Number(padded[2] ?? '0');
+  const rounded = thirdDigit >= 5 ? wholePaise + 1n : wholePaise;
+  if (rounded === 0n) return 0n;
+  return neg ? -rounded : rounded;
+}
+
+function paiseToNumber(paise: bigint): number {
+  if (paise === 0n) return 0;
+  const neg = paise < 0n;
+  const abs = neg ? -paise : paise;
+  const whole = abs / 100n;
+  const rem = (abs % 100n).toString().padStart(2, '0');
+  return Number(`${neg ? '-' : ''}${whole.toString()}.${rem}`);
+}
+
+// Compute round((lineTaxablePaise * gstPercent) / 100) using exact integer math
+function computeTaxPaise(taxablePaise: bigint, gstPercent: number): bigint {
+  if (taxablePaise === 0n || !Number.isFinite(gstPercent) || gstPercent <= 0) return 0n;
+  const rateDec = numberToDecimalString(gstPercent);
+  const [, rateFrac = ''] = rateDec.split('.');
+  const rateScale = 10n ** BigInt(rateFrac.length);
+  const rateScaled = BigInt(rateDec.replace(/[^0-9]/g, '') || '0');
+  const numerator = taxablePaise * rateScaled;
+  const denominator = 100n * rateScale;
+  return (numerator + denominator / 2n) / denominator;
+}
+
 export function round2(value: number): number {
   const num = Number(value);
   if (!Number.isFinite(num)) return 0;
-  return Math.round((num + Number.EPSILON) * 100) / 100;
+  return paiseToNumber(toRoundedPaiseBigInt(num));
 }
 
 export function formatIndianNumber(value: number, decimals = 2): string {
@@ -89,15 +147,18 @@ export function amountInWordsINR(
   currencyPrefix: 'Rupees' | 'Indian Rupee' = 'Rupees',
   hyphenateTens = true,
 ): string {
-  const rounded = round2(Math.max(0, amount));
-  const whole = Math.floor(rounded);
-  const paise = Math.round((rounded - whole) * 100);
+  const totalPaise = toRoundedPaiseBigInt(Number(amount));
+  const isNegative = totalPaise < 0n;
+  const absPaise = isNegative ? -totalPaise : totalPaise;
+  const whole = Number(absPaise / 100n);
+  const paise = Number(absPaise % 100n);
+  const prefix = isNegative ? `Minus ${currencyPrefix}` : currencyPrefix;
   const wholeWords = integerToIndianWords(whole, hyphenateTens);
   if (paise === 0) {
-    return `${currencyPrefix} ${wholeWords} Only`;
+    return `${prefix} ${wholeWords} Only`;
   }
   const paiseWords = integerToIndianWords(paise, hyphenateTens);
-  return `${currencyPrefix} ${wholeWords} and ${paiseWords} Paise Only`;
+  return `${prefix} ${wholeWords} and ${paiseWords} Paise Only`;
 }
 
 export interface DocumentLineInput {
@@ -142,10 +203,10 @@ export function calculateDocumentTotals(
 ): ComputedDocumentTotals {
   let totalQty = 0;
   let totalAreaSqFt = 0;
-  let subtotal = 0;
-  let cgstTotal = 0;
-  let sgstTotal = 0;
-  let igstTotal = 0;
+  let subtotalPaise = 0n;
+  let cgstTotalPaise = 0n;
+  let sgstTotalPaise = 0n;
+  let igstTotalPaise = 0n;
   let primaryGstPercent = 0;
 
   const lines: ComputedDocumentLine[] = rawLines.map((line) => {
@@ -154,17 +215,29 @@ export function calculateDocumentTotals(
     const gstPercent = taxMode === 'exempt' ? 0 : Math.max(0, Math.min(28, Number(line.gstPercent) || 0));
     if (gstPercent > primaryGstPercent) primaryGstPercent = gstPercent;
 
-    const lineTaxable = round2(qty * rate);
-    let cgstAmount = 0;
-    let sgstAmount = 0;
-    let igstAmount = 0;
+    // Exact integer-paise line math so CGST + SGST always equals total tax / IGST
+    const lineTaxablePaise = toRoundedPaiseBigInt(qty * rate);
+    const totalLineTaxPaise = taxMode === 'exempt' ? 0n : computeTaxPaise(lineTaxablePaise, gstPercent);
+    let cgstPaise = 0n;
+    let sgstPaise = 0n;
+    let igstPaise = 0n;
     if (taxMode === 'cgst_sgst') {
-      cgstAmount = round2((lineTaxable * (gstPercent / 2)) / 100);
-      sgstAmount = round2((lineTaxable * (gstPercent / 2)) / 100);
+      const half = totalLineTaxPaise / 2n;
+      const rem = totalLineTaxPaise - half * 2n;
+      if (rem === 0n) {
+        cgstPaise = half;
+        sgstPaise = half;
+      } else if (cgstTotalPaise < sgstTotalPaise) {
+        cgstPaise = half + 1n;
+        sgstPaise = half;
+      } else {
+        cgstPaise = half;
+        sgstPaise = half + 1n;
+      }
     } else if (taxMode === 'igst') {
-      igstAmount = round2((lineTaxable * gstPercent) / 100);
+      igstPaise = totalLineTaxPaise;
     }
-    const lineTotal = round2(lineTaxable + cgstAmount + sgstAmount + igstAmount);
+    const lineTotalPaise = lineTaxablePaise + cgstPaise + sgstPaise + igstPaise;
 
     totalQty = round2(totalQty + qty);
     if (line.size) {
@@ -173,38 +246,38 @@ export function calculateDocumentTotals(
         totalAreaSqFt = round2(totalAreaSqFt + Number(sqMatch[1]) * qty);
       }
     }
-    subtotal = round2(subtotal + lineTaxable);
-    cgstTotal = round2(cgstTotal + cgstAmount);
-    sgstTotal = round2(sgstTotal + sgstAmount);
-    igstTotal = round2(igstTotal + igstAmount);
+    subtotalPaise += lineTaxablePaise;
+    cgstTotalPaise += cgstPaise;
+    sgstTotalPaise += sgstPaise;
+    igstTotalPaise += igstPaise;
 
     return {
       ...line,
       quantity: qty,
       rate: round2(rate),
       gstPercent,
-      lineTaxable,
-      cgstAmount,
-      sgstAmount,
-      igstAmount,
-      lineTotal,
+      lineTaxable: paiseToNumber(lineTaxablePaise),
+      cgstAmount: paiseToNumber(cgstPaise),
+      sgstAmount: paiseToNumber(sgstPaise),
+      igstAmount: paiseToNumber(igstPaise),
+      lineTotal: paiseToNumber(lineTotalPaise),
       hsnCheck: verifyHsnCode(line.hsn),
     };
   });
 
-  const taxTotal = round2(cgstTotal + sgstTotal + igstTotal);
-  const grandTotal = round2(subtotal + taxTotal);
+  const taxTotalPaise = cgstTotalPaise + sgstTotalPaise + igstTotalPaise;
+  const grandTotalPaise = subtotalPaise + taxTotalPaise;
 
   return {
     lines,
     totalQty,
     totalAreaSqFt,
-    subtotal,
-    cgstTotal,
-    sgstTotal,
-    igstTotal,
-    taxTotal,
-    grandTotal,
+    subtotal: paiseToNumber(subtotalPaise),
+    cgstTotal: paiseToNumber(cgstTotalPaise),
+    sgstTotal: paiseToNumber(sgstTotalPaise),
+    igstTotal: paiseToNumber(igstTotalPaise),
+    taxTotal: paiseToNumber(taxTotalPaise),
+    grandTotal: paiseToNumber(grandTotalPaise),
     primaryGstPercent,
     taxMode,
   };
@@ -289,18 +362,30 @@ export function formatIstDate(date: Date = new Date()): string {
   return `${d}/${m}/${y}`;
 }
 
+function buildValidatedUtcDate(year: number, month: number, day: number): Date | null {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (
+    Number.isNaN(dt.getTime()) ||
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== month - 1 ||
+    dt.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return dt;
+}
+
 export function parseIstDate(raw?: string): Date | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   const dmy = trimmed.match(/^(\d{2})[\/.\-](\d{2})[\/.\-](\d{4})$/);
   if (dmy?.[1] && dmy[2] && dmy[3]) {
-    const dt = new Date(Date.UTC(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])));
-    return Number.isNaN(dt.getTime()) ? null : dt;
+    return buildValidatedUtcDate(Number(dmy[3]), Number(dmy[2]), Number(dmy[1]));
   }
   const iso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (iso?.[1] && iso[2] && iso[3]) {
-    const dt = new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])));
-    return Number.isNaN(dt.getTime()) ? null : dt;
+    return buildValidatedUtcDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
   }
   return null;
 }

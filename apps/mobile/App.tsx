@@ -4,8 +4,15 @@ import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-nati
 import { DarkTheme, DefaultTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StatusBar } from 'expo-status-bar';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  DEFAULT_HAPTIC_PREFERENCES,
+  loadHapticPreferences,
+  saveHapticPreferences,
+  triggerNotificationHaptic,
+  triggerSelectionHaptic,
+  type HapticPreferences,
+} from './src/lib/haptics';
 import {
   MOBILE_TYPOGRAPHY,
   resolvePalette,
@@ -13,6 +20,7 @@ import {
   type ThemePreference,
 } from './src/theme';
 import { computeNextStage } from './src/lib/mobileLogic';
+import type { User } from 'firebase/auth';
 import {
   clearOfflineQueueMobile,
   DEFAULT_MOBILE_DATA,
@@ -20,7 +28,6 @@ import {
   flushOfflineSyncMobile,
   loadApiBaseUrl,
   loadCachedMobileData,
-  loadStoredPinHash,
   loadThemePreference,
   PRESET_API_URLS,
   saveApiBaseUrl,
@@ -31,7 +38,8 @@ import {
   type MobileDeal,
   type MobileMeetingExtraction,
 } from './src/data/mobileStore';
-import { PinLockScreen } from './src/components/PinLockScreen';
+import { authorizedFetch, signOutUser, subscribeAuthState } from './src/lib/firebaseAuth';
+import { AuthSignInScreen } from './src/screens/AuthSignInScreen';
 import { MobileLiveHeader } from './src/components/MobileLiveHeader';
 import { useMobileLiveChannel } from './src/lib/useMobileLiveChannel';
 import { BiHomeScreen } from './src/screens/BiHomeScreen';
@@ -79,15 +87,18 @@ class MobileErrorBoundary extends React.Component<
 export default function App() {
   const systemScheme = useColorScheme();
   const [themePref, setThemePref] = useState<ThemePreference>('signal');
+  const [hapticPrefs, setHapticPrefs] = useState<HapticPreferences>(DEFAULT_HAPTIC_PREFERENCES);
   const [data, setData] = useState<MobileAppData>(DEFAULT_MOBILE_DATA);
   const dataRef = useRef<MobileAppData>(DEFAULT_MOBILE_DATA);
   const [apiBaseUrl, setApiBaseUrl] = useState<string>(PRESET_API_URLS.shared);
   const [syncing, setSyncing] = useState(false);
   const queueSyncInFlight = useRef(false);
   const lastQueueSyncAt = useRef(0);
+  const syncSeqRef = useRef(0);
   const [syncNotice, setSyncNotice] = useState<{ message: string; tone: 'success' | 'warning' | 'info' } | null>(null);
-  const [pinHash, setPinHash] = useState<string | null>(null);
-  const [locked, setLocked] = useState(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [userRole, setUserRole] = useState<'owner' | 'manager' | 'staff'>('staff');
   const navRef = useNavigationContainerRef<RootTabParamList>();
   const liveChannel = useMobileLiveChannel(apiBaseUrl);
 
@@ -104,25 +115,54 @@ export default function App() {
     });
     void loadApiBaseUrl().then(setApiBaseUrl);
     void loadThemePreference().then(setThemePref);
-    void loadStoredPinHash().then((h) => {
-      if (h) {
-        setPinHash(h);
-        setLocked(true);
-      }
+    void loadHapticPreferences().then(setHapticPrefs);
+    const unsub = subscribeAuthState((user) => {
+      setAuthUser(user);
+      setAuthReady(true);
     });
+    return unsub;
   }, []);
+
+  useEffect(() => {
+    if (!authUser) {
+      setUserRole('staff');
+      return;
+    }
+    void authorizedFetch(`${apiBaseUrl}/api/business-os/status`)
+      .then((res) => (res.ok ? (res.json() as Promise<{ role?: string }>) : null))
+      .then((json) => {
+        if (json?.role === 'owner' || json?.role === 'manager' || json?.role === 'staff') {
+          setUserRole(json.role);
+        }
+      })
+      .catch(() => {
+        /* stay least-privilege until connected */
+      });
+  }, [authUser, apiBaseUrl]);
 
   const handleChangeTheme = useCallback((pref: ThemePreference) => {
     setThemePref(pref);
     void saveThemePreference(pref);
   }, []);
 
+  const handleChangeHapticPrefs = useCallback((next: HapticPreferences) => {
+    setHapticPrefs(next);
+    void saveHapticPreferences(next);
+  }, []);
+
   const persistAndSync = useCallback(
     async (updater: (prev: MobileAppData) => MobileAppData) => {
+      const seq = (syncSeqRef.current += 1);
       const next = updater(dataRef.current);
       dataRef.current = next;
       setData(next);
-      await saveCachedMobileData(next);
+      const saveRes = await saveCachedMobileData(next);
+      if (!saveRes.ok) {
+        setSyncNotice({
+          message: `Could not save locally (check iPhone storage): ${saveRes.error ?? 'write failed'}`,
+          tone: 'warning',
+        });
+      }
 
       const syncBody = {
         actor: next.operatorName,
@@ -144,19 +184,28 @@ export default function App() {
         })),
       };
       try {
-        const res = await fetch(`${apiBaseUrl}/api/business-os/sync`, {
+        const res = await authorizedFetch(`${apiBaseUrl}/api/business-os/sync`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(syncBody),
         });
         if (!res.ok) throw new Error('Sync unavailable');
+        // Ignore stale response if a newer edit is already in flight
+        if (seq !== syncSeqRef.current) return;
         const synced = { ...dataRef.current, lastSyncedAt: new Date().toISOString() };
         dataRef.current = synced;
         setData(synced);
         await saveCachedMobileData(synced);
       } catch {
-        const queuedCount = await enqueueOfflineSyncMobile(syncBody);
-        const queued = { ...dataRef.current, queuedSyncCount: queuedCount };
+        const qRes = await enqueueOfflineSyncMobile(syncBody);
+        if (!qRes.ok) {
+          setSyncNotice({
+            message: `Offline queue could not save (low storage?): ${qRes.error ?? 'write failed'}`,
+            tone: 'warning',
+          });
+          return;
+        }
+        const queued = { ...dataRef.current, queuedSyncCount: qRes.count };
         dataRef.current = queued;
         setData(queued);
         await saveCachedMobileData(queued);
@@ -166,7 +215,7 @@ export default function App() {
   );
 
   const syncQueue = useCallback(async (quiet: boolean) => {
-    if (queueSyncInFlight.current || locked) return;
+    if (queueSyncInFlight.current || !authUser) return;
     queueSyncInFlight.current = true;
     lastQueueSyncAt.current = Date.now();
     setSyncing(true);
@@ -185,15 +234,15 @@ export default function App() {
         tone: res.ok ? 'success' : 'warning',
       });
       if (!quiet && res.ok) {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        triggerNotificationHaptic('success');
       } else if (!quiet) {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        triggerNotificationHaptic('warning');
       }
     } finally {
       queueSyncInFlight.current = false;
       setSyncing(false);
     }
-  }, [apiBaseUrl, locked]);
+  }, [apiBaseUrl, authUser]);
   const handleSyncNow = useCallback(() => syncQueue(false), [syncQueue]);
 
   // Foreground AppState auto-sync (Expo Go–compatible alternative to background fetch)
@@ -312,11 +361,14 @@ export default function App() {
   }, []);
 
   const handleSetPin = useCallback((pin: string | null) => {
-    void saveStoredPin(pin).then((hashed) => {
-      setPinHash(hashed);
-      if (!hashed) setLocked(false);
-    });
+    void saveStoredPin(pin);
   }, []);
+
+  const handleSignOut = useCallback(() => {
+    void signOutUser().then(() => {
+      setSyncNotice({ message: `Signed out (${userRole}).`, tone: 'info' });
+    });
+  }, [userRole]);
 
   const openTaskCount = data.tasks.filter((t) => !t.completed).length;
 
@@ -349,8 +401,12 @@ export default function App() {
     <MobileErrorBoundary>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <StatusBar style={palette.statusBarStyle} />
-        {locked && pinHash ? (
-          <PinLockScreen expectedHash={pinHash} palette={palette} onUnlock={() => setLocked(false)} />
+        {!authReady ? (
+          <View style={[styles.errorShell, { backgroundColor: palette.bg }]}>
+            <Text style={[styles.errorBody, { color: palette.textMuted }]}>Checking secure session…</Text>
+          </View>
+        ) : !authUser ? (
+          <AuthSignInScreen palette={palette} />
         ) : (
           <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: palette.bg }}>
             <MobileLiveHeader
@@ -358,7 +414,7 @@ export default function App() {
               live={liveChannel}
               alertCount={openTaskCount}
               queuedCount={data.queuedSyncCount}
-              pinEnabled={Boolean(pinHash)}
+              pinEnabled={true}
               onReconnect={() => {
                 liveChannel.reconnectNow();
                 void handleSyncNow();
@@ -370,7 +426,7 @@ export default function App() {
               onOpenAlerts={() => {
                 if (navRef.isReady()) navRef.navigate('BIHome');
               }}
-              onLockNow={() => setLocked(true)}
+              onLockNow={handleSignOut}
             />
             <NavigationContainer ref={navRef} theme={navTheme}>
             <Tab.Navigator
@@ -404,7 +460,7 @@ export default function App() {
               })}
               screenListeners={{
                 tabPress: () => {
-                  void Haptics.selectionAsync();
+                  triggerSelectionHaptic();
                 },
               }}
             >
@@ -484,19 +540,21 @@ export default function App() {
                     data={data}
                     apiBaseUrl={apiBaseUrl}
                     themePref={themePref}
+                    hapticPrefs={hapticPrefs}
                     palette={palette}
                     syncing={syncing}
                     syncNotice={syncNotice}
                     onDismissNotice={() => setSyncNotice(null)}
-                    pinEnabled={Boolean(pinHash)}
+                    pinEnabled={true}
                     onChangeTheme={handleChangeTheme}
+                    onChangeHapticPrefs={handleChangeHapticPrefs}
                     onSaveApiUrl={(u) => {
                       void saveApiBaseUrl(u).then(setApiBaseUrl);
                     }}
                     onFlushQueue={() => void handleSyncNow()}
                     onResetDemoData={() => void handleResetDemoData()}
                     onSetPin={handleSetPin}
-                    onLockNow={() => setLocked(true)}
+                    onLockNow={handleSignOut}
                   />
                 )}
               </Tab.Screen>

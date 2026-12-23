@@ -13,8 +13,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  triggerImpactHaptic,
+  triggerNotificationHaptic,
+  triggerSelectionHaptic,
+} from '../lib/haptics';
 import { formatInrCompactMobile, MOBILE_TYPOGRAPHY, MONO_FONT, type AppPalette } from '../theme';
 import {
   loadMobileZohoSnapshot,
@@ -103,11 +107,11 @@ export const PipelineScreen: React.FC<{
   const handleCreateDeal = () => {
     const val = Number(valueStr.replace(/[^0-9.]/g, ''));
     if (company.trim().length < 2 || title.trim().length < 3 || !Number.isFinite(val) || val <= 0) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      triggerNotificationHaptic('warning');
       setFormError('Enter a company name, deal title, and positive value in INR.');
       return;
     }
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    triggerNotificationHaptic('success');
     onAddDeal({
       companyName: company.trim(),
       title: title.trim(),
@@ -133,7 +137,7 @@ export const PipelineScreen: React.FC<{
         text: 'Mark Lost',
         style: 'destructive',
         onPress: () => {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          triggerNotificationHaptic('warning');
           onMarkLost(deal.id);
           setNotice({ message: `"${deal.companyName}" marked as Lost.`, tone: 'warning' });
         },
@@ -165,7 +169,7 @@ export const PipelineScreen: React.FC<{
               <TouchableOpacity
                 activeOpacity={0.76}
                 onPress={() => {
-                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  triggerImpactHaptic('soft');
                   setShowNewDeal(true);
                 }}
                 accessibilityRole="button"
@@ -227,7 +231,7 @@ export const PipelineScreen: React.FC<{
                     key={st}
                     activeOpacity={0.72}
                     onPress={() => {
-                      void Haptics.selectionAsync();
+                      triggerSelectionHaptic();
                       setFilter(st);
                     }}
                     accessibilityRole="tab"
@@ -323,7 +327,7 @@ export const PipelineScreen: React.FC<{
                         <TouchableOpacity
                           activeOpacity={0.72}
                           onPress={() => {
-                            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                            triggerImpactHaptic('standard');
                             onAdvanceDeal(deal.id);
                             setNotice({
                               message:
@@ -405,7 +409,7 @@ export const PipelineScreen: React.FC<{
                 <TouchableOpacity
                   activeOpacity={0.72}
                   onPress={() => {
-                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    triggerImpactHaptic('soft');
                     void refreshZohoSnapshot();
                   }}
                   disabled={zohoLoading}

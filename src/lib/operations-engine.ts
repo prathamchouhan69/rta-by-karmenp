@@ -11,40 +11,104 @@ export const OPERATIONAL_DOMAINS = [
 
 export type OperationalDomain = (typeof OPERATIONAL_DOMAINS)[number];
 
-export const MEMBER_ROLES = ['owner', 'admin', 'accountant', 'finance', 'operations', 'staff', 'viewer'] as const;
+export const ROLE_TIERS = ['owner', 'manager', 'staff'] as const;
+export type RoleTier = (typeof ROLE_TIERS)[number];
+
+export const MEMBER_ROLES = [
+  'owner',
+  'manager',
+  'staff',
+  'admin',
+  'accountant',
+  'finance',
+  'operations',
+  'viewer',
+] as const;
 export type MemberRole = (typeof MEMBER_ROLES)[number];
+
+export const ROLE_RANK: Record<RoleTier, number> = {
+  staff: 1,
+  manager: 2,
+  owner: 3,
+};
+
+/**
+ * Maps canonical or legacy role strings to the strict 3-tier RBAC model:
+ * - owner: full read/write/modify/admin access
+ * - manager: oversee workflows, edit records, moderate tasks & approvals
+ * - staff: restricted to viewing, editing, and managing assigned operational tasks
+ */
+export function normalizeMemberRole(role: string | undefined | null): RoleTier {
+  const clean = (role ?? '').trim().toLowerCase();
+  if (clean === 'owner' || clean === 'admin') return 'owner';
+  if (clean === 'manager' || clean === 'accountant' || clean === 'finance' || clean === 'operations') {
+    return 'manager';
+  }
+  return 'staff';
+}
+
+export function hasMinimumRole(role: string | undefined | null, required: RoleTier): boolean {
+  const actualTier = normalizeMemberRole(role);
+  return ROLE_RANK[actualTier] >= ROLE_RANK[required];
+}
+
+export function canAccessAssignedTask(
+  role: string | undefined | null,
+  userEmail: string | undefined | null,
+  taskAssignedEmail: string | undefined | null,
+): boolean {
+  const tier = normalizeMemberRole(role);
+  if (tier === 'owner' || tier === 'manager') return true;
+  if (!userEmail || !taskAssignedEmail) return false;
+  return userEmail.trim().toLowerCase() === taskAssignedEmail.trim().toLowerCase();
+}
 
 export type RoleAction =
   | 'view_workspace'
   | 'view_bank_balances'
   | 'edit_operations'
+  | 'edit_assigned_tasks'
   | 'edit_finance'
   | 'approve_gates'
   | 'manage_team'
-  | 'approve_live_writes';
+  | 'approve_live_writes'
+  | 'manage_secrets';
 
 export const ROLE_PERMISSIONS: Record<MemberRole, readonly RoleAction[]> = {
   owner: [
     'view_workspace',
     'view_bank_balances',
     'edit_operations',
+    'edit_assigned_tasks',
     'edit_finance',
     'approve_gates',
     'manage_team',
     'approve_live_writes',
+    'manage_secrets',
   ],
+  manager: [
+    'view_workspace',
+    'view_bank_balances',
+    'edit_operations',
+    'edit_assigned_tasks',
+    'edit_finance',
+    'approve_gates',
+  ],
+  staff: ['view_workspace', 'edit_assigned_tasks'],
   admin: [
     'view_workspace',
     'view_bank_balances',
     'edit_operations',
+    'edit_assigned_tasks',
     'edit_finance',
     'approve_gates',
     'manage_team',
+    'approve_live_writes',
+    'manage_secrets',
   ],
-  accountant: ['view_workspace', 'view_bank_balances', 'edit_finance', 'approve_gates', 'approve_live_writes'],
-  finance: ['view_workspace', 'view_bank_balances', 'edit_finance', 'approve_gates'],
-  operations: ['view_workspace', 'edit_operations', 'approve_gates'],
-  staff: ['view_workspace', 'edit_operations'],
+  accountant: ['view_workspace', 'view_bank_balances', 'edit_assigned_tasks', 'edit_finance', 'approve_gates'],
+  finance: ['view_workspace', 'view_bank_balances', 'edit_assigned_tasks', 'edit_finance', 'approve_gates'],
+  operations: ['view_workspace', 'edit_assigned_tasks', 'edit_operations', 'approve_gates'],
   viewer: ['view_workspace'],
 };
 

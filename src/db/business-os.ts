@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
-import { db } from './index.ts';
+import { db, isPostgresConfigured } from './index.ts';
 import {
   businessAiInsights,
   businessAuditLogs,
@@ -15,9 +15,13 @@ import {
 } from './schema.ts';
 import {
   canModifyOrRevokeMember,
+  normalizeMemberRole,
   type MemberRole,
   type OperationalDomain,
 } from '../lib/operations-engine.ts';
+import { inrToPaiseBigIntStrict } from '../lib/paise-validation.ts';
+
+export { isPostgresConfigured };
 
 async function runDbQuery<T>(operation: () => Promise<T>): Promise<T> {
   try {
@@ -26,10 +30,6 @@ async function runDbQuery<T>(operation: () => Promise<T>): Promise<T> {
     console.error('Business OS database query failed:', error);
     throw new Error('Database query failed. Please try again later.', { cause: error });
   }
-}
-
-export function isPostgresConfigured(): boolean {
-  return Boolean(process.env.SQL_HOST && process.env.SQL_DB_NAME && process.env.SQL_USER);
 }
 
 export async function ensureBusinessWorkspace(slug = 'karm-enterprises', name = 'Karm Enterprises', ownerUserId?: number) {
@@ -232,6 +232,7 @@ export async function syncSnapshotToPostgres(
   workspaceId: number,
   payload: {
     actor: string;
+    actorRole?: string | undefined;
     tasks?:
       | Array<{
           externalId: string;
@@ -239,6 +240,7 @@ export async function syncSnapshotToPostgres(
           category?: string | undefined;
           priority?: number | undefined;
           completed?: boolean | undefined;
+          assignedEmail?: string | undefined;
           dueDate?: string | undefined;
         }>
       | undefined;
@@ -272,14 +274,28 @@ export async function syncSnapshotToPostgres(
   return runDbQuery(() =>
     db.transaction(async (tx) => {
       if (payload.kpi) {
+        const cashPaise = inrToPaiseBigIntStrict(payload.kpi.cashInr, { fieldName: 'kpi.cashInr' });
+        const receivablesPaise = inrToPaiseBigIntStrict(payload.kpi.receivablesInr, {
+          fieldName: 'kpi.receivablesInr',
+        });
+        const revenuePaise = inrToPaiseBigIntStrict(payload.kpi.revenueInr, {
+          fieldName: 'kpi.revenueInr',
+        });
+        const weightedPipelinePaise = inrToPaiseBigIntStrict(payload.kpi.weightedPipelineInr, {
+          fieldName: 'kpi.weightedPipelineInr',
+        });
         await tx.insert(businessKpiSnapshots).values({
           workspaceId,
           ...payload.kpi,
+          cashPaise,
+          receivablesPaise,
+          revenuePaise,
+          weightedPipelinePaise,
         });
       }
 
       if (payload.tasks && payload.tasks.length > 0) {
-        for (const t of payload.tasks.slice(0, 25)) {
+        for (const t of payload.tasks.slice(0, 40)) {
           const existing = await tx
             .select({ id: businessTasks.id })
             .from(businessTasks)
@@ -291,6 +307,7 @@ export async function syncSnapshotToPostgres(
               .set({
                 title: t.title,
                 completed: Boolean(t.completed),
+                ...(t.assignedEmail !== undefined ? { assignedEmail: t.assignedEmail.trim().toLowerCase() || null } : {}),
                 completedAt: t.completed ? new Date() : null,
                 updatedAt: new Date(),
               })
@@ -303,6 +320,7 @@ export async function syncSnapshotToPostgres(
               category: t.category ?? 'strategy',
               priority: t.priority ?? 2,
               completed: Boolean(t.completed),
+              assignedEmail: t.assignedEmail ? t.assignedEmail.trim().toLowerCase() : null,
               dueDate: t.dueDate ?? null,
             });
           }
@@ -310,7 +328,8 @@ export async function syncSnapshotToPostgres(
       }
 
       if (payload.deals && payload.deals.length > 0) {
-        for (const d of payload.deals.slice(0, 25)) {
+        for (const d of payload.deals.slice(0, 40)) {
+          const valuePaise = inrToPaiseBigIntStrict(d.valueInr, { fieldName: `deal.${d.externalId}.valueInr` });
           const existing = await tx
             .select({ id: businessDeals.id })
             .from(businessDeals)
@@ -322,6 +341,7 @@ export async function syncSnapshotToPostgres(
               .set({
                 stage: d.stage,
                 valueInr: d.valueInr,
+                valuePaise,
                 probability: d.probability,
                 momentum: d.momentum ?? 'steady',
                 nextStep: d.nextStep ?? null,
@@ -337,6 +357,7 @@ export async function syncSnapshotToPostgres(
               segment: d.segment ?? 'Mid-Market',
               stage: d.stage,
               valueInr: d.valueInr,
+              valuePaise,
               probability: d.probability,
               momentum: d.momentum ?? 'steady',
               nextStep: d.nextStep ?? null,
@@ -348,10 +369,10 @@ export async function syncSnapshotToPostgres(
       await tx.insert(businessAuditLogs).values({
         workspaceId,
         actor: payload.actor || 'Operator',
-        role: 'Owner',
+        role: payload.actorRole || 'Owner',
         category: 'sync',
         action: 'Workspace snapshot synced to PostgreSQL',
-        detail: `${payload.tasks?.length ?? 0} tasks, ${payload.deals?.length ?? 0} deals synced`,
+        detail: `${payload.tasks?.length ?? 0} tasks, ${payload.deals?.length ?? 0} deals synced (integer-paise validated)`,
       });
 
       return { syncedAt: new Date().toISOString() };
@@ -516,11 +537,32 @@ export async function listWorkspaceMembers(workspaceId: number) {
   });
 }
 
+export async function getWorkspaceMemberByEmail(workspaceId: number, email: string) {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail) return null;
+  return runDbQuery(async () => {
+    const rows = await db
+      .select()
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.email, normalizedEmail),
+          eq(workspaceMembers.status, 'active'),
+          isNull(workspaceMembers.deletedAt),
+        ),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  });
+}
+
 export async function inviteWorkspaceMember(
   workspaceId: number,
   input: { email: string; displayName: string; role: MemberRole; invitedBy: string },
 ) {
   const normalizedEmail = input.email.trim().toLowerCase();
+  const canonicalRole = normalizeMemberRole(input.role);
   return runDbQuery(() =>
     db.transaction(async (tx) => {
       const existing = await tx
@@ -540,7 +582,7 @@ export async function inviteWorkspaceMember(
           .update(workspaceMembers)
           .set({
             displayName: input.displayName.trim(),
-            role: input.role,
+            role: canonicalRole,
             status: 'active',
             deletedAt: null,
             updatedAt: new Date(),
@@ -555,7 +597,7 @@ export async function inviteWorkspaceMember(
             workspaceId,
             email: normalizedEmail,
             displayName: input.displayName.trim(),
-            role: input.role,
+            role: canonicalRole,
             status: 'active',
             invitedBy: input.invitedBy,
             lastActiveAt: new Date(),
@@ -570,7 +612,7 @@ export async function inviteWorkspaceMember(
         role: 'Owner',
         category: 'rbac',
         action: existing[0] ? 'Updated workspace member access' : 'Added workspace team member',
-        detail: `${normalizedEmail} (${input.role})`,
+        detail: `${normalizedEmail} (${canonicalRole})`,
       });
 
       return member;
@@ -583,6 +625,7 @@ export async function updateWorkspaceMember(
   memberId: number,
   patch: { role?: MemberRole | undefined; status?: 'active' | 'invited' | 'revoked' | undefined; actor: string },
 ) {
+  const canonicalRole = patch.role ? normalizeMemberRole(patch.role) : undefined;
   return runDbQuery(() =>
     db.transaction(async (tx) => {
       const currentMembers = await tx
@@ -590,7 +633,7 @@ export async function updateWorkspaceMember(
         .from(workspaceMembers)
         .where(and(eq(workspaceMembers.workspaceId, workspaceId), isNull(workspaceMembers.deletedAt)));
 
-      const guard = canModifyOrRevokeMember(currentMembers, memberId, patch.role, patch.status);
+      const guard = canModifyOrRevokeMember(currentMembers, memberId, canonicalRole, patch.status);
       if (!guard.ok) {
         return { ok: false as const, error: guard.reason || 'Operation not allowed.' };
       }
@@ -598,7 +641,7 @@ export async function updateWorkspaceMember(
       const [updated] = await tx
         .update(workspaceMembers)
         .set({
-          ...(patch.role ? { role: patch.role } : {}),
+          ...(canonicalRole ? { role: canonicalRole } : {}),
           ...(patch.status ? { status: patch.status } : {}),
           updatedAt: new Date(),
         })

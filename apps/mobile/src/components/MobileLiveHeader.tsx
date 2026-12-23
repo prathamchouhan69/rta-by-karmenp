@@ -8,8 +8,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
 import { MONO_FONT, type AppPalette } from '../theme';
 import { formatMobileAge, type MobileLiveChannelState } from '../lib/useMobileLiveChannel';
 
@@ -79,7 +79,7 @@ export const MobileLiveHeader: React.FC<MobileLiveHeaderProps> = ({
   const totalBadge = alertCount + queuedCount;
 
   const openModal = (mode: 'flux' | 'status') => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    triggerImpactHaptic('soft');
     setModalMode(mode);
     void onRefreshScan();
   };
@@ -140,7 +140,7 @@ export const MobileLiveHeader: React.FC<MobileLiveHeaderProps> = ({
             <TouchableOpacity
               activeOpacity={0.75}
               onPress={() => {
-                void Haptics.selectionAsync();
+                triggerSelectionHaptic();
                 onOpenAlerts();
               }}
               accessibilityRole="button"
@@ -161,7 +161,7 @@ export const MobileLiveHeader: React.FC<MobileLiveHeaderProps> = ({
               <TouchableOpacity
                 activeOpacity={0.75}
                 onPress={() => {
-                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  triggerImpactHaptic('strong');
                   onLockNow();
                 }}
                 accessibilityRole="button"
@@ -248,7 +248,7 @@ export const MobileLiveHeader: React.FC<MobileLiveHeaderProps> = ({
                 <TouchableOpacity
                   style={[styles.primaryBtn, { backgroundColor: palette.cyan }]}
                   onPress={() => {
-                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    triggerImpactHaptic('soft');
                     onReconnect();
                     setModalMode(null);
                   }}
