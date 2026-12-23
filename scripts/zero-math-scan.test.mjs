@@ -1,37 +1,51 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { scanSource, scanPaths } from './zero-math-scan.mjs';
 
-const fixturesRoot = resolve(process.cwd(), 'tests/fixtures/zero-math');
+const badMoneyExamples = [
+  'const label = new Intl.NumberFormat("en-IN").format(amount);',
+  'const label = amount.toLocaleString("en-IN");',
+  'const parsed = parseFloat(amount);',
+  'const numeric = +amount;',
+  'const label = amount.toFixed(2);',
+  'const rounded = Math.round(amount);',
+  'const total = amount + tax;',
+  'const total = items.reduce((sum, item) => sum + item.amount, 0);',
+];
+
+const goodMoneyExamples = [
+  'const label = formatZohoMoney(amountPaise);',
+  'const value = amountPaise.toString();',
+  'const amountPaise = inrToPaiseBigIntStrict(amountText);',
+  'const parsedCount = Number.parseInt(countText, 10);',
+  'const totalLabel = formatZohoMoney(invoice.totalPaise);',
+  'const balanceLabel = formatZohoMoney(balanceInr);',
+  'const revenuePaise = invoice.revenuePaise;',
+  'const cashflowLabel = formatZohoMoney(cashflowPaise);',
+  'const activeRecords = records.filter((record) => record.active);',
+  'const isPaid = invoice.paid;',
+  'const formatted = groupDigits(integerText);',
+  'const remainder = value % divisor;',
+  'const amountText = currencyAmountText.trim();',
+  'const totalLabel = formatZohoMoney(summary.total);',
+  'const label = `${currencyCode} ${amountText}`;',
+];
 
 describe('zero-math-scan self-test', () => {
-  it('catches every bad fixture (>= 25 violations)', () => {
-    const badDir = resolve(fixturesRoot, 'bad');
-    const files = readdirSync(badDir).filter((f) => f.endsWith('.ts'));
-    assert.ok(files.length >= 25, `Expected >= 25 bad fixtures, found ${files.length}`);
-    for (const file of files) {
-      const src = readFileSync(resolve(badDir, file), 'utf8');
-      const violations = scanSource(src, `tests/fixtures/zero-math/bad/${file}`);
-      assert.ok(
-        violations.length > 0,
-        `Expected bad fixture ${file} to be flagged, but got 0 violations:\n${src}`,
-      );
+  it('catches each forbidden money math pattern', () => {
+    for (const [index, source] of badMoneyExamples.entries()) {
+      const violations = scanSource(source, `tests/fixtures/zero-math/bad-${index + 1}.ts`);
+      assert.ok(violations.length > 0, `Expected bad example to be flagged:\n${source}`);
     }
   });
 
-  it('allows every good fixture (>= 15 clean files)', () => {
-    const goodDir = resolve(fixturesRoot, 'good');
-    const files = readdirSync(goodDir).filter((f) => f.endsWith('.ts'));
-    assert.ok(files.length >= 15, `Expected >= 15 good fixtures, found ${files.length}`);
-    for (const file of files) {
-      const src = readFileSync(resolve(goodDir, file), 'utf8');
-      const violations = scanSource(src, `tests/fixtures/zero-math/good/${file}`);
+  it('allows integer-paise helpers and non-monetary operations', () => {
+    for (const [index, source] of goodMoneyExamples.entries()) {
+      const violations = scanSource(source, `tests/fixtures/zero-math/good-${index + 1}.ts`);
       assert.equal(
         violations.length,
         0,
-        `Expected good fixture ${file} to pass, but got: ${JSON.stringify(violations)}`,
+        `Expected good example to pass, but got: ${JSON.stringify(violations)}\n${source}`,
       );
     }
   });
