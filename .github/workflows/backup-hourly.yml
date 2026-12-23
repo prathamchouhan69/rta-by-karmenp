@@ -1,0 +1,45 @@
+name: Best-Effort Hourly Encrypted Backup
+
+# Note: Render Free web services can sleep when idle. GitHub Actions scheduled
+# workflows may also experience queue delays. This job performs a best-effort
+# hourly trigger of the single-latest verified encrypted backup on Google Drive.
+# Failed backups NEVER delete or overwrite the last known-good verified copy.
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: karm-hourly-backup
+  cancel-in-progress: false
+
+jobs:
+  trigger-backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger verified encrypted backup
+        env:
+          KARM_API_URL: ${{ secrets.KARM_API_URL }}
+          BACKUP_CRON_SECRET: ${{ secrets.BACKUP_CRON_SECRET }}
+        run: |
+          if [ -z "$KARM_API_URL" ] || [ -z "$BACKUP_CRON_SECRET" ]; then
+            echo "Backup secrets KARM_API_URL / BACKUP_CRON_SECRET are not configured yet; skipping."
+            exit 0
+          fi
+          TARGET="${KARM_API_URL%/}/api/launch/backups/trigger"
+          HTTP_CODE=$(curl -sS -o /tmp/backup_resp.json -w "%{http_code}" \
+            --max-time 120 \
+            -X POST \
+            -H "X-Backup-Cron-Secret: ${BACKUP_CRON_SECRET}" \
+            -H "Accept: application/json" \
+            "$TARGET")
+          echo "Backup endpoint returned HTTP $HTTP_CODE"
+          cat /tmp/backup_resp.json
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            exit 1
+          fi

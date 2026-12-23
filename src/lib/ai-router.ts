@@ -20,6 +20,7 @@ import {
   type ModelRole,
 } from './model-autopilot.ts';
 import { getReliabilityEngine, type ReliabilityEngine } from './reliability-engine.ts';
+import { evaluateAiCostPolicy, sanitizeTextForAi, shouldAllowAccountRotation } from './ai-privacy-guard.ts';
 
 export type {
   CircuitState,
@@ -597,6 +598,7 @@ export function rankProvidersForCall(options?: {
   const engine = options?.engine ?? failoverEngine;
   return ranked.filter((p) => {
     if (disabled.has(p.id)) return false;
+    if (!evaluateAiCostPolicy(p.costTier).allowed) return false;
     if (
       options?.configuredOnly !== false &&
       !hasEligibleProviderKey(p, {
@@ -779,9 +781,10 @@ export async function runGeminiWithFailover<T>(
   const engine = options?.engine ?? failoverEngine;
   const config = options?.config ?? loadAiRoutingConfig();
   const fingerprints = keys.map(fingerprintKey);
-  const slotIndices = engine.selectOrderedSlotIndices('gemini', fingerprints, config.rotationStrategy, {
+  const rawSlotIndices = engine.selectOrderedSlotIndices('gemini', fingerprints, config.rotationStrategy, {
     allowStaleFallback: config.allowStaleKeyFallback,
   });
+  const slotIndices = shouldAllowAccountRotation() ? rawSlotIndices : rawSlotIndices.slice(0, 1);
 
   if (slotIndices.length === 0) {
     throw new Error('All Gemini API key slots are cooling down or quarantined. Reset cooldowns in Settings → Secrets.');
@@ -1225,9 +1228,10 @@ async function runProviderSlots(
   const role: ModelRole = params.role ?? (params.json ? 'structured' : 'fast');
 
   const fingerprints = slots.map((s) => s.fingerprintHint);
-  const slotIndices = engine.selectOrderedSlotIndices(spec.id, fingerprints, config.rotationStrategy, {
+  const rawSlotIndices = engine.selectOrderedSlotIndices(spec.id, fingerprints, config.rotationStrategy, {
     allowStaleFallback: config.allowStaleKeyFallback,
   });
+  const slotIndices = shouldAllowAccountRotation() ? rawSlotIndices : rawSlotIndices.slice(0, 1);
 
   if (slotIndices.length === 0) {
     attempted.push({
@@ -1376,12 +1380,19 @@ export async function runUnifiedAiCompletion(params: {
   autopilot?: ModelAutopilotEngine;
   reliability?: ReliabilityEngine;
 }): Promise<AiCompletionResult | null> {
-  const baseConfig = params.config ?? loadAiRoutingConfig();
-  const config: AiRoutingConfig = params.rotationStrategy
-    ? { ...baseConfig, rotationStrategy: params.rotationStrategy }
+  const sanitizedPrompt = sanitizeTextForAi(params.prompt);
+  const sanitizedSystem = params.system !== undefined ? sanitizeTextForAi(params.system) : undefined;
+  const safeParams = {
+    ...params,
+    prompt: sanitizedPrompt.sanitizedText,
+    ...(sanitizedSystem ? { system: sanitizedSystem.sanitizedText } : {}),
+  };
+  const baseConfig = safeParams.config ?? loadAiRoutingConfig();
+  const config: AiRoutingConfig = safeParams.rotationStrategy
+    ? { ...baseConfig, rotationStrategy: safeParams.rotationStrategy }
     : baseConfig;
-  const engine = params.engine ?? failoverEngine;
-  const reliability = params.reliability ?? (params.engine ? null : getReliabilityEngine());
+  const engine = safeParams.engine ?? failoverEngine;
+  const reliability = safeParams.reliability ?? (safeParams.engine ? null : getReliabilityEngine());
 
   const recordOutcome = (res: AiCompletionResult | null) => {
     if (!reliability) return;
@@ -1475,7 +1486,7 @@ export async function runUnifiedAiCompletion(params: {
         secondaryStarted = true;
         void runProviderSlots(
           secondary,
-          { ...params, signal: secondaryCtl.signal },
+          { ...safeParams, signal: secondaryCtl.signal },
           config,
           engine,
           true,
@@ -1501,7 +1512,7 @@ export async function runUnifiedAiCompletion(params: {
 
       void runProviderSlots(
         primary,
-        { ...params, signal: primaryCtl.signal },
+        { ...safeParams, signal: primaryCtl.signal },
         config,
         engine,
         false,
@@ -1529,7 +1540,7 @@ export async function runUnifiedAiCompletion(params: {
     // Continue through any remaining candidates (index >= 2)
     for (let i = 2; i < candidates.length; i += 1) {
       const spec = candidates[i]!;
-      const res = await runProviderSlots(spec, params, config, engine, true, attempted);
+      const res = await runProviderSlots(spec, safeParams, config, engine, true, attempted);
       if (res) {
         engine.recordProviderFailover(candidates[i - 1]!.id, spec.id, 'hedge fallback');
         const full = { ...res, attempted };
@@ -1543,7 +1554,7 @@ export async function runUnifiedAiCompletion(params: {
 
   for (let i = 0; i < candidates.length; i += 1) {
     const spec = candidates[i]!;
-    const res = await runProviderSlots(spec, params, config, engine, i > 0, attempted);
+    const res = await runProviderSlots(spec, safeParams, config, engine, i > 0, attempted);
     if (res) {
       if (i > 0) {
         const prev = candidates[i - 1]!;

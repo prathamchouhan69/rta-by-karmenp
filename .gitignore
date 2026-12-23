@@ -10,6 +10,7 @@ coverage
 .tools
 .source
 .data
+/data/
 /backups/
 reports/raw/*.har
 *.pem

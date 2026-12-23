@@ -166,11 +166,13 @@ function broadcastQueueCount(count: number) {
   }
 }
 
-export async function enqueueZohoWrite(
+const ZOHO_PATH_GUARD = /(\/zoho|\/invoices|\/bills|\/contacts|\/customers|\/vendors|\/estimates|\/purchaseorders|\/bankaccounts|\/payments)/i;
+
+export async function enqueueInternalDraft(
   input: {
-    entity: string;
+    entity: 'internal_task' | 'internal_note';
     label: string;
-    method: 'POST' | 'PUT' | 'DELETE';
+    method?: 'POST' | 'PUT';
     path: string;
     payload: Record<string, unknown>;
     headers?: Record<string, string>;
@@ -179,11 +181,14 @@ export async function enqueueZohoWrite(
   storage: OfflineStorageAdapter = getDefaultOfflineStorage(),
   nowMs = Date.now(),
 ): Promise<OfflineQueueItem> {
+  if (ZOHO_PATH_GUARD.test(input.path)) {
+    throw new Error('Zoho writes cannot be queued offline. Reconnect and confirm live before submitting to Zoho Books.');
+  }
   const item: OfflineQueueItem = {
     id: generateIdempotencyKey(),
     entity: input.entity,
     label: input.label,
-    method: input.method,
+    method: input.method ?? 'POST',
     path: input.path,
     idempotencyKey: input.idempotencyKey ?? generateIdempotencyKey(),
     ...(input.headers ? { headers: input.headers } : {}),
@@ -197,6 +202,24 @@ export async function enqueueZohoWrite(
   const all = await storage.listQueue();
   broadcastQueueCount(all.length);
   return item;
+}
+
+export async function enqueueZohoWrite(
+  input: {
+    entity: string;
+    label: string;
+    method: 'POST' | 'PUT' | 'DELETE';
+    path: string;
+    payload: Record<string, unknown>;
+    headers?: Record<string, string>;
+    idempotencyKey?: string;
+  },
+  _storage: OfflineStorageAdapter = getDefaultOfflineStorage(),
+  _nowMs = Date.now(),
+): Promise<OfflineQueueItem> {
+  throw new Error(
+    `Offline Zoho writes are disabled for safety (${input.entity}: ${input.method} ${input.path}). Connect to the internet and submit with fresh authorization and explicit confirmation.`,
+  );
 }
 
 export async function listOfflineQueue(
@@ -314,12 +337,19 @@ export async function flushOfflineQueue(
   };
 }
 
+const SENSITIVE_FINANCIAL_ENTITIES = /(invoice|bill|bank|payment|report|balance|ledger|tax|gst)/i;
+
 export async function cacheZohoDocuments(
   entity: string,
   records: Array<Record<string, unknown>>,
   asOf = new Date().toISOString(),
   storage: OfflineStorageAdapter = getDefaultOfflineStorage(),
 ): Promise<void> {
+  if (SENSITIVE_FINANCIAL_ENTITIES.test(entity)) {
+    throw new Error(
+      `Caching sensitive financial data ("${entity}") in offline storage is disabled for security.`,
+    );
+  }
   await storage.putCache({ entity, asOf, records });
 }
 
@@ -327,5 +357,8 @@ export async function readCachedZohoDocuments(
   entity: string,
   storage: OfflineStorageAdapter = getDefaultOfflineStorage(),
 ): Promise<CachedZohoCollection | null> {
+  if (SENSITIVE_FINANCIAL_ENTITIES.test(entity)) {
+    return null;
+  }
   return storage.getCache(entity);
 }

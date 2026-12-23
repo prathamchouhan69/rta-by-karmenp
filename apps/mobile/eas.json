@@ -8,7 +8,7 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://ais-dev-pbtcbrxf6qbywogbbjlgei-821355262312.asia-east1.run.app"
+        "EXPO_PUBLIC_API_URL": ""
       }
     },
     "preview": {
@@ -17,13 +17,13 @@
         "simulator": false
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://ais-pre-pbtcbrxf6qbywogbbjlgei-821355262312.asia-east1.run.app"
+        "EXPO_PUBLIC_API_URL": ""
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://ais-pre-pbtcbrxf6qbywogbbjlgei-821355262312.asia-east1.run.app"
+        "EXPO_PUBLIC_API_URL": ""
       }
     }
   },

@@ -1,0 +1,77 @@
+# ṚTA by KARM / KARM OS — Single Free-Tier Production Deployment
+# Hosting: One Render Free web service ($0) serving apps/web/dist + APIs on PORT.
+# Database: Neon Free PostgreSQL (external; configure DATABASE_URL privately in Render dashboard).
+# Files & Single Verified Backup: Firm Google Workspace Drive (configure GOOGLE_DRIVE_* privately).
+# No keep-alive services, no paid add-ons, no automatic upgrades.
+
+services:
+  - type: web
+    name: karm-os
+    runtime: docker
+    dockerfilePath: ./Dockerfile.production
+    plan: free
+    region: singapore # Nearest Render Free region to India
+    branch: master
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ENFORCE_BUSINESS_OS_AUTH
+        value: "true"
+      - key: ZOHO_DC
+        value: in
+      # Q26: Launch target enables Zoho writes gated by RBAC, preview, confirmation, idempotency, and approval queue.
+      # Verify Zoho OAuth write scopes before deploying live (Q27).
+      - key: ZOHO_WRITE_ENABLED
+        value: "true"
+      - key: AI_FREE_ONLY
+        value: "true"
+      - key: AI_ALLOW_TRIAL_CREDITS
+        value: "false"
+      - key: AI_ALLOW_KEY_ROTATION
+        value: "false"
+      - key: NEON_STORAGE_LIMIT_MB
+        value: "512"
+      - key: NEON_WRITE_STOP_PCT
+        value: "85"
+      - key: KARM_OWNER_EMAIL
+        value: prathamchouhan73@gmail.com,karmenterprises69@gmail.com
+      # Enter ALL secrets privately in the Render Dashboard (never commit values):
+      - key: DATABASE_URL
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: SETUP_CODE
+        sync: false
+      - key: RTA_VAULT_MASTER_KEY
+        sync: false
+      - key: BACKUP_ENCRYPTION_KEY
+        sync: false
+      - key: BACKUP_CRON_SECRET
+        sync: false
+      - key: GOOGLE_DRIVE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_DRIVE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_DRIVE_REFRESH_TOKEN
+        sync: false
+      - key: GOOGLE_DRIVE_FOLDER_ID
+        sync: false
+      - key: ZOHO_ORG_ID
+        sync: false
+      - key: ZOHO_CLIENT_ID
+        sync: false
+      - key: ZOHO_CLIENT_SECRET
+        sync: false
+      - key: ZOHO_REFRESH_TOKEN
+        sync: false
+      # Optional free-tier AI keys (never add paid-only billing keys):
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false

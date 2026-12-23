@@ -202,9 +202,14 @@ export interface MobileAppData {
   lastSyncedAt: string | null;
 }
 
+const CONFIGURED_MOBILE_API_URL =
+  typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_URL
+    ? process.env.EXPO_PUBLIC_API_URL.trim().replace(/\/+$/, '')
+    : '';
+
 export const PRESET_API_URLS = {
-  shared: 'https://ais-pre-pbtcbrxf6qbywogbbjlgei-821355262312.asia-east1.run.app',
-  dev: 'https://ais-dev-pbtcbrxf6qbywogbbjlgei-821355262312.asia-east1.run.app',
+  shared: CONFIGURED_MOBILE_API_URL,
+  dev: CONFIGURED_MOBILE_API_URL,
   lan: 'http://192.168.1.10:3000',
 } as const;
 
@@ -470,9 +475,43 @@ export async function saveStoredPin(pin: string | null): Promise<string | null> 
   }
 }
 
+const MOBILE_ZOHO_BLOCK_RE = /(zoho|invoice|bill|estimate|purchaseorder|bank_?account|payment|void|delete_record)/i;
+
+export function stripDemoFiguresForStaff(
+  data: MobileAppData,
+  role: 'owner' | 'manager' | 'staff',
+  canViewBankBalances = false,
+): MobileAppData {
+  if (role !== 'staff') return data;
+  return {
+    ...data,
+    monthlyTargetInr: 0,
+    monthlyActualInr: 0,
+    deals: [],
+    channels: [],
+    money: {
+      receivablesInr: 0,
+      payablesInr: 0,
+      overdueInvoicesInr: 0,
+      cashBalanceInr: canViewBankBalances ? data.money.cashBalanceInr : 0,
+      monthlyRevenue: [],
+      agingBuckets: [],
+    },
+  };
+}
+
 export async function enqueueOfflineSyncMobile(
   payload: Record<string, unknown>,
 ): Promise<{ ok: boolean; count: number; error?: string }> {
+  const kind = String(payload.kind ?? payload.entity ?? '');
+  const pathStr = String(payload.path ?? '');
+  if (MOBILE_ZOHO_BLOCK_RE.test(kind) || MOBILE_ZOHO_BLOCK_RE.test(pathStr)) {
+    return {
+      ok: false,
+      count: 0,
+      error: 'Zoho changes cannot be queued offline. Reconnect and confirm live to update Zoho Books.',
+    };
+  }
   try {
     const raw = await AsyncStorage.getItem(QUEUE_KEY);
     let safeList: Array<Record<string, unknown>> = [];

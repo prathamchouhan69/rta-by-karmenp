@@ -32,9 +32,8 @@
       "package": "com.karmenterprises.rta"
     },
     "extra": {
-      "defaultApiUrl": "https://ais-pre-pbtcbrxf6qbywogbbjlgei-821355262312.asia-east1.run.app",
-      "sharedApiUrl": "https://ais-pre-pbtcbrxf6qbywogbbjlgei-821355262312.asia-east1.run.app",
-      "devApiUrl": "https://ais-dev-pbtcbrxf6qbywogbbjlgei-821355262312.asia-east1.run.app"
+      "apiUrl": "",
+      "note": "Set EXPO_PUBLIC_API_URL to your live Render HTTPS origin (e.g. https://<service>.onrender.com)."
     }
   }
 }

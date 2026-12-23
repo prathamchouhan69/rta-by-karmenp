@@ -402,7 +402,10 @@ export const workspaceMembers = pgTable(
     email: text('email').notNull(),
     displayName: text('display_name').notNull(),
     role: text('role').default('staff').notNull(), // owner | manager | staff
-    status: text('status').default('active').notNull(), // active | invited | revoked
+    status: text('status').default('pending_approval').notNull(), // active | pending_approval | invited | revoked
+    canViewBankBalances: boolean('can_view_bank_balances').default(false).notNull(),
+    approvedBy: text('approved_by'),
+    approvedAt: timestamp('approved_at'),
     invitedBy: text('invited_by').default('System').notNull(),
     lastActiveAt: timestamp('last_active_at'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -413,7 +416,7 @@ export const workspaceMembers = pgTable(
     index('idx_workspace_members_workspace').on(table.workspaceId),
     uniqueIndex('uq_workspace_members_ws_email').on(table.workspaceId, table.email),
     check('chk_workspace_members_role', sql`${table.role} IN ('owner', 'manager', 'staff')`),
-    check('chk_workspace_members_status', sql`${table.status} IN ('active', 'invited', 'revoked')`),
+    check('chk_workspace_members_status', sql`${table.status} IN ('active', 'pending_approval', 'invited', 'revoked')`),
   ],
 );
 
@@ -442,6 +445,106 @@ export const operationalRecords = pgTable(
       table.externalId,
     ),
   ],
+);
+
+export const karmApprovalRequests = pgTable(
+  'karm_approval_requests',
+  {
+    id: serial('id').primaryKey(),
+    workspaceId: integer('workspace_id')
+      .references(() => businessWorkspaces.id, { onDelete: 'cascade' })
+      .notNull(),
+    requestKey: text('request_key').notNull(),
+    actionType: text('action_type').notNull(), // staff_draft_create | invoice_send | invoice_void | zoho_record_delete | file_delete
+    resourceType: text('resource_type').notNull(),
+    resourceId: text('resource_id').notNull(),
+    idempotencyKey: text('idempotency_key').notNull(),
+    requestFingerprint: text('request_fingerprint').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    previewSummary: text('preview_summary').notNull(),
+    requesterEmail: text('requester_email').notNull(),
+    requesterRole: text('requester_role').notNull(),
+    requiredApproverRole: text('required_approver_role').notNull(), // manager | owner
+    status: text('status').default('pending').notNull(), // pending | approved | rejected | executed | failed
+    approvedByEmail: text('approved_by_email'),
+    approvedAt: timestamp('approved_at'),
+    rejectedReason: text('rejected_reason'),
+    executedAt: timestamp('executed_at'),
+    executionResult: text('execution_result'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_karm_approvals_ws_status').on(table.workspaceId, table.status),
+    uniqueIndex('uq_karm_approvals_ws_req_key').on(table.workspaceId, table.requestKey),
+    check('chk_karm_approvals_status', sql`${table.status} IN ('pending', 'approved', 'rejected', 'executed', 'failed')`),
+    check('chk_karm_approvals_req_role', sql`${table.requiredApproverRole} IN ('manager', 'owner')`),
+  ],
+);
+
+export const karmFiles = pgTable(
+  'karm_files',
+  {
+    id: serial('id').primaryKey(),
+    workspaceId: integer('workspace_id')
+      .references(() => businessWorkspaces.id, { onDelete: 'cascade' })
+      .notNull(),
+    fileName: text('file_name').notNull(),
+    mimeType: text('mime_type').notNull(),
+    extension: text('extension').notNull(),
+    sizeBytes: bigint('size_bytes', { mode: 'bigint' }).notNull(),
+    linkedRecordType: text('linked_record_type').notNull(),
+    linkedRecordId: text('linked_record_id').notNull(),
+    driveFileId: text('drive_file_id'),
+    zohoAttachmentId: text('zoho_attachment_id'),
+    uploadStatus: text('upload_status').default('complete').notNull(), // complete | partial_orphan | deleted
+    orphanWarning: text('orphan_warning'),
+    uploadedByEmail: text('uploaded_by_email').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    deletedAt: timestamp('deleted_at'),
+  },
+  (table) => [
+    index('idx_karm_files_ws_record').on(table.workspaceId, table.linkedRecordType, table.linkedRecordId),
+    check('chk_karm_files_size_range', sql`${table.sizeBytes} > 0 AND ${table.sizeBytes} <= 10485760`),
+    check('chk_karm_files_status', sql`${table.uploadStatus} IN ('complete', 'partial_orphan', 'deleted')`),
+  ],
+);
+
+export const karmBackupStatus = pgTable(
+  'karm_backup_status',
+  {
+    id: serial('id').primaryKey(),
+    workspaceId: integer('workspace_id')
+      .references(() => businessWorkspaces.id, { onDelete: 'cascade' })
+      .notNull(),
+    lastAttemptAt: timestamp('last_attempt_at').defaultNow().notNull(),
+    lastVerifiedAt: timestamp('last_verified_at'),
+    lastVerifiedBackupId: text('last_verified_backup_id'),
+    lastRecordCount: integer('last_record_count').default(0).notNull(),
+    ownerWarningActive: boolean('owner_warning_active').default(false).notNull(),
+    ownerWarningMessage: text('owner_warning_message'),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('uq_karm_backup_status_ws').on(table.workspaceId)],
+);
+
+export const aiUsageLogs = pgTable(
+  'ai_usage_logs',
+  {
+    id: serial('id').primaryKey(),
+    workspaceId: integer('workspace_id')
+      .references(() => businessWorkspaces.id, { onDelete: 'cascade' })
+      .notNull(),
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    costTier: text('cost_tier').notNull(),
+    latencyMs: integer('latency_ms').default(0).notNull(),
+    redactionCount: integer('redaction_count').default(0).notNull(),
+    promptLength: integer('prompt_length').default(0).notNull(),
+    succeeded: boolean('succeeded').default(true).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('idx_ai_usage_logs_ws_created').on(table.workspaceId, table.createdAt)],
 );
 
 // ---------------------------------------------------------------------------

@@ -1831,7 +1831,6 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
     payload: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional(),
     proposedBy: z.string().trim().max(64).optional(),
   });
-  const actorSchema = z.object({ actor: z.string().trim().max(64).optional() });
   const rejectSchema = z.object({ actor: z.string().trim().max(64).optional(), reason: z.string().trim().max(200).optional() });
   const executeSchema = z.object({ approvalToken: z.string().trim().min(8).max(128), actor: z.string().trim().max(64).optional() });
   const pauseSchema = z.object({ paused: z.boolean(), actor: z.string().trim().max(64).optional() });
@@ -1843,6 +1842,11 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
   router.get('/approvals/audit', (_req: Request, res: Response) => {
     res.json({ ok: true, ...getOpsApprovalEngine().getAuditReport() });
   });
+
+  const verifiedActor = (req: Request): string => {
+    const rbacReq = req as RbacRequest;
+    return rbacReq.user?.email?.trim().toLowerCase() || 'unauthenticated';
+  };
 
   router.post('/approvals', (req: Request, res: Response) => {
     const parsed = proposeActionSchema.safeParse(req.body ?? {});
@@ -1857,7 +1861,7 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
       targetRef: parsed.data.targetRef,
       gate: parsed.data.gate,
       payload: parsed.data.payload,
-      proposedBy: parsed.data.proposedBy,
+      proposedBy: verifiedActor(req),
     });
     res.status(201).json({ ok: true, action: record, snapshot: getOpsApprovalEngine().getSnapshot() });
   });
@@ -1868,20 +1872,18 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
       res.status(400).json({ ok: false, error: 'Expected boolean paused field.' });
       return;
     }
-    const snapshot = getOpsApprovalEngine().setPaused(parsed.data.paused, parsed.data.actor ?? 'owner');
+    const snapshot = getOpsApprovalEngine().setPaused(parsed.data.paused, verifiedActor(req));
     res.json({ ok: true, ...snapshot });
   });
 
   router.post('/approvals/revoke-all', (req: Request, res: Response) => {
-    const parsed = actorSchema.safeParse(req.body ?? {});
-    const result = getOpsApprovalEngine().revokeAllPending(parsed.success ? parsed.data.actor ?? 'owner' : 'owner');
+    const result = getOpsApprovalEngine().revokeAllPending(verifiedActor(req));
     res.json({ ok: true, revokedCount: result.revokedCount, ...result.snapshot });
   });
 
   router.post('/approvals/:id/approve', (req: Request, res: Response) => {
-    const parsed = actorSchema.safeParse(req.body ?? {});
     const id = Array.isArray(req.params.id) ? req.params.id[0] ?? '' : req.params.id ?? '';
-    const result = getOpsApprovalEngine().approve(id, parsed.success ? parsed.data.actor ?? 'owner' : 'owner');
+    const result = getOpsApprovalEngine().approve(id, verifiedActor(req));
     if (!result.ok) {
       res.status(result.code === 'NOT_FOUND' ? 404 : 409).json({ ok: false, code: result.code, error: result.message });
       return;
@@ -1894,7 +1896,7 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
     const id = Array.isArray(req.params.id) ? req.params.id[0] ?? '' : req.params.id ?? '';
     const result = getOpsApprovalEngine().reject(
       id,
-      parsed.success ? parsed.data.actor ?? 'owner' : 'owner',
+      verifiedActor(req),
       parsed.success ? parsed.data.reason ?? '' : '',
     );
     if (!result.ok) {
@@ -1911,7 +1913,7 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
       return;
     }
     const id = Array.isArray(req.params.id) ? req.params.id[0] ?? '' : req.params.id ?? '';
-    const result = getOpsApprovalEngine().execute(id, parsed.data.approvalToken, parsed.data.actor ?? 'owner');
+    const result = getOpsApprovalEngine().execute(id, parsed.data.approvalToken, verifiedActor(req));
     if (!result.ok) {
       const status = result.code === 'NOT_FOUND' ? 404 : result.code === 'INVALID_TOKEN' ? 403 : 409;
       res.status(status).json({ ok: false, code: result.code, error: result.message });

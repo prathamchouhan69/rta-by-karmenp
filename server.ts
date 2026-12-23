@@ -11,7 +11,8 @@ import { z } from 'zod';
 import { prepareEnvironment } from './apps/gateway/src/config.mjs';
 import { startGateway } from './apps/gateway/src/server.mjs';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
-import { attachRbacRole, type RbacRequest } from './src/middleware/rbac.ts';
+import { attachRbacRole, DEFAULT_OWNER_EMAILS, type RbacRequest } from './src/middleware/rbac.ts';
+import { createLaunchOpsRouter } from './src/routes/launch-ops.ts';
 import { closePool } from './src/db/index.ts';
 import { getOrCreateUser } from './src/db/users.ts';
 import {
@@ -226,7 +227,14 @@ function prepareServerRuntimeEnv(gatewayPort: number, fluxPort: number): NodeJS.
   process.env.PORT = String(gatewayPort);
   process.env.FLUX_PORT = String(fluxPort);
   if (!process.env.FLUX_OWNER_PASSWORD || process.env.FLUX_OWNER_PASSWORD.length < 12) {
-    process.env.FLUX_OWNER_PASSWORD = 'karm-local-dev-owner';
+    process.env.FLUX_OWNER_PASSWORD = effectiveProduction
+      ? randomBytes(24).toString('hex')
+      : randomBytes(16).toString('hex');
+    if (effectiveProduction) {
+      logStructured('warn', 'ephemeral_flux_password_generated', {
+        reason: 'FLUX_OWNER_PASSWORD was unset in production; generated an ephemeral in-memory secret',
+      });
+    }
   }
   return process.env;
 }
@@ -760,21 +768,19 @@ async function main() {
   app.post('/api/business-os/auth/google-session', requireAuth, async (req: AuthRequest, res: Response) => {
     try {
       const userEmail = (req.user?.email || '').trim().toLowerCase();
-      const allowlistRaw = process.env.OWNER_EMAILS || '';
-      if (allowlistRaw.trim()) {
-        const allowed = new Set(
-          allowlistRaw
-            .split(',')
-            .map((entry) => entry.trim().toLowerCase())
-            .filter(Boolean),
-        );
-        if (!userEmail || !allowed.has(userEmail)) {
-          res.status(403).json({
-            ok: false,
-            error: { code: 'OWNER_ONLY', message: 'This Google account is not authorized for live Zoho access.' },
-          });
-          return;
-        }
+      const emailVerified = req.user?.email_verified === true;
+      const envOwnersRaw = process.env.OWNER_EMAILS || process.env.KARM_OWNER_EMAIL || '';
+      const allowed = new Set(
+        (envOwnersRaw.trim() ? envOwnersRaw.split(',') : DEFAULT_OWNER_EMAILS)
+          .map((entry) => entry.trim().toLowerCase())
+          .filter(Boolean),
+      );
+      if (!userEmail || !emailVerified || !allowed.has(userEmail)) {
+        res.status(403).json({
+          ok: false,
+          error: { code: 'OWNER_ONLY', message: 'A verified Owner Google account is required for live Zoho access.' },
+        });
+        return;
       }
 
       const setupCode = process.env.SETUP_CODE || '';
@@ -856,6 +862,21 @@ async function main() {
         return { status: upstreamRes.status, setCookies, payload };
       },
     }),
+  );
+  app.use(
+    '/api/launch',
+    (req, res, next) => {
+      if (
+        req.method === 'POST' &&
+        req.path === '/backups/trigger' &&
+        Boolean(req.get('x-backup-cron-secret')?.trim())
+      ) {
+        next();
+        return;
+      }
+      businessOsAuthGuard(req, res, next);
+    },
+    createLaunchOpsRouter(),
   );
   app.use('/api/ai-suite', businessOsAuthGuard, createAiSuiteRouter());
   const liveChannel = createLiveChannelRouter();
