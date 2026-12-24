@@ -28,6 +28,7 @@ import { useApp } from '../../context/AppContext';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { NumberingAndTemplateSettingsPanel } from '../components/documents/NumberingAndTemplateSettingsPanel';
 import { TeamAndReadinessPanel } from '../components/settings/TeamAndReadinessPanel';
+import { LaunchControlsPanel } from '../components/settings/LaunchControlsPanel';
 import { SecretsManagementPanel } from '../components/settings/SecretsManagementPanel';
 import { ZohoCredentialsModal } from '../components/settings/ZohoCredentialsModal';
 import { SemanticColourLegend } from '../components/parity/ParityWidgets';
@@ -54,7 +55,7 @@ import {
 import { cx } from '../format';
 import type { Tone } from '../types';
 
-type SettingsTab = 'appearance' | 'numbering' | 'workspace' | 'team' | 'secrets' | 'security' | 'data' | 'about';
+type SettingsTab = 'appearance' | 'numbering' | 'workspace' | 'team' | 'launch' | 'secrets' | 'security' | 'data' | 'about';
 
 export const SettingsScreen: React.FC = () => {
   const {
@@ -77,7 +78,7 @@ export const SettingsScreen: React.FC = () => {
   const [tab, setTab] = useState<SettingsTab>(() => {
     if (typeof window === 'undefined') return 'appearance';
     const presetTab = window.sessionStorage.getItem('karm:settings-tab');
-    if (presetTab && ['appearance', 'numbering', 'workspace', 'team', 'secrets', 'security', 'data', 'about'].includes(presetTab)) {
+    if (presetTab && ['appearance', 'numbering', 'workspace', 'team', 'launch', 'secrets', 'security', 'data', 'about'].includes(presetTab)) {
       return presetTab as SettingsTab;
     }
     return 'appearance';
@@ -225,6 +226,7 @@ export const SettingsScreen: React.FC = () => {
               { id: 'numbering' as const, label: 'Numbering & templates', icon: Hash },
               { id: 'workspace' as const, label: 'Workspace', icon: Building2 },
               { id: 'team' as const, label: 'Team & Go-Live', icon: Users },
+              { id: 'launch' as const, label: 'Launch Controls', icon: ShieldCheck },
               { id: 'secrets' as const, label: 'Secrets Management', icon: KeyRound },
               { id: 'security' as const, label: 'Security & session', icon: ShieldCheck },
               { id: 'data' as const, label: 'Data & sync', icon: Database },
@@ -948,6 +950,8 @@ export const SettingsScreen: React.FC = () => {
               notify={notify}
               onOpenSecrets={() => setTab('secrets')}
             />
+          ) : tab === 'launch' ? (
+            <LaunchControlsPanel notify={notify} />
           ) : tab === 'secrets' ? (
             <SecretsManagementPanel notify={notify} />
           ) : tab === 'numbering' ? (

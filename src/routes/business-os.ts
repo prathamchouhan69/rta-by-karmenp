@@ -1083,7 +1083,9 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
       }
     }
 
-    const firebaseReady = existsSync(resolve(process.cwd(), 'firebase-applet-config.json'));
+    const firebaseReady =
+      Boolean(process.env.FIREBASE_PROJECT_ID?.trim() || process.env.VITE_FIREBASE_PROJECT_ID?.trim()) ||
+      existsSync(resolve(process.cwd(), 'firebase-applet-config.json'));
     const geminiKeyCount = getProviderKeys(GEMINI_SPEC).length;
     const routingSnapshot = getPublicRoutingSnapshot();
     const aiKeyPresent = geminiKeyCount > 0 || routingSnapshot.enabledLiveCount > 0;

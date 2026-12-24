@@ -40,7 +40,16 @@ services:
       # Enter ALL secrets privately in the Render Dashboard (never commit values):
       - key: DATABASE_URL
         sync: false
-      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+      # Optional: set these to switch to your own free Firebase Spark project without editing code:
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: VITE_FIREBASE_PROJECT_ID
+        sync: false
+      - key: VITE_FIREBASE_API_KEY
+        sync: false
+      - key: VITE_FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: VITE_FIREBASE_APP_ID
         sync: false
       - key: SESSION_SECRET
         sync: false

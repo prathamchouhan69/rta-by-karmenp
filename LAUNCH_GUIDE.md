@@ -20,7 +20,7 @@ Enter these privately in **Render Dashboard → Environment** (or your local `.e
 
 ### Required for Core Launch
 - `DATABASE_URL` — Neon Free PostgreSQL connection string (`sslmode=require`)
-- `FIREBASE_SERVICE_ACCOUNT_JSON` — Firebase Admin credentials for verifying ID tokens on Render (if not using default IAM)
+- *(No `FIREBASE_SERVICE_ACCOUNT_JSON` needed: `src/lib/firebase-admin.ts` verifies ID tokens using `projectId` and public keys only.)*
 - `SESSION_SECRET` — Random server session secret
 - `SETUP_CODE` — Server gateway bootstrap code (never expose to browsers/staff)
 - `RTA_VAULT_MASTER_KEY` — Persistent AES-256-GCM master key (16+ random chars) for the v2 secrets vault
@@ -145,7 +145,7 @@ The session does not have access to inspect your live Zoho token scopes. Before 
 
 ## 7. Account-Level Pre-Launch Checks (Owner Action Required)
 
-1. **Firebase Console (`proud-rig-ndrm3`):** Verify Owner IAM access, enable Email/Password + Google Sign-In, add the final Render subdomain to **Authorized domains**, and provide `FIREBASE_SERVICE_ACCOUNT_JSON` privately in Render.
+1. **Firebase Console (`proud-rig-ndrm3`):** Confirm whether `proud-rig-ndrm3` is your own project or a Google-hosted Starter Tier project. If you have access, enable Email/Password (if desired alongside Google Sign-In) and add your final Render subdomain to **Authorized domains**. No service-account private key is needed for token verification.
 2. **Neon Free PostgreSQL:** Confirm plan stays on Free (no auto-upgrade), back up the existing DB before touching the legacy `workspace_members` row (`prafulrane333@gmail.com`), and run the Drizzle schema migration to create missing `*_paise` columns, `chk_*` constraints, `karm_approval_requests`, `karm_files`, `karm_backup_status`, and `ai_usage_logs`.
 3. **Zoho Books:** Verify OAuth write scopes before changing `ZOHO_WRITE_ENABLED=false` to `true`. Confirm you want live writes enabled after staging tests.
 4. **Google Workspace Drive:** Create a private Drive folder (no public link sharing), configure OAuth refresh token credentials in Render, and test a real encrypted backup + restore drill.
