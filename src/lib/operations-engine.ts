@@ -40,8 +40,14 @@ export const ROLE_RANK: Record<RoleTier, number> = {
  */
 export function normalizeMemberRole(role: string | undefined | null): RoleTier {
   const clean = (role ?? '').trim().toLowerCase();
-  if (clean === 'owner' || clean === 'admin') return 'owner';
-  if (clean === 'manager' || clean === 'accountant' || clean === 'finance' || clean === 'operations') {
+  if (clean === 'owner') return 'owner';
+  if (
+    clean === 'admin' ||
+    clean === 'manager' ||
+    clean === 'accountant' ||
+    clean === 'finance' ||
+    clean === 'operations'
+  ) {
     return 'manager';
   }
   return 'staff';
@@ -103,8 +109,6 @@ export const ROLE_PERMISSIONS: Record<MemberRole, readonly RoleAction[]> = {
     'edit_finance',
     'approve_gates',
     'manage_team',
-    'approve_live_writes',
-    'manage_secrets',
   ],
   accountant: ['view_workspace', 'view_bank_balances', 'edit_assigned_tasks', 'edit_finance', 'approve_gates'],
   finance: ['view_workspace', 'view_bank_balances', 'edit_assigned_tasks', 'edit_finance', 'approve_gates'],

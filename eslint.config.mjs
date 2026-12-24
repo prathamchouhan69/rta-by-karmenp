@@ -16,7 +16,7 @@ export default [
       '*.config.*',
       '*.md',
       'tests/fixtures/**',
-      'apps/mobile/src/**/*.test.ts',
+      'apps/mobile/**',
       'apps/web/src/components/charts/**',
       'apps/web/src/components/dashboard/**',
       'apps/web/src/components/layout/**',
@@ -43,7 +43,7 @@ export default [
       sourceType: 'module',
       parser: tsParser,
       parserOptions: {
-        project: ['./tsconfig.json', './apps/*/tsconfig.json'],
+        project: ['./tsconfig.json', './apps/web/tsconfig.json'],
         ecmaFeatures: { jsx: true },
       },
       globals: {

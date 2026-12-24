@@ -40,48 +40,88 @@ function withEnv(vars: Record<string, string | undefined>, fn: () => void | Prom
   }
 }
 
-test('rankProvidersForCall respects preferFreeFirst and disabledProviders', () => {
-  withEnv({ GROQ_API_KEY: 'test-groq-key', OPENAI_API_KEY: 'test-openai-key' }, () => {
-    const ranked = rankProvidersForCall({
-      configuredOnly: true,
-      config: {
-        priorityOrder: ['openai', 'groq'],
-        disabledProviders: [],
-        preferFreeFirst: true,
-        rotationStrategy: 'priority',
-        defaultCooldownSec: 60,
-        maxCooldownSec: 900,
-        circuitBreakerThreshold: 3,
-        circuitBreakerOpenSec: 90,
-        allowStaleKeyFallback: true,
-        hedgeTimeoutMs: 0,
-        proactiveRotateThresholdPct: 5,
-        updatedAt: new Date().toISOString(),
-      },
-    });
-    assert.equal(ranked[0]?.id, 'groq');
-    assert.equal(ranked[1]?.id, 'openai');
+test('rankProvidersForCall respects preferFreeFirst, strict $0 free default, and disabledProviders', () => {
+  withEnv(
+    { GROQ_API_KEY: 'test-groq-key', CEREBRAS_API_KEY: 'test-cerebras-key', OPENAI_API_KEY: 'test-openai-key' },
+    () => {
+      const strictDefault = rankProvidersForCall({
+        configuredOnly: true,
+        config: {
+          priorityOrder: ['openai', 'cerebras', 'groq'],
+          disabledProviders: [],
+          preferFreeFirst: true,
+          rotationStrategy: 'priority',
+          defaultCooldownSec: 60,
+          maxCooldownSec: 900,
+          circuitBreakerThreshold: 3,
+          circuitBreakerOpenSec: 90,
+          allowStaleKeyFallback: true,
+          hedgeTimeoutMs: 0,
+          proactiveRotateThresholdPct: 5,
+          updatedAt: new Date().toISOString(),
+        },
+      });
+      assert.deepEqual(
+        strictDefault.map((p) => p.id),
+        ['groq'],
+      );
+    },
+  );
 
-    const withDisabled = rankProvidersForCall({
-      configuredOnly: true,
-      config: {
-        priorityOrder: ['openai', 'groq'],
-        disabledProviders: ['groq'],
-        preferFreeFirst: true,
-        rotationStrategy: 'priority',
-        defaultCooldownSec: 60,
-        maxCooldownSec: 900,
-        circuitBreakerThreshold: 3,
-        circuitBreakerOpenSec: 90,
-        allowStaleKeyFallback: true,
-        hedgeTimeoutMs: 0,
-        proactiveRotateThresholdPct: 5,
-        updatedAt: new Date().toISOString(),
-      },
-    });
-    assert.equal(withDisabled.length, 1);
-    assert.equal(withDisabled[0]?.id, 'openai');
-  });
+  withEnv(
+    {
+      GROQ_API_KEY: 'test-groq-key',
+      CEREBRAS_API_KEY: 'test-cerebras-key',
+      OPENAI_API_KEY: 'test-openai-key',
+      AI_ALLOW_TRIAL_CREDITS: 'true',
+    },
+    () => {
+      const ranked = rankProvidersForCall({
+        configuredOnly: true,
+        config: {
+          priorityOrder: ['openai', 'cerebras', 'groq'],
+          disabledProviders: [],
+          preferFreeFirst: true,
+          rotationStrategy: 'priority',
+          defaultCooldownSec: 60,
+          maxCooldownSec: 900,
+          circuitBreakerThreshold: 3,
+          circuitBreakerOpenSec: 90,
+          allowStaleKeyFallback: true,
+          hedgeTimeoutMs: 0,
+          proactiveRotateThresholdPct: 5,
+          updatedAt: new Date().toISOString(),
+        },
+      });
+      // Paid provider (openai) stays unconditionally blocked; free (groq) beats trial credits (cerebras).
+      assert.deepEqual(
+        ranked.map((p) => p.id),
+        ['groq', 'cerebras'],
+      );
+
+      const withDisabled = rankProvidersForCall({
+        configuredOnly: true,
+        config: {
+          priorityOrder: ['openai', 'cerebras', 'groq'],
+          disabledProviders: ['groq'],
+          preferFreeFirst: true,
+          rotationStrategy: 'priority',
+          defaultCooldownSec: 60,
+          maxCooldownSec: 900,
+          circuitBreakerThreshold: 3,
+          circuitBreakerOpenSec: 90,
+          allowStaleKeyFallback: true,
+          hedgeTimeoutMs: 0,
+          proactiveRotateThresholdPct: 5,
+          updatedAt: new Date().toISOString(),
+        },
+      });
+      assert.deepEqual(
+        withDisabled.map((p) => p.id),
+        ['cerebras'],
+      );
+    },
+  );
 });
 
 test('isPlaceholderEnvValue rejects empty, replace-*, and MY_<KEY> placeholders', () => {
@@ -144,6 +184,7 @@ test('runUnifiedAiCompletion rotates across Gemini key slots on HTTP 429/403 and
         GEMINI_API_KEY_4: undefined,
         GEMINI_API_KEYS: undefined,
         GOOGLE_AI_API_KEY: undefined,
+        AI_ALLOW_KEY_ROTATION: 'true',
       },
       async () => {
         const result = await runUnifiedAiCompletion({
@@ -216,6 +257,7 @@ test('runGeminiWithFailover rotates SDK calls across Gemini slots on RESOURCE_EX
       GEMINI_API_KEY_4: undefined,
       GEMINI_API_KEYS: undefined,
       GOOGLE_AI_API_KEY: undefined,
+      AI_ALLOW_KEY_ROTATION: 'true',
     },
     async () => {
       const value = await runGeminiWithFailover(

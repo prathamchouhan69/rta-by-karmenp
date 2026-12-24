@@ -505,10 +505,11 @@ export const MoreSettingsScreen: React.FC<{
               </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {[
-                  { label: 'Shared HTTPS', url: PRESET_API_URLS.shared },
-                  { label: 'Dev HTTPS', url: PRESET_API_URLS.dev },
+                  { label: 'Configured HTTPS', url: PRESET_API_URLS.shared },
                   { label: 'LAN Template', url: PRESET_API_URLS.lan },
-                ].map((p) => (
+                ]
+                  .filter((p) => Boolean(p.url))
+                  .map((p) => (
                   <TouchableOpacity
                     key={p.label}
                     activeOpacity={0.72}

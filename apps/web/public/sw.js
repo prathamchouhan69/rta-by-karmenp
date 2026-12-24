@@ -1,4 +1,4 @@
-const CACHE_NAME = 'karm-os-cache-v5';
+const CACHE_NAME = 'karm-os-cache-v6';
 const FONT_CACHE_NAME = 'karm-os-fonts-v1';
 const ASSETS_TO_CACHE = [
   '/',
@@ -48,8 +48,13 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
 
-  // For API/Flux routes: NEVER cache API responses (KARM Law F11)
-  if (url.pathname.startsWith('/api') || url.pathname.startsWith('/flux')) {
+  // For API/Flux/v1/health routes: NEVER cache sensitive business or financial responses
+  if (
+    url.pathname.startsWith('/api') ||
+    url.pathname.startsWith('/v1') ||
+    url.pathname.startsWith('/flux') ||
+    url.pathname.startsWith('/health')
+  ) {
     event.respondWith(
       fetch(event.request).catch(
         () =>
@@ -124,7 +129,8 @@ self.addEventListener('fetch', (event) => {
       if (cachedResponse) {
         fetch(event.request)
           .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
+            const cc = networkResponse.headers.get('cache-control') || '';
+            if (networkResponse && networkResponse.status === 200 && !cc.includes('no-store')) {
               caches.open(CACHE_NAME).then((cache) => cache.put(event.request, networkResponse));
             }
           })

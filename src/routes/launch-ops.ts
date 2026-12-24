@@ -451,6 +451,21 @@ export function createLaunchOpsRouter(): Router {
       .digest('hex');
 
     try {
+      const guard = await checkNeonWriteQuota((sqlText) => getPoolSafe().query(sqlText));
+      if (!guard.allowed) {
+        res.status(507).json({
+          ok: false,
+          code: 'NEON_STORAGE_WRITE_BLOCKED',
+          error: guard.assessment.ownerAlert,
+          quota: guard.assessment,
+        });
+        return;
+      }
+    } catch {
+      /* continue to surface exact DB error below if unmigrated */
+    }
+
+    try {
       const [inserted] = await db
         .insert(karmApprovalRequests)
         .values({
@@ -480,7 +495,32 @@ export function createLaunchOpsRouter(): Router {
       });
 
       res.status(201).json({ ok: true, item: inserted, directExecuteAllowed: policy.directExecuteAllowed });
-    } catch {
+    } catch (err) {
+      const pgCode =
+        (err as { code?: string; cause?: { code?: string } } | null)?.code ??
+        (err as { code?: string; cause?: { code?: string } } | null)?.cause?.code;
+      if (pgCode === '23505') {
+        const [existing] = await db
+          .select()
+          .from(karmApprovalRequests)
+          .where(
+            and(
+              eq(karmApprovalRequests.workspaceId, auth.workspaceId),
+              eq(karmApprovalRequests.requestKey, idempotencyKey),
+            ),
+          )
+          .limit(1)
+          .catch(() => []);
+        if (existing) {
+          res.status(200).json({
+            ok: true,
+            deduplicated: true,
+            item: existing,
+            directExecuteAllowed: policy.directExecuteAllowed,
+          });
+          return;
+        }
+      }
       res.status(503).json({
         ok: false,
         code: 'APPROVAL_PERSIST_FAILED',
@@ -887,6 +927,30 @@ export function createLaunchOpsRouter(): Router {
       savedRow = inserted;
       metadataSaved = Boolean(inserted);
     } catch {
+      let rolledBack = false;
+      if (driveFileId && isDriveConfigured()) {
+        try {
+          const rollbackToken = await getDriveAccessToken();
+          const delRes = await fetch(
+            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}`,
+            {
+              method: 'DELETE',
+              headers: { Authorization: `Bearer ${rollbackToken}` },
+            },
+          );
+          rolledBack = delRes.ok || delRes.status === 404;
+        } catch {
+          rolledBack = false;
+        }
+      }
+      if (rolledBack) {
+        res.status(500).json({
+          ok: false,
+          code: 'DB_METADATA_FAILED',
+          error: 'Could not save file metadata in PostgreSQL. The uploaded Drive copy was rolled back cleanly.',
+        });
+        return;
+      }
       const orphan = classifyUploadOutcome({
         driveFileId,
         zohoAttachmentId: null,
@@ -952,6 +1016,44 @@ export function createLaunchOpsRouter(): Router {
       res.status(503).json({ ok: false, code: 'DB_UNCONFIGURED', error: 'Neon PostgreSQL is not configured.' });
       return;
     }
+    const [existingFile] = await db
+      .select({
+        id: karmFiles.id,
+        fileName: karmFiles.fileName,
+        driveFileId: karmFiles.driveFileId,
+      })
+      .from(karmFiles)
+      .where(and(eq(karmFiles.id, id), eq(karmFiles.workspaceId, auth.workspaceId)))
+      .limit(1);
+    if (!existingFile) {
+      res.status(404).json({ ok: false, error: 'File metadata record not found.' });
+      return;
+    }
+
+    let driveDeleted = false;
+    let driveDeleteWarning: string | null = null;
+    if (existingFile.driveFileId && isDriveConfigured()) {
+      try {
+        const token = await getDriveAccessToken();
+        const delRes = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(existingFile.driveFileId)}`,
+          {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` },
+          },
+        );
+        if (delRes.ok || delRes.status === 404) {
+          driveDeleted = true;
+        } else {
+          driveDeleteWarning = `Google Drive delete returned HTTP ${delRes.status}; metadata marked deleted but Drive object may remain.`;
+        }
+      } catch (err) {
+        driveDeleteWarning = `Google Drive delete failed (${err instanceof Error ? err.message : 'network error'}); metadata marked deleted but Drive object may remain.`;
+      }
+    } else if (existingFile.driveFileId) {
+      driveDeleteWarning = 'Google Drive credentials are not configured; only metadata was marked deleted.';
+    }
+
     const [updated] = await db
       .update(karmFiles)
       .set({ uploadStatus: 'deleted', deletedAt: new Date() })
@@ -966,9 +1068,15 @@ export function createLaunchOpsRouter(): Router {
       actor: auth.actor,
       category: 'files',
       action: 'file_deleted',
-      detail: `Owner deleted file #${updated.id} (${updated.fileName})`,
+      detail: `Owner deleted file #${updated.id} (${updated.fileName}); driveDeleted=${driveDeleted}`,
+      metadata: { driveDeleted, ...(driveDeleteWarning ? { warning: driveDeleteWarning } : {}) },
     });
-    res.json({ ok: true, deletedId: updated.id });
+    res.json({
+      ok: true,
+      deletedId: updated.id,
+      driveDeleted,
+      ...(driveDeleteWarning ? { warning: driveDeleteWarning } : {}),
+    });
   });
 
   // 5. Encrypted single-latest verified backup status & trigger (Owner OR X-Backup-Cron-Secret)
@@ -1299,11 +1407,34 @@ export function createLaunchOpsRouter(): Router {
       res.status(404).json({ ok: false, error: 'Member not found.' });
       return;
     }
+    if (auth.actor.role === 'manager' && target.status === 'revoked') {
+      res.status(403).json({
+        ok: false,
+        code: 'ROLE_GUARD_DENIED',
+        error: 'Managers cannot reactivate a revoked account. Ask an Owner to approve reactivation.',
+      });
+      return;
+    }
+    const activeOwnersRows = await db
+      .select({ id: workspaceMembers.id })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, auth.workspaceId),
+          eq(workspaceMembers.role, 'owner'),
+          eq(workspaceMembers.status, 'active'),
+        ),
+      );
+    const activeOwnerCount = Math.max(1, activeOwnersRows.length);
+    const targetRole = (target.role as 'owner' | 'manager' | 'staff');
+    const nextRole: 'owner' | 'manager' | 'staff' =
+      auth.actor.role === 'manager' ? 'staff' : targetRole;
+
     const guard = canManageMemberRoleChange({
       actorRole: auth.actor.role,
-      targetCurrentRole: (target.role as 'owner' | 'manager' | 'staff'),
-      nextRole: 'staff',
-      activeOwnerCount: 1,
+      targetCurrentRole: targetRole,
+      nextRole,
+      activeOwnerCount,
     });
     if (!guard.ok) {
       res.status(403).json({ ok: false, code: 'ROLE_GUARD_DENIED', error: guard.error });
@@ -1313,7 +1444,7 @@ export function createLaunchOpsRouter(): Router {
       .update(workspaceMembers)
       .set({
         status: 'active',
-        role: auth.actor.role === 'manager' ? 'staff' : target.role,
+        role: nextRole,
         approvedBy: auth.actor.email,
         approvedAt: new Date(),
         updatedAt: new Date(),

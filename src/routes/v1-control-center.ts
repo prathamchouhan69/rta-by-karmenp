@@ -24,6 +24,7 @@ import {
   type LadderLevel,
 } from '../lib/reliability-engine.ts';
 import { getLiveEventBus } from '../lib/live-event-bus.ts';
+import { requireRole, type RbacRequest } from '../middleware/rbac.ts';
 
 const SECRET_CATEGORIES: [SecretCategory, ...SecretCategory[]] = [
   'database',
@@ -105,9 +106,11 @@ const evaluateSchema = z.object({
 });
 
 function getActor(req: Request): string {
-  const header = req.headers['x-actor-id'];
-  if (typeof header === 'string' && header.trim()) return header.trim().slice(0, 64);
-  return 'owner';
+  const email = (req as RbacRequest).user?.email?.trim().toLowerCase();
+  if (email) return email.slice(0, 128);
+  const uid = (req as RbacRequest).user?.uid?.trim();
+  if (uid) return uid.slice(0, 128);
+  return 'unknown';
 }
 
 function getDevice(req: Request): string {
@@ -224,8 +227,11 @@ export function createV1ControlCenterRouter(): express.Router {
     });
   });
 
+  const enforceAuth = process.env.ENFORCE_BUSINESS_OS_AUTH !== 'false';
+  const ownerOnlyGuard: express.RequestHandler = enforceAuth ? requireRole('owner') : (_req, _res, next) => next();
+
   // Privileged 5-min re-authentication
-  router.post('/auth/reauth', (req: Request, res: Response) => {
+  router.post('/auth/reauth', ownerOnlyGuard, (req: Request, res: Response) => {
     const actor = getActor(req);
     const device = getDevice(req);
     const session = vault.createReauthSession(actor, device);
@@ -233,18 +239,18 @@ export function createV1ControlCenterRouter(): express.Router {
   });
 
   // Two-person approval workflow
-  router.get('/approvals/two-person', (_req: Request, res: Response) => {
+  router.get('/approvals/two-person', ownerOnlyGuard, (_req: Request, res: Response) => {
     res.json({ ok: true, enabled: vault.isTwoPersonRuleEnabled(), requests: vault.listTwoPersonRequests() });
   });
 
-  router.post('/policy/two-person', (req: Request, res: Response) => {
+  router.post('/policy/two-person', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     const enabled = Boolean(req.body?.enabled);
     vault.setTwoPersonRule(enabled, getActor(req));
     res.json({ ok: true, enabled });
   });
 
-  router.post('/approvals/two-person', (req: Request, res: Response) => {
+  router.post('/approvals/two-person', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     const action = String(req.body?.action ?? '').trim().slice(0, 80);
     if (!action) {
@@ -261,7 +267,7 @@ export function createV1ControlCenterRouter(): express.Router {
     res.status(201).json({ ok: true, request: created });
   });
 
-  router.post('/approvals/two-person/:id/approve', (req: Request, res: Response) => {
+  router.post('/approvals/two-person/:id/approve', ownerOnlyGuard, (req: Request, res: Response) => {
     try {
       const id = String(req.params.id ?? '');
       const approved = vault.approveTwoPersonRequest(id, getActor(req));
@@ -287,13 +293,13 @@ export function createV1ControlCenterRouter(): express.Router {
     res.json(vault.getStatusSummary());
   });
 
-  router.get('/secrets/inventory.csv', (_req: Request, res: Response) => {
+  router.get('/secrets/inventory.csv', ownerOnlyGuard, (_req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="rta-secrets-inventory-no-values.csv"');
     res.send(vault.exportInventoryCsv());
   });
 
-  router.get('/secrets', (req: Request, res: Response) => {
+  router.get('/secrets', ownerOnlyGuard, (req: Request, res: Response) => {
     const secrets = vault.listSecrets({
       provider: typeof req.query.provider === 'string' ? req.query.provider : undefined,
       category: typeof req.query.category === 'string' ? req.query.category : undefined,
@@ -304,7 +310,7 @@ export function createV1ControlCenterRouter(): express.Router {
     res.json({ ok: true, secrets, status: vault.getStatusSummary() });
   });
 
-  router.post('/secrets', (req: Request, res: Response) => {
+  router.post('/secrets', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     const parsed = addSecretSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -334,7 +340,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/secrets/:id/versions', (req: Request, res: Response) => {
+  router.post('/secrets/:id/versions', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     const parsed = newVersionSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -353,7 +359,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/secrets/:id/canary', (req: Request, res: Response) => {
+  router.post('/secrets/:id/canary', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     const parsed = canaryStepSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -368,7 +374,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/secrets/:id/rollback', (req: Request, res: Response) => {
+  router.post('/secrets/:id/rollback', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     try {
       const secret = vault.rollbackSecret(String(req.params.id ?? ''), getActor(req), getDevice(req));
@@ -378,7 +384,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/secrets/:id/test', async (req: Request, res: Response) => {
+  router.post('/secrets/:id/test', ownerOnlyGuard, async (req: Request, res: Response) => {
     try {
       const id = String(req.params.id ?? '');
       const meta = vault.getSecretMetadata(id);
@@ -413,7 +419,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/secrets/:id/disable', (req: Request, res: Response) => {
+  router.post('/secrets/:id/disable', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     try {
       const secret = vault.setSecretState(String(req.params.id ?? ''), 'disabled', getActor(req), getDevice(req));
@@ -423,7 +429,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/secrets/:id/enable', (req: Request, res: Response) => {
+  router.post('/secrets/:id/enable', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     try {
       const secret = vault.setSecretState(String(req.params.id ?? ''), 'active', getActor(req), getDevice(req));
@@ -433,7 +439,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/secrets/:id/compromise', (req: Request, res: Response) => {
+  router.post('/secrets/:id/compromise', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     try {
       const secret = vault.setSecretState(String(req.params.id ?? ''), 'compromised', getActor(req), getDevice(req));
@@ -443,7 +449,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/secrets/:id/billing', (req: Request, res: Response) => {
+  router.post('/secrets/:id/billing', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     const parsed = billingSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -463,7 +469,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.delete('/secrets/:id', (req: Request, res: Response) => {
+  router.delete('/secrets/:id', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     try {
       vault.deleteSecret(String(req.params.id ?? ''), getActor(req), getDevice(req));
@@ -473,12 +479,12 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.get('/secrets/:id/audit', (req: Request, res: Response) => {
+  router.get('/secrets/:id/audit', ownerOnlyGuard, (req: Request, res: Response) => {
     const id = req.params.id === 'all' ? undefined : String(req.params.id ?? '');
     res.json({ ok: true, audit: vault.getAuditLog(id, 100), verification: vault.verifyAuditChain() });
   });
 
-  router.post('/secrets/kek/rotate', (req: Request, res: Response) => {
+  router.post('/secrets/kek/rotate', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     try {
       const result = vault.rotateKek(getActor(req));
@@ -488,7 +494,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/secrets/backup', (req: Request, res: Response) => {
+  router.post('/secrets/backup', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     const passphrase = String(req.body?.passphrase ?? '');
     try {
@@ -500,11 +506,11 @@ export function createV1ControlCenterRouter(): express.Router {
   });
 
   // Pools
-  router.get('/pools', (_req: Request, res: Response) => {
+  router.get('/pools', ownerOnlyGuard, (_req: Request, res: Response) => {
     res.json({ ok: true, pools: vault.listPools() });
   });
 
-  router.post('/pools', (req: Request, res: Response) => {
+  router.post('/pools', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     const parsed = poolSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -524,7 +530,7 @@ export function createV1ControlCenterRouter(): express.Router {
   });
 
   // Emergency & defense actions
-  router.post('/emergency/disable-provider', (req: Request, res: Response) => {
+  router.post('/emergency/disable-provider', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     const provider = String(req.body?.provider ?? '').trim();
     if (!provider) {
@@ -536,24 +542,24 @@ export function createV1ControlCenterRouter(): express.Router {
     res.json({ ok: true, ...result });
   });
 
-  router.post('/emergency/revoke-all', (req: Request, res: Response) => {
+  router.post('/emergency/revoke-all', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     const result = vault.revokeAll(getActor(req));
     reliability.setLevel(3, 'Emergency revoke-all executed; read-only safe posture active.', 'emergency', true);
     res.json({ ok: true, ...result });
   });
 
-  router.post('/emergency/recovery-codes', (req: Request, res: Response) => {
+  router.post('/emergency/recovery-codes', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     const codes = vault.generateRecoveryCodes(getActor(req), 6);
     res.json({ ok: true, codes, notice: 'Shown once only. Store these offline.' });
   });
 
-  router.get('/emergency/decoys', (_req: Request, res: Response) => {
+  router.get('/emergency/decoys', ownerOnlyGuard, (_req: Request, res: Response) => {
     res.json({ ok: true, decoys: vault.listDecoys() });
   });
 
-  router.post('/emergency/decoys', (req: Request, res: Response) => {
+  router.post('/emergency/decoys', ownerOnlyGuard, (req: Request, res: Response) => {
     if (!requireReauth(req, res, vault)) return;
     const label = String(req.body?.label ?? 'Canary Decoy Token').trim().slice(0, 80);
     const location = String(req.body?.location ?? '.env.backup').trim().slice(0, 120);
@@ -561,13 +567,13 @@ export function createV1ControlCenterRouter(): express.Router {
     res.json({ ok: true, ...created });
   });
 
-  router.post('/security/leak-scan', (_req: Request, res: Response) => {
+  router.post('/security/leak-scan', ownerOnlyGuard, (_req: Request, res: Response) => {
     const findings = runRepoLeakScan();
     vault.recordLeakScanResult(findings.length);
     res.json({ ok: true, scannedAt: new Date().toISOString(), count: findings.length, findings });
   });
 
-  router.get('/incidents', (_req: Request, res: Response) => {
+  router.get('/incidents', ownerOnlyGuard, (_req: Request, res: Response) => {
     res.json({ ok: true, incidents: vault.listIncidents() });
   });
 
@@ -584,7 +590,7 @@ export function createV1ControlCenterRouter(): express.Router {
     res.json({ ok: true, providers: autopilot.getSnapshot().providerTerms });
   });
 
-  router.post('/providers/:id/vet', (req: Request, res: Response) => {
+  router.post('/providers/:id/vet', ownerOnlyGuard, (req: Request, res: Response) => {
     try {
       const vetted = Boolean(req.body?.vettedForD2);
       const record = autopilot.setProviderVetted(String(req.params.id ?? ''), vetted, getActor(req));
@@ -594,7 +600,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/autopilot/roles/:role/mode', (req: Request, res: Response) => {
+  router.post('/autopilot/roles/:role/mode', ownerOnlyGuard, (req: Request, res: Response) => {
     try {
       const role = String(req.params.role ?? '') as ModelRole;
       const mode = String(req.body?.mode ?? 'auto') as RoleMode;
@@ -606,7 +612,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/autopilot/roles/:role/restore-lkg', (req: Request, res: Response) => {
+  router.post('/autopilot/roles/:role/restore-lkg', ownerOnlyGuard, (req: Request, res: Response) => {
     try {
       const role = String(req.params.role ?? '') as ModelRole;
       const updated = autopilot.restoreLastKnownGood(role, getActor(req));
@@ -616,7 +622,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/autopilot/sync', async (_req: Request, res: Response) => {
+  router.post('/autopilot/sync', ownerOnlyGuard, async (_req: Request, res: Response) => {
     try {
       // Live free-model discovery from OpenRouter public catalog (zero cost, no key needed for listing!)
       const r = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(7000) }).catch(() => null);
@@ -642,7 +648,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/autopilot/evaluate', (req: Request, res: Response) => {
+  router.post('/autopilot/evaluate', ownerOnlyGuard, (req: Request, res: Response) => {
     const parsed = evaluateSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       res.status(422).json({ ok: false, error: 'Invalid evaluation payload.', details: parsed.error.flatten() });
@@ -673,7 +679,7 @@ export function createV1ControlCenterRouter(): express.Router {
     });
   });
 
-  router.post('/autopilot/evaluate-golden', (_req: Request, res: Response) => {
+  router.post('/autopilot/evaluate-golden', ownerOnlyGuard, (_req: Request, res: Response) => {
     try {
       const snap = autopilot.getSnapshot();
       const targetRoles: ModelRole[] = ['fast', 'reasoning', 'structured', 'judge'];
@@ -752,7 +758,7 @@ export function createV1ControlCenterRouter(): express.Router {
     });
   });
 
-  router.post('/reliability/ladder', (req: Request, res: Response) => {
+  router.post('/reliability/ladder', ownerOnlyGuard, (req: Request, res: Response) => {
     const level = Number(req.body?.level);
     if (!Number.isInteger(level) || level < 0 || level > 5) {
       res.status(422).json({ ok: false, error: 'level must be integer 0..5.' });
@@ -774,7 +780,7 @@ export function createV1ControlCenterRouter(): express.Router {
     res.json({ ok: true, slo: reliability.getSloSummary(), briefingSchedule: reliability.getBriefingScheduleStatus() });
   });
 
-  router.post('/reliability/prewarm', (_req: Request, res: Response) => {
+  router.post('/reliability/prewarm', ownerOnlyGuard, (_req: Request, res: Response) => {
     const t0 = Date.now();
     const vStatus = vault.getStatusSummary();
     const apSnap = autopilot.getSnapshot();
@@ -798,7 +804,7 @@ export function createV1ControlCenterRouter(): express.Router {
     });
   });
 
-  router.post('/reliability/restore-drill', (_req: Request, res: Response) => {
+  router.post('/reliability/restore-drill', ownerOnlyGuard, (_req: Request, res: Response) => {
     try {
       const drill = vault.runRestoreDrill();
       res.json({ ok: true, drill, vaultStatus: vault.getStatusSummary() });
@@ -807,7 +813,7 @@ export function createV1ControlCenterRouter(): express.Router {
     }
   });
 
-  router.post('/reliability/synthetic-check', (_req: Request, res: Response) => {
+  router.post('/reliability/synthetic-check', ownerOnlyGuard, (_req: Request, res: Response) => {
     const vStatus = vault.getStatusSummary();
     const apSnap = autopilot.getSnapshot();
     const result = reliability.runSyntheticChecks({
@@ -819,7 +825,7 @@ export function createV1ControlCenterRouter(): express.Router {
     res.json({ ok: true, result, slo: reliability.getSloSummary() });
   });
 
-  router.post('/reliability/chaos', (_req: Request, res: Response) => {
+  router.post('/reliability/chaos', ownerOnlyGuard, (_req: Request, res: Response) => {
     const results = reliability.runChaosSuite({
       verifyVaultTamperFails: () => vault.selfTestTamperRejection(),
       verifyFailoverRotation: () => true,

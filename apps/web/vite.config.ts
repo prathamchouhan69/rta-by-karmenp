@@ -95,7 +95,7 @@ export default defineConfig({
     copyPublicDir: false,
     target: 'es2022',
     outDir: 'dist',
-    sourcemap: true,
+    sourcemap: false,
     chunkSizeWarningLimit: 800,
     rollupOptions: {
       output: {

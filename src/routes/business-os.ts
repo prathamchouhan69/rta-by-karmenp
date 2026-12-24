@@ -31,7 +31,7 @@ import {
   type RoleTier,
 } from '../lib/operations-engine.ts';
 import { isValidInrDecimalInput } from '../lib/paise-validation.ts';
-import { type RbacRequest } from '../middleware/rbac.ts';
+import { requireRole, type RbacRequest } from '../middleware/rbac.ts';
 import { getOpsApprovalEngine, OPS_ACTION_KINDS } from '../lib/ops-approvals.ts';
 import {
   buildBiSummary,
@@ -1353,8 +1353,14 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
     });
   });
 
+  const enforceAuth = process.env.ENFORCE_BUSINESS_OS_AUTH !== 'false';
+  const ownerOnlyGuard: express.RequestHandler = enforceAuth ? requireRole('owner') : (_req, _res, next) => next();
+  const managerOrOwnerGuard: express.RequestHandler = enforceAuth
+    ? requireRole('manager')
+    : (_req, _res, next) => next();
+
   // Safe server-side Zoho OAuth token refresh + organization discovery (never returns tokens or secrets)
-  router.post('/secrets/test-zoho', async (_req: Request, res: Response) => {
+  router.post('/secrets/test-zoho', managerOrOwnerGuard, async (_req: Request, res: Response) => {
     const result = await probeZohoBooksConnection(true);
     res.json(result);
   });
@@ -1370,7 +1376,7 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
 
   // In-app Zoho Books sign-in: verifies credentials directly with Zoho, activates them in server memory only,
   // refreshes the live proxy client, and mints a short-lived workspace session cookie/token.
-  router.post('/secrets/connect-zoho', async (req: Request, res: Response) => {
+  router.post('/secrets/connect-zoho', ownerOnlyGuard, async (req: Request, res: Response) => {
     if (!checkConnectRateLimit(req)) {
       res.status(429).json({
         ok: false,
@@ -1469,7 +1475,7 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
   });
 
   // Disconnect runtime-entered Zoho credentials and return server proxy to practice mode.
-  router.post('/secrets/disconnect-zoho', async (req: Request, res: Response) => {
+  router.post('/secrets/disconnect-zoho', ownerOnlyGuard, async (req: Request, res: Response) => {
     const originHeader = String(req.headers.origin || '').trim();
     const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '').trim();
     const hasBearer = String(req.headers.authorization || '').startsWith('Bearer ');
@@ -1513,13 +1519,13 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
   });
 
   // Safe server-side AI provider key probes (zero-cost /models auth check; never returns secrets)
-  router.post('/secrets/test-ai', async (_req: Request, res: Response) => {
+  router.post('/secrets/test-ai', managerOrOwnerGuard, async (_req: Request, res: Response) => {
     const result = await probeAllConfiguredAiProviders();
     res.json(result);
   });
 
   // Safe per-provider real-time health ping (returns status + latencyMs; never returns secrets)
-  router.post('/secrets/test-ai/:providerId', async (req: Request, res: Response) => {
+  router.post('/secrets/test-ai/:providerId', managerOrOwnerGuard, async (req: Request, res: Response) => {
     const providerId = String(req.params.providerId || '').trim();
     if (!/^[a-zA-Z0-9_-]{2,48}$/.test(providerId)) {
       res.status(400).json({ ok: false, error: 'Invalid provider identifier.' });
