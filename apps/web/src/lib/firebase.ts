@@ -10,22 +10,28 @@ import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import bundledFirebaseConfig from '../../../../firebase-applet-config.json';
 import { WORKSPACE_SCOPES } from './workspace-helpers';
 
+const DEFAULT_FIREBASE_PROJECT_ID = 'rta-by-karm-69';
+const DEFAULT_FIRESTORE_DATABASE_ID = '(default)';
+
 const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
+const bundledProjectId = bundledFirebaseConfig.projectId?.trim();
 const firebaseConfig = {
-  projectId: env.VITE_FIREBASE_PROJECT_ID?.trim() || bundledFirebaseConfig.projectId,
-  appId: env.VITE_FIREBASE_APP_ID?.trim() || bundledFirebaseConfig.appId,
-  apiKey: env.VITE_FIREBASE_API_KEY?.trim() || bundledFirebaseConfig.apiKey,
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN?.trim() || bundledFirebaseConfig.authDomain,
-  firestoreDatabaseId: env.VITE_FIREBASE_FIRESTORE_DATABASE_ID?.trim() || bundledFirebaseConfig.firestoreDatabaseId,
-  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET?.trim() || bundledFirebaseConfig.storageBucket,
-  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim() || bundledFirebaseConfig.messagingSenderId,
-  measurementId: env.VITE_FIREBASE_MEASUREMENT_ID?.trim() || bundledFirebaseConfig.measurementId,
-  oAuthClientId: env.VITE_FIREBASE_OAUTH_CLIENT_ID?.trim() || bundledFirebaseConfig.oAuthClientId,
+  projectId:
+    env.VITE_FIREBASE_PROJECT_ID?.trim() ||
+    (bundledProjectId && bundledProjectId !== 'proud-rig-ndrm3' ? bundledProjectId : DEFAULT_FIREBASE_PROJECT_ID),
+  appId: env.VITE_FIREBASE_APP_ID?.trim() || bundledFirebaseConfig.appId || '',
+  apiKey: env.VITE_FIREBASE_API_KEY?.trim() || bundledFirebaseConfig.apiKey || '',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN?.trim() || bundledFirebaseConfig.authDomain || '',
+  firestoreDatabaseId: env.VITE_FIREBASE_FIRESTORE_DATABASE_ID?.trim() || DEFAULT_FIRESTORE_DATABASE_ID,
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET?.trim() || bundledFirebaseConfig.storageBucket || '',
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim() || bundledFirebaseConfig.messagingSenderId || '',
+  measurementId: env.VITE_FIREBASE_MEASUREMENT_ID?.trim() || bundledFirebaseConfig.measurementId || '',
+  oAuthClientId: env.VITE_FIREBASE_OAUTH_CLIENT_ID?.trim() || bundledFirebaseConfig.oAuthClientId || '',
 };
 
 const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId || '(default)');
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 
 const workspaceProvider = new GoogleAuthProvider();
 for (const scope of WORKSPACE_SCOPES) {

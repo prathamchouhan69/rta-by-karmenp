@@ -7,7 +7,7 @@
 - **Web + API (Single Origin):** One **Render Free** web service built from `Dockerfile.production` (`render.yaml`, region `singapore`). Runs `server.ts`, which serves both the compiled React/Vite PWA (`apps/web/dist`) and all API routes on Render's `PORT` (`/healthz` health check, `/readyz` readiness).
 - **Database:** **Neon Free PostgreSQL** (external, persistent). Render Free's local filesystem is ephemeral; do not rely on local JSON files for durable business state.
 - **Files & Single Verified Backup:** Firm **Google Workspace Drive** (private folder, zero public URLs). No Zoho WorkDrive, no Oracle Cloud, no keep-alive services, and no paid add-ons.
-- **Auth:** **Firebase Authentication** (`proud-rig-ndrm3`, Email/Password + Google Sign-In) with server-side token verification and persisted `workspace_members` RBAC.
+- **Auth:** **Firebase Authentication** (`rta-by-karm-69`, Email/Password + Google Sign-In) with server-side token verification and persisted `workspace_members` RBAC.
 - **Mobile Testing:** **Expo Go** reading `EXPO_PUBLIC_API_URL` (no obsolete hardcoded hosted URLs).
 
 > **Do NOT deploy `Dockerfile`** to Render for the main app: `Dockerfile` runs the API-only gateway (`8787`) and omits `apps/web/dist`. Always use `Dockerfile.production` (configured in `render.yaml`).
@@ -145,7 +145,7 @@ The session does not have access to inspect your live Zoho token scopes. Before 
 
 ## 7. Account-Level Pre-Launch Checks (Owner Action Required)
 
-1. **Firebase Console (`proud-rig-ndrm3`):** Confirm whether `proud-rig-ndrm3` is your own project or a Google-hosted Starter Tier project. If you have access, enable Email/Password (if desired alongside Google Sign-In) and add your final Render subdomain to **Authorized domains**. No service-account private key is needed for token verification.
+1. **Firebase Console (`rta-by-karm-69`):** Confirm Google Sign-In is enabled (plus Email/Password if desired for mobile), add your final Render subdomain and AI Studio domains to **Authorized domains**, and ensure Firestore database `(default)` exists with `/firestore.rules` published. Both backend (`FIREBASE_PROJECT_ID`) and client (`VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_FIRESTORE_DATABASE_ID`) default to `rta-by-karm-69` / `(default)`. No service-account private key is needed for token verification.
 2. **Neon Free PostgreSQL:** Confirm plan stays on Free (no auto-upgrade), back up the existing DB before touching the legacy `workspace_members` row (`prafulrane333@gmail.com`), and run the Drizzle schema migration to create missing `*_paise` columns, `chk_*` constraints, `karm_approval_requests`, `karm_files`, `karm_backup_status`, and `ai_usage_logs`.
 3. **Zoho Books:** Verify OAuth write scopes before changing `ZOHO_WRITE_ENABLED=false` to `true`. Confirm you want live writes enabled after staging tests.
 4. **Google Workspace Drive:** Create a private Drive folder (no public link sharing), configure OAuth refresh token credentials in Render, and test a real encrypted backup + restore drill.

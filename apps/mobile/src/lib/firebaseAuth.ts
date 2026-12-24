@@ -13,13 +13,13 @@ import {
 // Public Firebase client configuration (safe for client apps; never put private keys here).
 // Matches root /firebase-applet-config.json so Expo Go and web share the exact same Firebase project.
 export const MOBILE_FIREBASE_CONFIG = {
-  projectId: 'proud-rig-ndrm3',
-  appId: '1:251578079414:web:5f78c1a713ba106568ee17',
-  apiKey: 'AIzaSyCwwaXgcqsCWCbPFiOsoMsVrjxshNdpDyE',
-  authDomain: 'proud-rig-ndrm3.firebaseapp.com',
-  firestoreDatabaseId: 'ai-studio-rtabykarmenp-eef68cda-e6fd-4a22-9c14-28bc0a7545f1',
-  storageBucket: 'proud-rig-ndrm3.firebasestorage.app',
-  messagingSenderId: '251578079414',
+  projectId: 'rta-by-karm-69',
+  appId: '1:57988316448:web:2ac26f22b0cda560d56b45',
+  apiKey: 'AIzaSyCeuK__ytO_-kX2uSsPDjxqjp6Y44VcbDU',
+  authDomain: 'rta-by-karm-69.firebaseapp.com',
+  firestoreDatabaseId: '(default)',
+  storageBucket: 'rta-by-karm-69.firebasestorage.app',
+  messagingSenderId: '57988316448',
 } as const;
 
 let cachedAuth: Auth | null = null;

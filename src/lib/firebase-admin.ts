@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
+const DEFAULT_FIREBASE_PROJECT_ID = 'rta-by-karm-69';
+
 function resolveFirebaseProjectId(): string {
   const envProjectId = process.env.FIREBASE_PROJECT_ID?.trim() || process.env.VITE_FIREBASE_PROJECT_ID?.trim();
   if (envProjectId) return envProjectId;
@@ -11,18 +13,19 @@ function resolveFirebaseProjectId(): string {
   if (existsSync(configPath)) {
     try {
       const parsed = JSON.parse(readFileSync(configPath, 'utf8')) as { projectId?: string };
-      if (parsed.projectId?.trim()) return parsed.projectId.trim();
+      const fileProjectId = parsed.projectId?.trim();
+      if (fileProjectId && fileProjectId !== 'proud-rig-ndrm3') return fileProjectId;
     } catch {
       /* fall through */
     }
   }
-  return '';
+  return DEFAULT_FIREBASE_PROJECT_ID;
 }
 
 const projectId = resolveFirebaseProjectId();
 
 if (!getApps().length) {
-  initializeApp(projectId ? { projectId } : {});
+  initializeApp({ projectId });
 }
 
 export const adminAuth = getAuth();
