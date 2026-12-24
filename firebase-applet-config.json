@@ -3,7 +3,7 @@
   "appId": "1:57988316448:web:2ac26f22b0cda560d56b45",
   "apiKey": "AIzaSyCeuK__ytO_-kX2uSsPDjxqjp6Y44VcbDU",
   "authDomain": "rta-by-karm-69.firebaseapp.com",
-  "firestoreDatabaseId": "(default)",
+  "firestoreDatabaseId": "default",
   "storageBucket": "rta-by-karm-69.firebasestorage.app",
   "messagingSenderId": "57988316448",
   "measurementId": "",
