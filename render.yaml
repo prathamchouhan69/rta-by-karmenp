@@ -83,10 +83,67 @@ services:
         sync: false
       - key: ZOHO_REFRESH_TOKEN
         sync: false
-      # Optional free-tier AI keys (never add paid-only billing keys):
-      - key: GEMINI_API_KEY
+      # Universal Free-Tier AI Multi-Key Pool (Render env-only; comma-separated KEY_1,KEY_2,KEY_3; singular *_API_KEY also supported):
+      # App boots cleanly with ZERO AI keys configured (returns AI_NOT_CONFIGURED until set here).
+      - key: GEMINI_API_KEYS
         sync: false
-      - key: GROQ_API_KEY
+      - key: GROQ_API_KEYS
         sync: false
-      - key: OPENROUTER_API_KEY
+      - key: OPENROUTER_API_KEYS
+        sync: false
+      # OPENROUTER_MODEL is strictly restricted to :free zero-cost models (defaults to meta-llama/llama-3.3-70b-instruct:free).
+      - key: OMNIROUTE_BASE_URL
+        sync: false
+      - key: OMNIROUTE_API_KEYS
+        sync: false
+      - key: OMNIROUTE_MODEL
+        sync: false
+      - key: OMNIROUTE_PROTOCOL
+        sync: false
+      - key: CEREBRAS_API_KEYS
+        sync: false
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKENS
+        sync: false
+      - key: SAMBANOVA_API_KEYS
+        sync: false
+      - key: COHERE_API_KEYS
+        sync: false
+      - key: NVIDIA_NIM_API_KEYS
+        sync: false
+      # Custom Free Agent Bridge Slots (OpenCode, Kilo Code, Cline/Roo-compatible, HTTPS required):
+      - key: AI_AGENT_SLOT_1_BASE_URL
+        sync: false
+      - key: AI_AGENT_SLOT_1_API_KEYS
+        sync: false
+      - key: AI_AGENT_SLOT_1_MODEL
+        sync: false
+      - key: AI_AGENT_SLOT_1_NAME
+        sync: false
+      - key: AI_AGENT_SLOT_2_BASE_URL
+        sync: false
+      - key: AI_AGENT_SLOT_2_API_KEYS
+        sync: false
+      - key: AI_AGENT_SLOT_2_MODEL
+        sync: false
+      - key: AI_AGENT_SLOT_2_NAME
+        sync: false
+      - key: AI_AGENT_SLOT_3_BASE_URL
+        sync: false
+      - key: AI_AGENT_SLOT_3_API_KEYS
+        sync: false
+      - key: AI_AGENT_SLOT_3_MODEL
+        sync: false
+      - key: AI_AGENT_SLOT_3_NAME
+        sync: false
+      - key: AI_AGENT_SLOT_4_BASE_URL
+        sync: false
+      - key: AI_AGENT_SLOT_4_API_KEYS
+        sync: false
+      - key: AI_AGENT_SLOT_4_MODEL
+        sync: false
+      - key: AI_AGENT_SLOT_4_NAME
+        sync: false
+      - key: AI_PROVIDER_4_API_KEYS
         sync: false

@@ -547,6 +547,59 @@ export const aiUsageLogs = pgTable(
   (table) => [index('idx_ai_usage_logs_ws_created').on(table.workspaceId, table.createdAt)],
 );
 
+export const aiProviderQuotas = pgTable(
+  'ai_provider_quotas',
+  {
+    id: serial('id').primaryKey(),
+    workspaceId: integer('workspace_id')
+      .references(() => businessWorkspaces.id, { onDelete: 'cascade' })
+      .notNull(),
+    provider: text('provider').notNull(), // gemini | groq | openrouter | omniroute | cerebras | cloudflare | sambanova | cohere | nvidia_nim | agent_slot_1..4
+    slotId: text('slot_id').default('slot_1').notNull(), // slot_1, slot_2, ... (never raw API key)
+    keyFingerprint: text('key_fingerprint').default('unconfigured').notNull(), // masked non-reversible label only
+    providerCategory: text('provider_category').default('free_forever').notNull(), // free_forever | free_trial | gateway_router | agent_bridge
+    supportsCommercialUse: boolean('supports_commercial_use').default(true).notNull(),
+    dataTrainingWarning: boolean('data_training_warning').default(false).notNull(),
+    devPrototypeOnly: boolean('dev_prototype_only').default(false).notNull(),
+    requestsUsedDaily: integer('requests_used_daily').default(0).notNull(),
+    requestsLimitDaily: integer('requests_limit_daily').default(50).notNull(),
+    dailyResetAt: timestamp('daily_reset_at').notNull(),
+    requestsUsedWeekly: integer('requests_used_weekly').default(0).notNull(),
+    requestsLimitWeekly: integer('requests_limit_weekly').default(350).notNull(),
+    weeklyResetAt: timestamp('weekly_reset_at').notNull(),
+    requestsUsedMonthly: integer('requests_used_monthly').default(0).notNull(),
+    requestsLimitMonthly: integer('requests_limit_monthly').default(1000).notNull(),
+    monthlyResetAt: timestamp('monthly_reset_at').notNull(),
+    tokensUsedDaily: integer('tokens_used_daily').default(0).notNull(),
+    tokensLimitDaily: integer('tokens_limit_daily').default(100000).notNull(),
+    cooldownUntil: timestamp('cooldown_until'),
+    disabledReason: text('disabled_reason'), // e.g., INVALID_KEY on 401/403
+    status: text('status').default('ok').notNull(), // ok | cooldown | exhausted | disabled | uncertain
+    lastError: text('last_error'),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_ai_provider_quotas_ws_prov_slot').on(
+      table.workspaceId,
+      table.provider,
+      table.slotId,
+    ),
+    index('idx_ai_provider_quotas_ws_cat').on(table.workspaceId, table.providerCategory),
+    check('chk_ai_provider_quotas_req_daily_nonneg', sql`${table.requestsUsedDaily} >= 0`),
+    check('chk_ai_provider_quotas_req_weekly_nonneg', sql`${table.requestsUsedWeekly} >= 0`),
+    check('chk_ai_provider_quotas_req_monthly_nonneg', sql`${table.requestsUsedMonthly} >= 0`),
+    check('chk_ai_provider_quotas_tok_daily_nonneg', sql`${table.tokensUsedDaily} >= 0`),
+    check(
+      'chk_ai_provider_quotas_category',
+      sql`${table.providerCategory} IN ('free_forever', 'free_trial', 'gateway_router', 'agent_bridge')`,
+    ),
+    check(
+      'chk_ai_provider_quotas_status',
+      sql`${table.status} IN ('ok', 'cooldown', 'exhausted', 'disabled', 'uncertain')`,
+    ),
+  ],
+);
+
 // ---------------------------------------------------------------------------
 // Drizzle Relations (Existing + Additive Business OS)
 // ---------------------------------------------------------------------------

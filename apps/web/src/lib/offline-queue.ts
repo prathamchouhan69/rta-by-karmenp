@@ -297,12 +297,21 @@ export async function flushOfflineQueue(
     }
 
     if (response.status >= 400 && response.status < 500) {
+      const isConflict = response.status === 409;
       await storage.putQueue({
         ...item,
         status: 'error_4xx',
         attempts: item.attempts + 1,
-        lastError: response.errorMessage || `Zoho rejected request (${response.status})`,
-        lastHint: response.errorHint || 'Edit and resubmit this draft or discard it.',
+        lastError:
+          response.errorMessage ||
+          (isConflict
+            ? 'Server version changed (409 Conflict).'
+            : `Request rejected (${response.status})`),
+        lastHint:
+          response.errorHint ||
+          (isConflict
+            ? 'Server version changed — review and reconcile your draft before resending.'
+            : 'Edit and resubmit this draft or discard it.'),
       });
       failed4xx += 1;
       continue;

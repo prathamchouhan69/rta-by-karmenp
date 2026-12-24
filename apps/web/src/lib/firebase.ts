@@ -54,18 +54,48 @@ export const OAUTH_CLIENT_ID = firebaseConfig.oAuthClientId;
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const FIRESTORE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
 
-// Validate Firestore connection on initial boot
-async function testConnection() {
+let firestoreProbeStarted = false;
+let firestoreAvailable: boolean | null = null;
+
+export function isFirestoreMissingOrDeniedError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const code = 'code' in error ? String((error as { code?: unknown }).code ?? '') : '';
+  const msg = error instanceof Error ? error.message : String(error);
+  return (
+    code === 'not-found' ||
+    code === 'permission-denied' ||
+    code === 'unavailable' ||
+    /database\s+['"]?\(default\)['"]?\s+not\s+found|does not exist|the client is offline/i.test(msg)
+  );
+}
+
+export function getFirestoreAvailability(): boolean | null {
+  return firestoreAvailable;
+}
+
+// Validate Firestore connection only after a user signs in so the anonymous login
+// screen never emits noisy "(default) not found" warnings before database creation.
+async function testConnectionOnce(): Promise<void> {
+  if (firestoreProbeStarted) return;
+  firestoreProbeStarted = true;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
+    firestoreAvailable = true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    if (isFirestoreMissingOrDeniedError(error)) {
+      firestoreAvailable = false;
+      return;
     }
+    firestoreAvailable = false;
   }
 }
+
 if (typeof window !== 'undefined') {
-  void testConnection();
+  const unsubscribeProbe = onAuthStateChanged(auth, (user) => {
+    if (!user) return;
+    unsubscribeProbe();
+    void testConnectionOnce();
+  });
 }
 
 function emitGoogleAuthChange() {

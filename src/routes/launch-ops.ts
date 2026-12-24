@@ -1,9 +1,10 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import { Router, type Request, type Response } from 'express';
+import express, { Router, type Request, type Response } from 'express';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, isPostgresConfigured } from '../db/index.ts';
 import {
+  aiProviderQuotas,
   aiUsageLogs,
   businessAuditLogs,
   businessWorkspaces,
@@ -41,6 +42,14 @@ import {
 } from '../lib/backup-engine.ts';
 import { getPublicRoutingSnapshot } from '../lib/ai-router.ts';
 import { shouldAllowAccountRotation } from '../lib/ai-privacy-guard.ts';
+import {
+  createInMemoryQuotaStore,
+  getFourAgentStatusSnapshot,
+  runFourAgentAdvisoryCompletion,
+  type AiProviderCategory,
+  type FourAgentQuotaStatus,
+  type QuotaStoreAdapter,
+} from '../lib/four-agent-router.ts';
 import { getPoolSafe } from './launch-ops-pool.ts';
 
 const APPROVAL_ACTION_TYPES = [
@@ -314,6 +323,8 @@ export const MODULE_COVERAGE_MATRIX = [
 
 export function createLaunchOpsRouter(): Router {
   const router = Router();
+  // 16mb accommodates up to 10MB binary files encoded as base64 (~13.4MB JSON body)
+  router.use(express.json({ limit: '16mb' }));
 
   // 1. Storage & free-tier quota status
   router.get('/storage/quota', async (req: Request, res: Response) => {
@@ -574,8 +585,23 @@ export function createLaunchOpsRouter(): Router {
         approvedAt: new Date(),
         updatedAt: new Date(),
       })
-      .where(and(eq(karmApprovalRequests.id, id), eq(karmApprovalRequests.status, 'pending')))
+      .where(
+        and(
+          eq(karmApprovalRequests.id, id),
+          eq(karmApprovalRequests.workspaceId, auth.workspaceId),
+          eq(karmApprovalRequests.status, 'pending'),
+        ),
+      )
       .returning();
+
+    if (!updated) {
+      res.status(409).json({
+        ok: false,
+        code: 'APPROVAL_CONFLICT',
+        error: 'Approval request was already decided by another request.',
+      });
+      return;
+    }
 
     await writeAudit({
       workspaceId: auth.workspaceId,
@@ -633,8 +659,23 @@ export function createLaunchOpsRouter(): Router {
         rejectedReason: parsed.data.reason,
         updatedAt: new Date(),
       })
-      .where(and(eq(karmApprovalRequests.id, id), eq(karmApprovalRequests.status, 'pending')))
+      .where(
+        and(
+          eq(karmApprovalRequests.id, id),
+          eq(karmApprovalRequests.workspaceId, auth.workspaceId),
+          eq(karmApprovalRequests.status, 'pending'),
+        ),
+      )
       .returning();
+
+    if (!updated) {
+      res.status(409).json({
+        ok: false,
+        code: 'APPROVAL_CONFLICT',
+        error: 'Approval request was already decided by another request.',
+      });
+      return;
+    }
 
     await writeAudit({
       workspaceId: auth.workspaceId,
@@ -1219,7 +1260,195 @@ export function createLaunchOpsRouter(): Router {
     res.status(outcome.ok ? 200 : 500).json(outcome);
   });
 
-  // 6. AI policy & safe usage metadata (no prompts, no secrets)
+  // 6. AI policy, 4-agent free-tier router & safe usage metadata (no prompts, no secrets)
+  const fallbackQuotaStore = createInMemoryQuotaStore();
+
+  const advisoryPromptSchema = z.object({
+    prompt: z.string().min(1).max(8000),
+    systemPrompt: z.string().max(1500).optional(),
+    maxTokens: z.number().int().min(64).max(2048).optional(),
+  });
+
+  function createQuotaStoreForWorkspace(workspaceId: number | null): QuotaStoreAdapter {
+    if (!isPostgresConfigured() || workspaceId === null) {
+      return fallbackQuotaStore;
+    }
+    return {
+      persisted: true,
+      async loadSlot(provider, slotId) {
+        try {
+          const [row] = await db
+            .select()
+            .from(aiProviderQuotas)
+            .where(
+              and(
+                eq(aiProviderQuotas.workspaceId, workspaceId),
+                eq(aiProviderQuotas.provider, provider),
+                eq(aiProviderQuotas.slotId, slotId),
+              ),
+            )
+            .limit(1);
+          if (!row) return null;
+          return {
+            provider,
+            slotId: row.slotId,
+            keyFingerprint: row.keyFingerprint,
+            providerCategory: row.providerCategory as AiProviderCategory,
+            supportsCommercialUse: row.supportsCommercialUse,
+            dataTrainingWarning: row.dataTrainingWarning,
+            devPrototypeOnly: row.devPrototypeOnly,
+            requestsUsedDaily: row.requestsUsedDaily,
+            requestsLimitDaily: row.requestsLimitDaily,
+            dailyResetAt: row.dailyResetAt.toISOString(),
+            requestsUsedWeekly: row.requestsUsedWeekly,
+            requestsLimitWeekly: row.requestsLimitWeekly,
+            weeklyResetAt: row.weeklyResetAt.toISOString(),
+            requestsUsedMonthly: row.requestsUsedMonthly,
+            requestsLimitMonthly: row.requestsLimitMonthly,
+            monthlyResetAt: row.monthlyResetAt.toISOString(),
+            tokensUsedDaily: row.tokensUsedDaily,
+            tokensLimitDaily: row.tokensLimitDaily,
+            cooldownUntil: row.cooldownUntil ? row.cooldownUntil.toISOString() : null,
+            disabledReason: row.disabledReason ?? null,
+            status: row.status as FourAgentQuotaStatus,
+            lastError: row.lastError ?? null,
+          };
+        } catch {
+          return fallbackQuotaStore.loadSlot(provider, slotId);
+        }
+      },
+      async saveSlot(record) {
+        try {
+          await db
+            .insert(aiProviderQuotas)
+            .values({
+              workspaceId,
+              provider: record.provider,
+              slotId: record.slotId,
+              keyFingerprint: record.keyFingerprint,
+              providerCategory: record.providerCategory,
+              supportsCommercialUse: record.supportsCommercialUse,
+              dataTrainingWarning: record.dataTrainingWarning,
+              devPrototypeOnly: record.devPrototypeOnly,
+              requestsUsedDaily: record.requestsUsedDaily,
+              requestsLimitDaily: record.requestsLimitDaily,
+              dailyResetAt: new Date(record.dailyResetAt),
+              requestsUsedWeekly: record.requestsUsedWeekly,
+              requestsLimitWeekly: record.requestsLimitWeekly,
+              weeklyResetAt: new Date(record.weeklyResetAt),
+              requestsUsedMonthly: record.requestsUsedMonthly,
+              requestsLimitMonthly: record.requestsLimitMonthly,
+              monthlyResetAt: new Date(record.monthlyResetAt),
+              tokensUsedDaily: record.tokensUsedDaily,
+              tokensLimitDaily: record.tokensLimitDaily,
+              cooldownUntil: record.cooldownUntil ? new Date(record.cooldownUntil) : null,
+              disabledReason: record.disabledReason,
+              status: record.status,
+              lastError: record.lastError,
+              updatedAt: new Date(),
+            })
+            .onConflictDoUpdate({
+              target: [
+                aiProviderQuotas.workspaceId,
+                aiProviderQuotas.provider,
+                aiProviderQuotas.slotId,
+              ],
+              set: {
+                keyFingerprint: record.keyFingerprint,
+                providerCategory: record.providerCategory,
+                supportsCommercialUse: record.supportsCommercialUse,
+                dataTrainingWarning: record.dataTrainingWarning,
+                devPrototypeOnly: record.devPrototypeOnly,
+                requestsUsedDaily: record.requestsUsedDaily,
+                requestsLimitDaily: record.requestsLimitDaily,
+                dailyResetAt: new Date(record.dailyResetAt),
+                requestsUsedWeekly: record.requestsUsedWeekly,
+                requestsLimitWeekly: record.requestsLimitWeekly,
+                weeklyResetAt: new Date(record.weeklyResetAt),
+                requestsUsedMonthly: record.requestsUsedMonthly,
+                requestsLimitMonthly: record.requestsLimitMonthly,
+                monthlyResetAt: new Date(record.monthlyResetAt),
+                tokensUsedDaily: record.tokensUsedDaily,
+                tokensLimitDaily: record.tokensLimitDaily,
+                cooldownUntil: record.cooldownUntil ? new Date(record.cooldownUntil) : null,
+                disabledReason: record.disabledReason,
+                status: record.status,
+                lastError: record.lastError,
+                updatedAt: new Date(),
+              },
+            });
+        } catch {
+          await fallbackQuotaStore.saveSlot(record);
+        }
+      },
+      async logUsage(entry) {
+        try {
+          await db.insert(aiUsageLogs).values({
+            workspaceId,
+            provider: entry.provider,
+            model: entry.model,
+            costTier: entry.costTier,
+            latencyMs: entry.latencyMs,
+            redactionCount: entry.redactionCount,
+            promptLength: entry.promptLength,
+            succeeded: entry.succeeded,
+          });
+        } catch {
+          /* non-fatal if migration pending */
+        }
+      },
+    };
+  }
+
+  router.get('/ai/agents/status', async (req: Request, res: Response) => {
+    const auth = await resolveVerifiedActor(req);
+    if (!auth.ok) {
+      res.status(auth.status).json({ ok: false, code: auth.code, error: auth.error });
+      return;
+    }
+    const quotaStore = createQuotaStoreForWorkspace(auth.workspaceId);
+    const snapshot = await getFourAgentStatusSnapshot({ quotaStore });
+    res.json({
+      ok: true,
+      advisoryOnly: true,
+      envOnlyKeys: true,
+      freeOnlyMode: process.env.AI_FREE_ONLY !== 'false',
+      keyRotationAllowed: shouldAllowAccountRotation(),
+      ...snapshot,
+    });
+  });
+
+  router.post('/ai/agents/advisory', async (req: Request, res: Response) => {
+    const auth = await resolveVerifiedActor(req);
+    if (!auth.ok) {
+      res.status(auth.status).json({ ok: false, code: auth.code, error: auth.error });
+      return;
+    }
+    const parsed = advisoryPromptSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, code: 'INVALID_PROMPT', error: 'Provide a prompt between 1 and 8000 characters.' });
+      return;
+    }
+    const quotaStore = createQuotaStoreForWorkspace(auth.workspaceId);
+    const result = await runFourAgentAdvisoryCompletion({
+      prompt: parsed.data.prompt,
+      systemPrompt: parsed.data.systemPrompt,
+      maxTokens: parsed.data.maxTokens,
+      quotaStore,
+    });
+    if (!result.ok) {
+      const status =
+        result.code === 'AI_NOT_CONFIGURED'
+          ? 503
+          : result.paused
+            ? 429
+            : 400;
+      res.status(status).json(result);
+      return;
+    }
+    res.json(result);
+  });
+
   router.get('/ai/policy', async (req: Request, res: Response) => {
     const auth = await resolveVerifiedActor(req);
     if (!auth.ok) {
@@ -1227,6 +1456,9 @@ export function createLaunchOpsRouter(): Router {
       return;
     }
     const routing = getPublicRoutingSnapshot();
+    const fourAgents = await getFourAgentStatusSnapshot({
+      quotaStore: createQuotaStoreForWorkspace(auth.workspaceId),
+    });
     let recentUsage: Array<Record<string, unknown>> = [];
     if (isPostgresConfigured() && auth.workspaceId !== null) {
       recentUsage = (await db
@@ -1254,7 +1486,10 @@ export function createLaunchOpsRouter(): Router {
       paidProvidersBlocked: true,
       promptRedactionActive: true,
       auditRetentionPolicy: 'indefinite',
-      freeQuotaGuaranteeNote: 'Provider free quotas can change at any time; AI pauses when free allowances are exhausted or uncertain. Cross-provider failover is allowed without account rotation.',
+      freeQuotaGuaranteeNote: 'Provider free quotas can change at any time; AI pauses with the earliest reset timestamp when free allowances are exhausted or uncertain. Cross-provider failover prefers free_forever and OmniRoute before free_trial caps, with zero paid fallback or account rotation.',
+      fourAgentRouter: fourAgents,
+      providerRegistry: fourAgents.agents,
+      excludedDiscontinuedProviders: fourAgents.excludedDiscontinuedProviders,
       eligibleConfiguredProviders: routing.providers
         .filter((p) => p.configured && p.costTier !== 'paid')
         .map((p) => ({

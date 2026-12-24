@@ -900,6 +900,30 @@ async function main() {
     return gatewayHandler(req, res);
   });
   app.get('/readyz', gatewayHandler);
+  app.use((err: { type?: string; status?: number; statusCode?: number; message?: string }, req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    if (err?.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+      res.status(400).json({ ok: false, code: 'INVALID_JSON', error: 'Invalid JSON request body.' });
+      return;
+    }
+    if (err?.type === 'entity.too.large' || err?.status === 413 || err?.statusCode === 413) {
+      res.status(413).json({ ok: false, code: 'PAYLOAD_TOO_LARGE', error: 'Request payload exceeds allowed limit.' });
+      return;
+    }
+    if (req.path.startsWith('/api') || req.path.startsWith('/v1') || req.path.startsWith('/flux')) {
+      logStructured('error', 'api_unhandled_error', {
+        path: req.path,
+        method: req.method,
+        message: err?.message ?? 'unknown',
+      });
+      res.status(500).json({ ok: false, code: 'INTERNAL_ERROR', error: 'Unexpected server error.' });
+      return;
+    }
+    next(err);
+  });
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (frontendMiddleware) {
       frontendMiddleware(req, res, next);

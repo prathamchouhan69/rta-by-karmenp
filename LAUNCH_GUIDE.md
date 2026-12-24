@@ -47,11 +47,26 @@ Enter these privately in **Render Dashboard → Environment** (or your local `.e
 - `KARM_API_URL` — Final Render HTTPS URL (`https://<service>.onrender.com`)
 - `BACKUP_CRON_SECRET` — Same value configured in Render
 
-### Optional Free-Tier AI Keys (Strict `$0` Policy)
-- `AI_FREE_ONLY` — `true` (blocks all `paid` providers)
-- `AI_ALLOW_TRIAL_CREDITS` — `false` (set `true` only if you want to spend existing free credits)
-- `AI_ALLOW_KEY_ROTATION` — `false` (prevents multi-account quota evasion; cross-provider free failover stays active)
-- Optional keys: `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, etc. (see `.env.example`)
+### Optional Universal Free-Tier AI Multi-Key Pool (Render Env-Only, Strict `$0`, Advisory-Only)
+All API keys are read exclusively from Render environment variables (never stored in code, Git, logs, or PostgreSQL — DB tracks only non-reversible SHA-256 fingerprints like `gemini#slot_1:9a3f1c2e`). The app **boots cleanly with zero AI keys set** and returns `AI_NOT_CONFIGURED` until keys are configured in Render.
+
+Every provider accepts **either a single key (`*_API_KEY`) OR a comma-separated pool (`*_API_KEYS=KEY_1,KEY_2,KEY_3`)** — trimmed, empty entries ignored, deduplicated:
+- On `429` / `402` / quota error / timeout, **only that key** enters cooldown (respecting `Retry-After`) and the router retries the next healthy key in the same provider pool.
+- On `401` / `403`, **only that key** is marked `disabled` (`INVALID_KEY`).
+- Only when all keys of a provider are exhausted/cooling/disabled does routing move to the next provider (`free_forever` → `gateway_router` → `agent_bridge` → `free_trial`).
+- When all keys across all providers are unavailable, the router returns `AI_PAUSED_FREE_QUOTA` with `earliestResetAt` — zero paid fallback.
+
+1. **Google Gemini API** (`free_forever`, `dataTrainingWarning: true`): `GEMINI_API_KEYS=KEY_1,KEY_2,KEY_3` (fallback `GEMINI_API_KEY`; image/paid-only models blocked).
+2. **Groq** (`free_forever`): `GROQ_API_KEYS=KEY_1,KEY_2` (fallback `GROQ_API_KEY`; default `openai/gpt-oss-120b`).
+3. **OpenRouter** (`free_forever`): `OPENROUTER_API_KEYS=KEY_1,KEY_2` (fallback `OPENROUTER_API_KEY`; strictly `:free` models only).
+4. **OmniRoute** (`gateway_router`): `OMNIROUTE_BASE_URL`, `OMNIROUTE_API_KEYS` (fallback `OMNIROUTE_API_KEY`), `OMNIROUTE_MODEL`, optional `OMNIROUTE_PROTOCOL=openai|anthropic`.
+5. **Cerebras** (`free_trial`): `CEREBRAS_API_KEYS` (fallback `CEREBRAS_API_KEY`).
+6. **Cloudflare Workers AI** (`free_forever`): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKENS` (fallback `CLOUDFLARE_API_TOKEN`; 10,000 Neurons/day per token).
+7. **SambaNova Cloud** (`free_forever`): `SAMBANOVA_API_KEYS` (fallback `SAMBANOVA_API_KEY`).
+8. **Cohere Trial** (`free_trial`, `dataTrainingWarning: true`): `COHERE_API_KEYS` (fallback `COHERE_API_KEY`; hard-capped at 1,000 calls/month per key).
+9. **NVIDIA NIM** (`free_trial`, `devPrototypeOnly: true`): `NVIDIA_NIM_API_KEYS` (fallback `NVIDIA_NIM_API_KEY`).
+10. **Custom Free Agent Bridge Slots (`agent_bridge`)**: `AI_AGENT_SLOT_{1..4}_BASE_URL`, `AI_AGENT_SLOT_{1..4}_API_KEYS` (fallback `*_API_KEY`), `AI_AGENT_SLOT_{1..4}_MODEL`, optional `AI_AGENT_SLOT_{1..4}_NAME` & `*_PROTOCOL=openai|anthropic` (slot 4 also falls back to `AI_PROVIDER_4_API_KEYS` / `AI_PROVIDER_4_API_KEY`).
+- **Intentionally excluded (discontinued/billing-gated free tiers):** GitHub Models free API tier, Mistral API free tier without billing, and Chutes free tier.
 
 ### Free-Tier Database Guard
 - `NEON_STORAGE_LIMIT_MB` — `512`
@@ -146,7 +161,7 @@ The session does not have access to inspect your live Zoho token scopes. Before 
 ## 7. Account-Level Pre-Launch Checks (Owner Action Required)
 
 1. **Firebase Console (`rta-by-karm-69`):** Confirm Google Sign-In is enabled (plus Email/Password if desired for mobile), add your final Render subdomain and AI Studio domains to **Authorized domains**, and ensure Firestore database `(default)` exists with `/firestore.rules` published. Both backend (`FIREBASE_PROJECT_ID`) and client (`VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_FIRESTORE_DATABASE_ID`) default to `rta-by-karm-69` / `(default)`. No service-account private key is needed for token verification.
-2. **Neon Free PostgreSQL:** Confirm plan stays on Free (no auto-upgrade), back up the existing DB before touching the legacy `workspace_members` row (`prafulrane333@gmail.com`), and run the Drizzle schema migration to create missing `*_paise` columns, `chk_*` constraints, `karm_approval_requests`, `karm_files`, `karm_backup_status`, and `ai_usage_logs`.
+2. **Neon Free PostgreSQL:** Confirm plan stays on Free (no auto-upgrade), back up the existing DB before touching the legacy `workspace_members` row (`prafulrane333@gmail.com`), and run the Drizzle schema migration to create missing `*_paise` columns, `chk_*` constraints, `karm_approval_requests`, `karm_files`, `karm_backup_status`, `ai_usage_logs`, and `ai_provider_quotas`.
 3. **Zoho Books:** Verify OAuth write scopes before changing `ZOHO_WRITE_ENABLED=false` to `true`. Confirm you want live writes enabled after staging tests.
 4. **Google Workspace Drive:** Create a private Drive folder (no public link sharing), configure OAuth refresh token credentials in Render, and test a real encrypted backup + restore drill.
 5. **Render & GitHub Actions:** Connect the repo, deploy via `render.yaml` (`Dockerfile.production`), enter all `sync: false` secrets in Render, and add `KARM_API_URL` + `BACKUP_CRON_SECRET` to GitHub Actions Secrets.

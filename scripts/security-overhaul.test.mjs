@@ -43,7 +43,7 @@ test('integer-paise validation: exact conversions and strict rejection of bad fl
 
 test('3-tier RBAC: canonical normalization, hierarchy, email-spoof defense, and staff task scoping', () => {
   assert.equal(normalizeMemberRole('owner'), 'owner');
-  assert.equal(normalizeMemberRole('admin'), 'owner');
+  assert.equal(normalizeMemberRole('admin'), 'manager');
   assert.equal(normalizeMemberRole('manager'), 'manager');
   assert.equal(normalizeMemberRole('accountant'), 'manager');
   assert.equal(normalizeMemberRole('finance'), 'manager');
