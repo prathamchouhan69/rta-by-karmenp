@@ -77,7 +77,7 @@ export function loadConfig(env = process.env) {
       accountsBase: env.ZOHO_ACCOUNTS_BASE || `https://accounts.zoho.${dc}`,
       apiBase: env.ZOHO_API_BASE || `https://www.zohoapis.${dc}/books/v3`,
       read: Object.freeze(creds('READ')), readConfigured: !!(env.ZOHO_ORG_ID && complete(creds('READ'))),
-      write: Object.freeze(write), writeEnabled: writeEnabled && complete(write),
+      write: Object.freeze(write), writeEnabled: writeEnabled && Boolean(complete(write)),
     }),
     providers: Object.freeze({
       openrouter: providerEntry(env, 'OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1', 'OPENROUTER_API_KEY'),

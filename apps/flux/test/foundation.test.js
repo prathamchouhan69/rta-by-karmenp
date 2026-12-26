@@ -36,6 +36,11 @@ test('config: writes are off by default and describeConfig never exposes secrets
   assert.equal(c.zoho.apiBase, 'https://www.zohoapis.in/books/v3');
   assert.equal(c.browserAllowedDomains.length, 0);
   assert.equal(describeConfig(c).browserRead, false);
+  const cw = loadConfig({ ...env, ZOHO_ORG_ID: '1', ZOHO_WRITE_ENABLED: 'true', ZOHO_WRITE_CLIENT_ID: 'cid', ZOHO_WRITE_CLIENT_SECRET: 'write-secret-value', ZOHO_WRITE_REFRESH_TOKEN: 'write-refresh-value' });
+  assert.equal(cw.zoho.writeEnabled, true);
+  const dw = JSON.stringify(describeConfig(cw));
+  assert.equal(describeConfig(cw).zohoWrite, true);
+  assert.ok(!dw.includes('write-secret-value') && !dw.includes('write-refresh-value'));
 });
 test('browser host allowlist accepts exact public hosts and rejects wildcards, IPs, ports and local names', () => {
   const c = loadConfig({ ...env, FLUX_BROWSER_ALLOWED_DOMAINS: 'www.gst.gov.in,cbic-gst.gov.in,www.gst.gov.in' });
