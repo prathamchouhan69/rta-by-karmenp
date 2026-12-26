@@ -94,6 +94,7 @@ interface ProviderGuideSpec {
   category: string;
   consoleUrl: string;
   requiredFields: string[];
+  prefixes: string[];
   freeTierNote: string;
   defaultBilling: 'free' | 'billing_enabled' | 'unknown';
 }
@@ -242,7 +243,7 @@ export const SecretsVaultControlPanel: React.FC<{
     setFormValue(val);
     const t = val.trim();
     const matched = guides
-      .flatMap((g) => (g.id === 'openrouter' ? [{ p: 'sk-or-', g }] : g.id === 'anthropic' ? [{ p: 'sk-ant-', g }] : g.id === 'groq' ? [{ p: 'gsk_', g }] : g.id === 'openai' ? [{ p: 'sk-proj-', g }, { p: 'sk-', g }] : g.id === 'gemini' ? [{ p: 'AIza', g }] : g.id === 'webhook_signing' ? [{ p: 'whsec_', g }] : []))
+      .flatMap((g) => g.prefixes.map((p) => ({ p, g })))
       .sort((a, b) => b.p.length - a.p.length)
       .find((item) => t.startsWith(item.p));
     setDetectedProvider(matched ? matched.g.name : null);
@@ -525,7 +526,7 @@ export const SecretsVaultControlPanel: React.FC<{
         <SectionHead
           eyebrow="Envelope-Encrypted Vault · Write-Only"
           title="Keys & Secrets Control Center"
-          subtitle="AES-256-GCM per-version data keys wrapped by a versioned master key. Full values are never returned, stored in browser storage, or logged."
+          subtitle="AES-256-GCM per-version encryption. Add each provider key as its own entry; Flux rotates across active keys and providers. Values are never returned, stored in browser storage, or logged."
           action={
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" onClick={() => void ensureReauth()}>

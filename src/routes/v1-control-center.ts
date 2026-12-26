@@ -25,6 +25,7 @@ import {
 } from '../lib/reliability-engine.ts';
 import { getLiveEventBus } from '../lib/live-event-bus.ts';
 import { requireRole, type RbacRequest } from '../middleware/rbac.ts';
+import { probeStoredAiCredential } from '../lib/ai-router.ts';
 
 const SECRET_CATEGORIES: [SecretCategory, ...SecretCategory[]] = [
   'database',
@@ -392,28 +393,21 @@ export function createV1ControlCenterRouter(): express.Router {
         id,
         { purpose: 'connection-test', allowCanary: false },
         async (plaintext) => {
-          // Safe zero-cost auth check: verify format + live ping only for supported providers
-          if (meta.provider === 'groq' && plaintext.startsWith('gsk_')) {
-            const r = await fetch('https://api.groq.com/openai/v1/models', {
-              headers: { Authorization: `Bearer ${plaintext}` },
-              signal: AbortSignal.timeout(5000),
-            }).catch(() => null);
-            if (!r) return { ok: false, message: 'Provider endpoint unreachable.' };
-            return { ok: r.ok, message: r.ok ? `Verified live (HTTP ${r.status}, zero-cost models read).` : `Rejected (HTTP ${r.status}).` };
-          }
-          if (meta.provider === 'openrouter' && plaintext.startsWith('sk-or-')) {
-            const r = await fetch('https://openrouter.ai/api/v1/key', {
-              headers: { Authorization: `Bearer ${plaintext}` },
-              signal: AbortSignal.timeout(5000),
-            }).catch(() => null);
-            if (!r) return { ok: false, message: 'OpenRouter unreachable.' };
-            return { ok: r.ok, message: r.ok ? `Verified live (HTTP ${r.status}, free key info check).` : `Rejected (HTTP ${r.status}).` };
+          if (meta.category === 'ai_models') {
+            const probe = await probeStoredAiCredential(meta.provider, plaintext);
+            if (probe) return { ok: probe.status === 'ok', message: probe.message, ...probe };
           }
           return { ok: plaintext.length >= 12, message: 'Vault decryption & format integrity verified.' };
         },
       );
       const updated = vault.recordTestResult(id, result.ok, result.message);
-      res.json({ ok: true, testOk: result.ok, message: result.message, secret: updated });
+      res.json({
+        ok: true,
+        testOk: result.ok,
+        message: result.message,
+        ...(result.status ? { status: result.status, httpStatus: result.httpStatus, latencyMs: result.latencyMs } : {}),
+        secret: updated,
+      });
     } catch (err) {
       handleError(res, err);
     }

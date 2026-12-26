@@ -1588,6 +1588,7 @@ async function probeKeyAgainstSpec(
   s: AiProviderSpec,
   apiKey: string,
   maxCooldownMs: number,
+  fetchFn: typeof fetch = fetch,
 ): Promise<{
   status: AiProviderProbeResult['status'];
   httpStatus: number;
@@ -1596,7 +1597,7 @@ async function probeKeyAgainstSpec(
 }> {
   const t0 = Date.now();
   try {
-    const response = await fetch(s.probeUrl, {
+    const response = await fetchFn(s.probeUrl, {
       method: 'GET',
       headers: s.probeHeaders(apiKey),
       signal: AbortSignal.timeout(5000),
@@ -1614,6 +1615,28 @@ async function probeKeyAgainstSpec(
   } catch {
     return { status: 'unreachable', httpStatus: 0, latencyMs: Date.now() - t0, retryAfterMs: null };
   }
+}
+
+/** Verify one vault-held provider credential without returning or logging its value. */
+export async function probeStoredAiCredential(providerId: string, apiKey: string, fetchFn: typeof fetch = fetch): Promise<{
+  status: AiProviderProbeResult['status'];
+  httpStatus: number;
+  latencyMs: number;
+  message: string;
+} | null> {
+  const spec = AI_PROVIDER_SPECS.find((provider) => provider.id === providerId);
+  if (!spec) return null;
+  const result = await probeKeyAgainstSpec(spec, apiKey, loadAiRoutingConfig().maxCooldownSec * 1000, fetchFn);
+  const message = result.status === 'ok'
+    ? `Live key responding (${result.latencyMs} ms).`
+    : result.status === 'rejected'
+      ? `Provider rejected this key (HTTP ${result.httpStatus}).`
+      : result.status === 'limited'
+        ? `Key was accepted but is rate-limited or out of credits (HTTP ${result.httpStatus}).`
+        : result.status === 'error'
+          ? `Provider returned HTTP ${result.httpStatus}.`
+          : 'Provider endpoint could not be reached.';
+  return { status: result.status, httpStatus: result.httpStatus, latencyMs: result.latencyMs, message };
 }
 
 export async function probeSingleAiProvider(providerIdOrKey: string): Promise<AiProviderProbeResult | null> {

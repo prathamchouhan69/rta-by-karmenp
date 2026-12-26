@@ -8,6 +8,7 @@ import {
   getProviderKey,
   getProviderKeys,
   isPlaceholderEnvValue,
+  probeStoredAiCredential,
   rankProvidersForCall,
   runGeminiWithFailover,
   runUnifiedAiCompletion,
@@ -39,6 +40,21 @@ function withEnv(vars: Record<string, string | undefined>, fn: () => void | Prom
     throw err;
   }
 }
+
+test('vault credential probe verifies configured AI providers without returning the credential', async () => {
+  let requestedUrl = '';
+  const secret = 'synthetic-test-credential-only';
+  const result = await probeStoredAiCredential('groq', secret, (async (input, init) => {
+    requestedUrl = String(input);
+    assert.equal((init?.headers as Record<string, string>).Authorization, `Bearer ${secret}`);
+    return new Response(JSON.stringify({ data: [] }), { status: 200 });
+  }) as typeof fetch);
+  assert.equal(requestedUrl, 'https://api.groq.com/openai/v1/models');
+  assert.equal(result?.status, 'ok');
+  assert.equal(result?.httpStatus, 200);
+  assert.ok(!JSON.stringify(result).includes(secret));
+  assert.equal(await probeStoredAiCredential('unknown-provider', secret), null);
+});
 
 test('rankProvidersForCall respects preferFreeFirst, strict $0 free default, and disabledProviders', () => {
   withEnv(

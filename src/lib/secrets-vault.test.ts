@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   detectProviderFromPrefix,
+  PROVIDER_GUIDES,
   SecretsVault,
   VaultError,
 } from './secrets-vault.ts';
+import { AI_PROVIDER_SPECS } from './ai-router.ts';
 
 function makeVault(now?: () => number) {
   return new SecretsVault({
@@ -13,6 +15,13 @@ function makeVault(now?: () => number) {
     now,
   });
 }
+
+test('in-app Vault provider catalog covers every Flux AI routing provider', () => {
+  const guideIds = new Set(PROVIDER_GUIDES.map((guide) => guide.id));
+  const missing = AI_PROVIDER_SPECS.map((provider) => provider.id).filter((id) => !guideIds.has(id));
+  assert.deepEqual(missing, []);
+  assert.ok(PROVIDER_GUIDES.find((guide) => guide.id === 'nvidia')?.prefixes.includes('nvapi-'));
+});
 
 test('envelope encryption is write-only, rotates KEK without re-entry, and never leaks plaintext', async () => {
   const vault = makeVault();
