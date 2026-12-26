@@ -42,7 +42,7 @@ export interface MobileMoneySnapshot {
   receivablesInr: number;
   payablesInr: number;
   overdueInvoicesInr: number;
-  cashBalanceInr: number;
+  cashBalanceInr: number | null;
   monthlyRevenue: Array<{ label: string; valueInr: number }>;
   agingBuckets: Array<{ label: string; valueInr: number; tone: 'emerald' | 'cyan' | 'amber' | 'rose' }>;
 }
@@ -203,9 +203,9 @@ export interface MobileAppData {
 }
 
 const CONFIGURED_MOBILE_API_URL =
-  typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_URL
+  typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_URL?.trim()
     ? process.env.EXPO_PUBLIC_API_URL.trim().replace(/\/+$/, '')
-    : '';
+    : 'https://karm-os.onrender.com';
 
 export const PRESET_API_URLS = {
   shared: CONFIGURED_MOBILE_API_URL,
@@ -215,132 +215,30 @@ export const PRESET_API_URLS = {
 
 const LEGACY_API_HOST = 'crjfkasmrffqcnjb4jpryw-589181018738';
 
-const DATA_CACHE_KEY = 'karm_mobile_data_v2';
-const QUEUE_KEY = 'karm_mobile_sync_queue_v2';
+const DATA_CACHE_KEY = 'karm_mobile_data_v3';
+const QUEUE_KEY = 'karm_mobile_sync_queue_v3';
 const API_URL_KEY = 'karm_mobile_api_url_v2';
 const THEME_PREF_KEY = 'karm_mobile_theme_pref_v2';
 const AUTH_TOKEN_KEY = 'karm_mobile_auth_token';
 const PIN_HASH_KEY = 'karm_mobile_pin_hash_v1';
 
 export const DEFAULT_MOBILE_DATA: MobileAppData = {
-  businessName: 'Karm Enterprises',
-  operatorName: 'Karmen',
-  monthlyTargetInr: 12_500_000,
-  monthlyActualInr: 8_400_000,
-  deals: [
-    {
-      id: 'deal-dbl-p4',
-      companyName: 'Dilip Buildcon Ltd',
-      title: 'Bhopal Ring Road Package 4 TMT & Precast Supply',
-      stage: 'negotiation',
-      valueInr: 4_800_000,
-      probability: 75,
-      momentum: 'accelerating',
-      nextStep: 'Finalize GST-inclusive landed rate contract by Friday',
-    },
-    {
-      id: 'deal-apex-infra',
-      companyName: 'Apex Infra Projects',
-      title: 'Indore Corridor Structural Steel Lot B',
-      stage: 'proposal',
-      valueInr: 3_200_000,
-      probability: 55,
-      momentum: 'stalling',
-      nextStep: 'Confirm retention clearance before releasing lot B dispatch',
-      riskFlag: 'Overdue accounts desk sign-off',
-    },
-    {
-      id: 'deal-bansal-epc',
-      companyName: 'Bansal Construction Works',
-      title: 'Submersible Pumps & Site Dewatering Fleet',
-      stage: 'qualified',
-      valueInr: 1_950_000,
-      probability: 40,
-      momentum: 'steady',
-      nextStep: 'Share Kirloskar 5HP spec sheet & warranty terms',
-    },
-    {
-      id: 'deal-mp-smart',
-      companyName: 'MP Urban Infra Corp',
-      title: 'Smart Drainage Grating Supply — Zone 3',
-      stage: 'won',
-      valueInr: 2_600_000,
-      probability: 100,
-      momentum: 'accelerating',
-      nextStep: 'Dispatch batch 2 with quality certificates',
-    },
-  ],
-  tasks: [
-    {
-      id: 'task-1',
-      title: 'Share revised landed BOQ with Dilip Buildcon procurement',
-      category: 'proposal',
-      dueHint: 'Today 5 PM',
-      completed: false,
-    },
-    {
-      id: 'task-2',
-      title: 'Follow up with Apex Infra accounts on overdue invoice',
-      category: 'followup',
-      dueHint: 'Tomorrow 10 AM',
-      completed: false,
-    },
-    {
-      id: 'task-3',
-      title: 'Verify GST e-way bills for Bhopal Ring Road dispatch',
-      category: 'decision',
-      dueHint: 'Completed',
-      completed: true,
-    },
-  ],
-  channels: [
-    { channel: 'Email', sent: 42, replies: 11, meetings: 5 },
-    { channel: 'Phone', sent: 28, replies: 14, meetings: 7 },
-    { channel: 'LinkedIn', sent: 30, replies: 6, meetings: 2 },
-    { channel: 'Referral', sent: 12, replies: 8, meetings: 5 },
-  ],
+  businessName: 'Workspace',
+  operatorName: 'Team member',
+  monthlyTargetInr: 0,
+  monthlyActualInr: 0,
+  deals: [],
+  tasks: [],
+  channels: [],
   money: {
-    receivablesInr: 4_620_000,
-    payablesInr: 1_890_000,
-    overdueInvoicesInr: 1_140_000,
-    cashBalanceInr: 6_380_000,
-    monthlyRevenue: [
-      { label: 'Jul', valueInr: 6_200_000 },
-      { label: 'Aug', valueInr: 7_150_000 },
-      { label: 'Sep', valueInr: 6_840_000 },
-      { label: 'Oct', valueInr: 7_920_000 },
-      { label: 'Nov', valueInr: 8_400_000 },
-      { label: 'Dec', valueInr: 9_100_000 },
-    ],
-    agingBuckets: [
-      { label: 'Current', valueInr: 2_380_000, tone: 'emerald' },
-      { label: '1–30d', valueInr: 1_100_000, tone: 'cyan' },
-      { label: '31–60d', valueInr: 690_000, tone: 'amber' },
-      { label: '60d+', valueInr: 450_000, tone: 'rose' },
-    ],
+    receivablesInr: 0,
+    payablesInr: 0,
+    overdueInvoicesInr: 0,
+    cashBalanceInr: null,
+    monthlyRevenue: [],
+    agingBuckets: [],
   },
-  operations: {
-    clients: [
-      { id: 'c1', name: 'Dilip Buildcon Ltd', city: 'Bhopal', outstandingInr: 1_840_000 },
-      { id: 'c2', name: 'Apex Infra Projects', city: 'Indore', outstandingInr: 1_420_000 },
-      { id: 'c3', name: 'Bansal Construction Works', city: 'Bhopal', outstandingInr: 860_000 },
-    ],
-    vendors: [
-      { id: 'v1', name: 'Shreeji Steel Rolling Mills', category: 'TMT & Structurals', payableInr: 920_000 },
-      { id: 'v2', name: 'Narmada Aggregates LLP', category: 'Stone & Sand', payableInr: 510_000 },
-      { id: 'v3', name: 'Kirloskar Authorized Depot', category: 'Site Pumps', payableInr: 460_000 },
-    ],
-    fleet: [
-      { id: 'f1', unit: 'MP-04-GA-4120 · Tipper 12T', route: 'Bhopal → Ring Rd P4', status: 'On route' },
-      { id: 'f2', unit: 'MP-04-GB-7891 · Flatbed 20T', route: 'Indore Depot', status: 'Loading' },
-      { id: 'f3', unit: 'MP-04-GC-1044 · Tanker', route: 'Yard Bay 2', status: 'Standby' },
-    ],
-    materials: [
-      { id: 'm1', name: 'Fe500D TMT Steel (12mm)', hsn: '7214', stockLabel: '48 MT available' },
-      { id: 'm2', name: 'OPC 53 Grade Cement', hsn: '2523', stockLabel: '620 bags' },
-      { id: 'm3', name: 'Precast Drainage Kerb', hsn: '6810', stockLabel: '310 units' },
-    ],
-  },
+  operations: { clients: [], vendors: [], fleet: [], materials: [] },
   meetingHistory: [],
   queuedSyncCount: 0,
   lastSyncedAt: null,
@@ -365,6 +263,246 @@ export async function loadCachedMobileData(): Promise<MobileAppData> {
     return hydrated;
   } catch {
     return DEFAULT_MOBILE_DATA;
+  }
+}
+
+export async function clearCachedMobileData(): Promise<void> {
+  await AsyncStorage.multiRemove([DATA_CACHE_KEY, QUEUE_KEY]);
+}
+
+export interface LiveWorkspaceLoadResult {
+  ok: boolean;
+  empty?: boolean;
+  data?: MobileAppData;
+  message: string;
+}
+
+type JsonRecord = Record<string, unknown>;
+
+function asRecord(value: unknown): JsonRecord {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as JsonRecord) : {};
+}
+
+function asRows(value: unknown): JsonRecord[] {
+  return Array.isArray(value) ? value.map(asRecord) : [];
+}
+
+function asText(value: unknown, fallback = ''): string {
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+}
+
+function asNumber(value: unknown): number | null {
+  const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function moneyTextToNumber(value: string): number {
+  const parsed = Number(value.replace(/[^0-9.-]/g, ''));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+const MOBILE_DEAL_STAGES = ['discovery', 'qualified', 'proposal', 'negotiation', 'won', 'lost'] as const;
+const MOBILE_MOMENTUM = ['accelerating', 'steady', 'stalling', 'at_risk'] as const;
+
+export async function loadLiveMobileWorkspace(baseUrl: string): Promise<LiveWorkspaceLoadResult> {
+  try {
+    const response = await authorizedFetch(`${baseUrl}/api/business-os/overview`, { cache: 'no-store' });
+    if (!response.ok) {
+      return {
+        ok: false,
+        message:
+          response.status === 401 || response.status === 403
+            ? 'Your sign-in is not authorized for live workspace data. Sign out, sign back in, and check your workspace role.'
+            : `Live workspace request failed (HTTP ${response.status}). Cached and demo data are hidden until the live workspace can be loaded.`,
+      };
+    }
+
+    const payload = asRecord(await response.json());
+    const overview = asRecord(payload.overview);
+    if (!payload.ok || !payload.persisted || !payload.overview) {
+      return {
+        ok: false,
+        message: 'Connected to the server, but its PostgreSQL workspace data is unavailable. No sample figures are being shown.',
+      };
+    }
+
+    const [operationsResult, zoho] = await Promise.all([
+      authorizedFetch(`${baseUrl}/api/business-os/operations`, { cache: 'no-store' })
+        .then(async (res) => (res.ok ? asRecord(await res.json()) : {}))
+        .catch(() => ({} as JsonRecord)),
+      loadMobileZohoSnapshot(baseUrl),
+    ]);
+
+    const goals = asRows(overview.goals);
+    const tasks = asRows(overview.tasks).map((task, index) => ({
+      id: asText(task.externalId, `task-${String(task.id ?? index)}`),
+      title: asText(task.title, 'Untitled task'),
+      category: asText(task.category, 'task'),
+      dueHint: asText(task.dueDate, task.completed ? 'Completed' : 'No due date'),
+      completed: task.completed === true,
+    }));
+    const deals = asRows(overview.deals).map((deal, index) => {
+      const stageText = asText(deal.stage, 'qualified');
+      const momentumText = asText(deal.momentum, 'steady');
+      return {
+        id: asText(deal.externalId, `deal-${String(deal.id ?? index)}`),
+        companyName: asText(deal.companyName, 'Unnamed account'),
+        title: asText(deal.title, 'Untitled deal'),
+        stage: MOBILE_DEAL_STAGES.includes(stageText as (typeof MOBILE_DEAL_STAGES)[number])
+          ? (stageText as MobileDealStage)
+          : 'qualified',
+        valueInr: asNumber(deal.valueInr) ?? 0,
+        probability: Math.min(100, Math.max(0, asNumber(deal.probability) ?? 0)),
+        momentum: MOBILE_MOMENTUM.includes(momentumText as (typeof MOBILE_MOMENTUM)[number])
+          ? (momentumText as MobileDeal['momentum'])
+          : 'steady',
+        nextStep: asText(deal.nextStep, 'No next step recorded'),
+        ...(asText(deal.riskFlag) ? { riskFlag: asText(deal.riskFlag) } : {}),
+      };
+    });
+    const kpis = asRows(overview.kpis);
+    const latestKpi = kpis[0] ?? {};
+    const monthlyGoal = goals.find((goal) => goal.horizon === 'monthly');
+    const monthlyTargetInr = asNumber(monthlyGoal?.targetValue) ?? 0;
+    const monthlyActualInr = asNumber(latestKpi.revenueInr) ?? asNumber(monthlyGoal?.actualValue) ?? 0;
+    const invoices = zoho.connected ? zoho.invoices : [];
+    const bills = zoho.connected ? zoho.bills : [];
+    const receivablesInr = zoho.connected
+      ? invoices.reduce((sum, invoice) => sum + moneyTextToNumber(invoice.balance), 0)
+      : asNumber(latestKpi.receivablesInr) ?? 0;
+    const payablesInr = zoho.connected
+      ? bills.reduce((sum, bill) => sum + moneyTextToNumber(bill.balance), 0)
+      : 0;
+    const overdueInvoicesInr = zoho.connected
+      ? invoices
+          .filter((invoice) => invoice.status.toLowerCase() === 'overdue')
+          .reduce((sum, invoice) => sum + moneyTextToNumber(invoice.balance), 0)
+      : 0;
+    const aging = [
+      { label: 'Current', valueInr: 0, tone: 'emerald' as const },
+      { label: '1–30d', valueInr: 0, tone: 'cyan' as const },
+      { label: '31–60d', valueInr: 0, tone: 'amber' as const },
+      { label: '60d+', valueInr: 0, tone: 'rose' as const },
+    ];
+    if (zoho.connected) {
+      for (const invoice of invoices) {
+        const balance = moneyTextToNumber(invoice.balance);
+        const due = Date.parse(invoice.dueDate);
+        const overdueDays = Number.isFinite(due) ? Math.max(0, Math.floor((Date.now() - due) / 86_400_000)) : 0;
+        const bucket = overdueDays === 0 ? 0 : overdueDays <= 30 ? 1 : overdueDays <= 60 ? 2 : 3;
+        aging[bucket]!.valueInr += balance;
+      }
+    }
+
+    const operationRows = asRows(operationsResult.records);
+    const clients = operationRows
+      .filter((row) => row.domain === 'client')
+      .map((row) => {
+        const data = asRecord(row.payload);
+        return {
+          id: asText(row.externalId, `client-${data.id ?? ''}`),
+          name: asText(data.name ?? data.companyName ?? data.clientName, 'Unnamed client'),
+          city: asText(data.city ?? data.location, '—'),
+          outstandingInr: asNumber(data.outstandingInr) ?? 0,
+        };
+      });
+    const vendors = [...new Map(bills.map((bill) => [bill.vendor, bill])).values()].map((bill, index) => ({
+      id: bill.id || `vendor-${index}`,
+      name: bill.vendor,
+      category: 'Zoho Books',
+      payableInr: bills.filter((item) => item.vendor === bill.vendor).reduce((sum, item) => sum + moneyTextToNumber(item.balance), 0),
+    }));
+    const fleet = operationRows
+      .filter((row) => row.domain === 'vehicle')
+      .map((row) => {
+        const data = asRecord(row.payload);
+        const statusText = asText(row.status ?? data.status, 'Standby').toLowerCase();
+        return {
+          id: asText(row.externalId, `vehicle-${data.id ?? ''}`),
+          unit: asText(data.unit ?? data.registration ?? data.name, 'Vehicle'),
+          route: asText(data.route ?? data.location, '—'),
+          status: statusText.includes('load')
+            ? ('Loading' as const)
+            : statusText.includes('route')
+              ? ('On route' as const)
+              : ('Standby' as const),
+        };
+      });
+    const materials = operationRows
+      .filter((row) => row.domain === 'material')
+      .map((row) => {
+        const data = asRecord(row.payload);
+        return {
+          id: asText(row.externalId, `material-${data.id ?? ''}`),
+          name: asText(data.name ?? data.itemName, 'Unnamed material'),
+          hsn: asText(data.hsn, '—'),
+          stockLabel: asText(data.stockLabel ?? data.quantityLabel ?? data.quantity, '—'),
+        };
+      });
+    const meetingHistory: MobileMeetingExtraction[] = asRows(overview.meetings).map((meeting, index) => ({
+      id: asText(meeting.id, `meeting-${index}`),
+      title: asText(meeting.title, 'Meeting'),
+      ...(asText(meeting.companyName) ? { companyName: asText(meeting.companyName) } : {}),
+      ...(asText(meeting.createdAt) ? { createdAt: asText(meeting.createdAt) } : {}),
+      summary: asText(meeting.summary, 'No summary recorded.'),
+      decisions: Array.isArray(meeting.decisions) ? meeting.decisions.filter((item): item is string => typeof item === 'string') : [],
+      risks: Array.isArray(meeting.risks) ? meeting.risks.filter((item): item is string => typeof item === 'string') : [],
+      followUpDraft: '',
+      sourceMode: 'deterministic_parser',
+      confidenceScore: 0,
+      actions: [],
+    }));
+
+    const data: MobileAppData = {
+      ...DEFAULT_MOBILE_DATA,
+      businessName: asText(asRecord(payload.workspace).name, 'Workspace'),
+      monthlyTargetInr,
+      monthlyActualInr,
+      deals,
+      tasks,
+      money: {
+        receivablesInr,
+        payablesInr,
+        overdueInvoicesInr,
+        cashBalanceInr: asNumber(latestKpi.cashInr),
+        monthlyRevenue: kpis
+          .slice(0, 6)
+          .reverse()
+          .map((kpi) => ({
+            label: asText(kpi.periodKey ?? kpi.recordedAt, 'Period').slice(0, 10),
+            valueInr: asNumber(kpi.revenueInr) ?? 0,
+          })),
+        agingBuckets: zoho.connected ? aging : [],
+      },
+      operations: { clients, vendors, fleet, materials },
+      meetingHistory,
+      lastSyncedAt: new Date().toISOString(),
+    };
+    const records =
+      deals.length +
+      tasks.length +
+      invoices.length +
+      bills.length +
+      clients.length +
+      fleet.length +
+      materials.length +
+      meetingHistory.length +
+      goals.length +
+      kpis.length +
+      operationRows.length;
+    return {
+      ok: true,
+      empty: records === 0,
+      data,
+      message: records
+        ? `Loaded live workspace data · ${deals.length} deals, ${tasks.length} tasks${zoho.connected ? `, ${invoices.length} invoices, ${bills.length} bills from Zoho Books` : ''}.`
+        : 'Live server connected, but no workspace records are saved yet. No sample/demo data is being displayed.',
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : 'Could not load live workspace data. Check the connection and sign-in.',
+    };
   }
 }
 
@@ -423,6 +561,7 @@ export async function loadApiBaseUrl(): Promise<string> {
     if (!stored?.trim()) return PRESET_API_URLS.shared;
     const clean = sanitizeApiBaseUrl(stored);
     if (clean.includes(LEGACY_API_HOST)) {
+      await AsyncStorage.multiRemove([DATA_CACHE_KEY, QUEUE_KEY]);
       await AsyncStorage.setItem(API_URL_KEY, PRESET_API_URLS.shared);
       return PRESET_API_URLS.shared;
     }
@@ -435,6 +574,11 @@ export async function loadApiBaseUrl(): Promise<string> {
 export async function saveApiBaseUrl(url: string): Promise<string> {
   const clean = sanitizeApiBaseUrl(url);
   try {
+    const previous = await AsyncStorage.getItem(API_URL_KEY);
+    if (previous && sanitizeApiBaseUrl(previous) !== clean) {
+      // Never show one server's cached workspace or replay its queued writes to another server.
+      await AsyncStorage.multiRemove([DATA_CACHE_KEY, QUEUE_KEY]);
+    }
     await AsyncStorage.setItem(API_URL_KEY, clean);
   } catch {
     /* ignore */
@@ -574,8 +718,11 @@ export async function flushOfflineSyncMobile(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(item.payload),
         });
-        if (res.ok) flushed += 1;
-        else remaining.push(item);
+        if (res.ok) {
+          const result = (await res.json().catch(() => null)) as { ok?: boolean; persisted?: boolean } | null;
+          if (result?.ok === true && result.persisted === true) flushed += 1;
+          else remaining.push(item);
+        } else remaining.push(item);
       } catch {
         remaining.push(item);
       }
@@ -589,7 +736,7 @@ export async function flushOfflineSyncMobile(
       remaining: remaining.length,
       message: ok
         ? `Synced ${flushed} queued change${flushed === 1 ? '' : 's'} to server.`
-        : `Synced ${flushed}, ${remaining.length} still queued (server unreachable).`,
+        : `Synced ${flushed}, ${remaining.length} still queued (server did not confirm persistence).`,
     };
   } catch {
     return { ok: false, flushed: 0, remaining: 0, message: 'Sync failed — encrypted local cache preserved.' };
@@ -838,7 +985,7 @@ export async function loadFluxSchemes(baseUrl: string): Promise<{ schemes: Mobil
   return { schemes: FALLBACK_SCHEMES, source: 'local' };
 }
 
-export async function loadFluxBriefing(baseUrl: string, data: MobileAppData): Promise<MobileBriefing> {
+export async function loadFluxBriefing(baseUrl: string): Promise<MobileBriefing> {
   try {
     const res = await authorizedFetch(`${baseUrl}/flux/v1/briefing/today`);
     if (res.ok) {
@@ -856,18 +1003,11 @@ export async function loadFluxBriefing(baseUrl: string, data: MobileAppData): Pr
   } catch {
     /* fallback */
   }
-  const openTasks = data.tasks.filter((t) => !t.completed).length;
-  const stalled = data.deals.filter((d) => d.momentum === 'stalling' || Boolean(d.riskFlag));
   return {
     date: new Date().toISOString().slice(0, 10),
-    headline: `${data.businessName}: ₹${(data.monthlyActualInr / 100_000).toFixed(1)}L booked vs ₹${(data.monthlyTargetInr / 100_000).toFixed(1)}L target.`,
-    highlights: [
-      `${openTasks} open action item(s) waiting in Today’s Plan.`,
-      `Cash balance standing at ₹${(data.money.cashBalanceInr / 100_000).toFixed(1)}L; receivables ₹${(data.money.receivablesInr / 100_000).toFixed(1)}L.`,
-    ],
-    risks: stalled.length
-      ? stalled.map((d) => `${d.companyName}: ${d.riskFlag || `stalling in ${d.stage}`}`)
-      : ['No critical deal stall alerts right now.'],
+    headline: 'Live business briefing unavailable.',
+    highlights: [],
+    risks: [],
     sourceMode: 'local',
   };
 }
@@ -902,14 +1042,7 @@ export async function loadFluxAudit(
   } catch {
     /* fallback */
   }
-  return {
-    rows: [
-      { id: 'local-1', action: 'pipeline.stage_checked', actor: 'Karmen', createdAt: new Date().toISOString(), hashShort: 'cached-01' },
-      { id: 'local-2', action: 'mobile.theme_synced', actor: 'iPhone 16 Pro', createdAt: new Date().toISOString(), hashShort: 'cached-02' },
-    ],
-    verified: true,
-    source: 'local',
-  };
+  return { rows: [], verified: false, source: 'local' };
 }
 
 export async function loadMobileZohoSnapshot(baseUrl: string): Promise<MobileZohoSnapshot> {
@@ -948,7 +1081,7 @@ export async function loadMobileZohoSnapshot(baseUrl: string): Promise<MobileZoh
     return {
       ok: false,
       connected: false,
-      message: 'Could not reach the backend server. Showing cached ledger summary below.',
+      message: 'Could not reach the backend server. No cached ledger figures are being shown.',
       invoices: [],
       bills: [],
       overdueCount: 0,

@@ -102,7 +102,7 @@ export const FluxAiScreen: React.FC<{
     setLoadingBrief(true);
     try {
       const [b, a] = await Promise.all([
-        loadFluxBriefing(apiBaseUrl, data),
+        loadFluxBriefing(apiBaseUrl),
         loadFluxAudit(apiBaseUrl),
       ]);
       setBriefing(b);

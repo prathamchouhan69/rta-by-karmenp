@@ -368,7 +368,7 @@ export const PipelineScreen: React.FC<{
               <Card palette={palette} style={{ flex: 1, padding: 14 }}>
                 <Text style={[styles.dealProb, { color: palette.textMuted }]}>Cash Balance</Text>
                 <Text style={[styles.moneyBig, { color: palette.emerald }]}>
-                  {formatInrCompactMobile(data.money.cashBalanceInr)}
+                  {data.money.cashBalanceInr === null ? '—' : formatInrCompactMobile(data.money.cashBalanceInr)}
                 </Text>
               </Card>
               <Card palette={palette} style={{ flex: 1, padding: 14 }}>

@@ -167,7 +167,7 @@ export const AI_PROVIDER_SPECS: readonly AiProviderSpec[] = [
     envKey: 'GEMINI_API_KEY',
     protocol: 'gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    defaultModel: 'gemini-flash-latest',
+    defaultModel: 'gemini-2.5-flash',
     fallbackModels: ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest'],
     costTier: 'free',
     strengths: 'Long context & vision · AI Studio free tier',

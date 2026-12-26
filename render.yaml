@@ -99,11 +99,17 @@ services:
         sync: false
       # Universal Free-Tier AI Multi-Key Pool (Render env-only; comma-separated KEY_1,KEY_2,KEY_3; singular *_API_KEY also supported):
       # App boots cleanly with ZERO AI keys configured (returns AI_NOT_CONFIGURED until set here).
-      - key: GEMINI_API_KEYS
-        sync: false
       - key: GROQ_API_KEYS
         sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEYS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
       - key: OPENROUTER_API_KEYS
+        sync: false
+      - key: OPENROUTER_API_KEY
         sync: false
       # OPENROUTER_MODEL is strictly restricted to :free zero-cost models (defaults to openrouter/free).
       - key: OMNIROUTE_BASE_URL
@@ -116,11 +122,17 @@ services:
         sync: false
       - key: CEREBRAS_API_KEYS
         sync: false
+      - key: CEREBRAS_API_KEY
+        sync: false
       - key: CLOUDFLARE_ACCOUNT_ID
         sync: false
       - key: CLOUDFLARE_API_TOKENS
         sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
       - key: SAMBANOVA_API_KEYS
+        sync: false
+      - key: SAMBANOVA_API_KEY
         sync: false
       - key: COHERE_API_KEYS
         sync: false
@@ -190,7 +202,7 @@ services:
         value: openai/gpt-oss-120b
       # 3. Google Gemini
       - key: GEMINI_MODEL
-        value: gemini-flash-latest
+        value: gemini-2.5-flash
       # 4. Cerebras (https://api.cerebras.ai/v1)
       - key: CEREBRAS_MODEL
         value: gpt-oss-120b
@@ -234,14 +246,4 @@ services:
         sync: false
       - key: AWS_SECRET_ACCESS_KEY
         sync: false
-      # Singular fallback keys (used when the comma-separated *_KEYS list is unset).
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: GROQ_API_KEY
-        sync: false
-      - key: OPENROUTER_API_KEY
-        sync: false
-      - key: CEREBRAS_API_KEY
-        sync: false
-      - key: CLOUDFLARE_API_TOKEN
-        sync: false
+      # Singular fallback keys are declared above (plural *_API_KEYS is optional).

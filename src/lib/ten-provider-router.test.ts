@@ -23,7 +23,7 @@ test('10 providers follow the exact required priority order', () => {
   );
   assert.equal(TEN_PROVIDER_SPECS.find((p) => p.id === 'openrouter')?.defaultModel, 'openrouter/free');
   assert.equal(TEN_PROVIDER_SPECS.find((p) => p.id === 'groq')?.defaultModel, 'openai/gpt-oss-120b');
-  assert.equal(TEN_PROVIDER_SPECS.find((p) => p.id === 'gemini')?.defaultModel, 'gemini-flash-latest');
+  assert.equal(TEN_PROVIDER_SPECS.find((p) => p.id === 'gemini')?.defaultModel, 'gemini-2.5-flash');
 });
 
 test('multi-key rotation parses comma-separated lists and falls back to singular vars', () => {

@@ -9,15 +9,15 @@ Your backend uses a configurable **public HTTPS** URL (`EXPO_PUBLIC_API_URL`, e.
 
 ## Option 2 — Expo Go From Anywhere (Any Network)
 1. Install **Expo Go** from the Apple App Store on your iPhone 16 Pro.
-2. On your computer (Node.js installed):
-   ```bash
-   npm --prefix apps/mobile install --workspaces=false --package-lock=false
-   EXPO_PUBLIC_API_URL=https://<your-service>.onrender.com npm --prefix apps/mobile run tunnel
+2. On your Windows computer, open PowerShell in the repository folder and run:
+   ```powershell
+   npm.cmd --prefix apps/mobile install --workspaces=false --package-lock=false
+   npm.cmd --prefix apps/mobile run tunnel
    ```
-   `--tunnel` works across **any** network (5G/4G/different Wi-Fi/country) — you do **not** need to be on the same Wi-Fi.
-3. Scan the QR code with your iPhone Camera app.
-4. Inside **More → Server**, enter your public HTTPS backend URL — **never** use `localhost` or a LAN IP when away from your home Wi-Fi.
-5. Tap **Save Server URL** → **Test Live Connection**.
+   The app defaults to `https://karm-os.onrender.com`. Expo's tunnel works across **any** network (5G/4G/different Wi-Fi/country), so the phone and computer do not need to share Wi-Fi.
+3. Keep the computer on with the Expo terminal running; scan its QR code with your iPhone Camera app and open it in Expo Go.
+4. In **More → Server**, confirm the prefilled public HTTPS URL and tap **Test Live Connection**. Do not use `localhost` or a LAN IP when away from your home Wi-Fi.
+5. If you see blank data, tap **Reset Server URL/Clear Cache** in this screen and try again.
 
 ## Option 3 — Permanent Standalone iPhone App (No Laptop Running + Real Dynamic Island)
 1. On your computer, install EAS CLI and log in:

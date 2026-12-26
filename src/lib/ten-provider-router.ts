@@ -66,7 +66,7 @@ export const TEN_PROVIDER_SPECS: readonly TenProviderSpec[] = [
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     keyEnvVars: ['GEMINI_API_KEYS', 'GEMINI_API_KEY'],
     modelEnvVar: 'GEMINI_MODEL',
-    defaultModel: 'gemini-flash-latest',
+    defaultModel: 'gemini-2.5-flash',
     requiredEnvVars: [],
   },
   {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, AppState, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
 import { DarkTheme, DefaultTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -22,16 +22,15 @@ import {
 import { computeNextStage } from './src/lib/mobileLogic';
 import type { User } from 'firebase/auth';
 import {
-  clearOfflineQueueMobile,
+  clearCachedMobileData,
   DEFAULT_MOBILE_DATA,
   enqueueOfflineSyncMobile,
   flushOfflineSyncMobile,
   loadApiBaseUrl,
-  loadCachedMobileData,
+  loadLiveMobileWorkspace,
   loadThemePreference,
   PRESET_API_URLS,
   saveApiBaseUrl,
-  saveCachedMobileData,
   saveStoredPin,
   saveThemePreference,
   type MobileAppData,
@@ -96,6 +95,11 @@ export default function App() {
   const lastQueueSyncAt = useRef(0);
   const syncSeqRef = useRef(0);
   const [syncNotice, setSyncNotice] = useState<{ message: string; tone: 'success' | 'warning' | 'info' } | null>(null);
+  const [workspaceLoading, setWorkspaceLoading] = useState(false);
+  const [workspaceError, setWorkspaceError] = useState('');
+  const [workspaceReady, setWorkspaceReady] = useState(false);
+  const [workspaceEmpty, setWorkspaceEmpty] = useState(false);
+  const workspaceRequestId = useRef(0);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [userRole, setUserRole] = useState<'owner' | 'manager' | 'staff'>('staff');
@@ -104,15 +108,51 @@ export default function App() {
 
   const palette = resolvePalette(themePref, systemScheme);
 
+  const refreshLiveWorkspace = useCallback(async () => {
+    if (!authUser) return;
+    const requestId = ++workspaceRequestId.current;
+    setWorkspaceLoading(true);
+    setWorkspaceReady(false);
+    setWorkspaceEmpty(false);
+    setWorkspaceError('');
+    dataRef.current = DEFAULT_MOBILE_DATA;
+    setData(DEFAULT_MOBILE_DATA);
+    const result = await loadLiveMobileWorkspace(apiBaseUrl);
+    if (requestId !== workspaceRequestId.current) return;
+    if (result.ok && result.data) {
+      dataRef.current = result.data;
+      setData(result.data);
+      setWorkspaceReady(true);
+      setWorkspaceEmpty(Boolean(result.empty));
+      setWorkspaceError('');
+      setSyncNotice({ message: result.message, tone: 'success' });
+    } else {
+      setWorkspaceReady(false);
+      setWorkspaceError(result.message);
+      setSyncNotice(null);
+    }
+    if (requestId === workspaceRequestId.current) setWorkspaceLoading(false);
+  }, [apiBaseUrl, authUser]);
+
+  useEffect(() => {
+    if (authUser) {
+      void refreshLiveWorkspace();
+      return;
+    }
+    workspaceRequestId.current += 1;
+    setWorkspaceLoading(false);
+    setWorkspaceReady(false);
+    setWorkspaceEmpty(false);
+    setWorkspaceError('');
+    dataRef.current = DEFAULT_MOBILE_DATA;
+    setData(DEFAULT_MOBILE_DATA);
+  }, [authUser, refreshLiveWorkspace]);
+
   useEffect(() => {
     dataRef.current = data;
   }, [data]);
 
   useEffect(() => {
-    void loadCachedMobileData().then((loaded) => {
-      dataRef.current = loaded;
-      setData(loaded);
-    });
     void loadApiBaseUrl().then(setApiBaseUrl);
     void loadThemePreference().then(setThemePref);
     void loadHapticPreferences().then(setHapticPrefs);
@@ -156,14 +196,6 @@ export default function App() {
       const next = updater(dataRef.current);
       dataRef.current = next;
       setData(next);
-      const saveRes = await saveCachedMobileData(next);
-      if (!saveRes.ok) {
-        setSyncNotice({
-          message: `Could not save locally (check iPhone storage): ${saveRes.error ?? 'write failed'}`,
-          tone: 'warning',
-        });
-      }
-
       const syncBody = {
         actor: next.operatorName,
         tasks: next.tasks.map((t) => ({
@@ -195,7 +227,6 @@ export default function App() {
         const synced = { ...dataRef.current, lastSyncedAt: new Date().toISOString() };
         dataRef.current = synced;
         setData(synced);
-        await saveCachedMobileData(synced);
       } catch {
         const qRes = await enqueueOfflineSyncMobile(syncBody);
         if (!qRes.ok) {
@@ -215,7 +246,7 @@ export default function App() {
   );
 
   const syncQueue = useCallback(async (quiet: boolean) => {
-    if (queueSyncInFlight.current || !authUser) return;
+    if (queueSyncInFlight.current || !authUser || !workspaceReady) return;
     queueSyncInFlight.current = true;
     lastQueueSyncAt.current = Date.now();
     setSyncing(true);
@@ -242,7 +273,7 @@ export default function App() {
       queueSyncInFlight.current = false;
       setSyncing(false);
     }
-  }, [apiBaseUrl, authUser]);
+  }, [apiBaseUrl, authUser, workspaceReady]);
   const handleSyncNow = useCallback(() => syncQueue(false), [syncQueue]);
 
   // Foreground AppState auto-sync (Expo Go–compatible alternative to background fetch)
@@ -352,13 +383,14 @@ export default function App() {
   );
 
   const handleResetDemoData = useCallback(async () => {
-    await clearOfflineQueueMobile();
-    const fresh = { ...DEFAULT_MOBILE_DATA, queuedSyncCount: 0, lastSyncedAt: null };
-    dataRef.current = fresh;
-    setData(fresh);
-    await saveCachedMobileData(fresh);
-    setSyncNotice({ message: 'Sample data restored and offline queue cleared.', tone: 'info' });
-  }, []);
+    await clearCachedMobileData();
+    dataRef.current = DEFAULT_MOBILE_DATA;
+    setData(DEFAULT_MOBILE_DATA);
+    setWorkspaceReady(false);
+    setWorkspaceEmpty(false);
+    setSyncNotice(null);
+    await refreshLiveWorkspace();
+  }, [refreshLiveWorkspace]);
 
   const handleSetPin = useCallback((pin: string | null) => {
     void saveStoredPin(pin);
@@ -409,6 +441,42 @@ export default function App() {
           <AuthSignInScreen palette={palette} />
         ) : (
           <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: palette.bg }}>
+            {workspaceLoading || (!workspaceReady && !workspaceError) ? (
+              <View style={[styles.workspaceState, { backgroundColor: palette.bg }]}>
+                <ActivityIndicator size="large" color={palette.cyan} />
+                <Text style={[styles.errorBody, { color: palette.textMuted, marginTop: 14 }]}>Loading live Karm Enterprises workspace…</Text>
+              </View>
+            ) : workspaceError ? (
+              <View style={[styles.workspaceState, { backgroundColor: palette.bg }]}>
+                <Ionicons name="cloud-offline-outline" size={38} color={palette.rose} />
+                <Text style={[styles.errorHeading, { color: palette.textPrimary, marginTop: 14 }]}>Live workspace unavailable</Text>
+                <Text style={[styles.errorBody, { color: palette.textMuted }]}>{workspaceError}</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  onPress={() => void refreshLiveWorkspace()}
+                  style={[styles.workspaceButton, { backgroundColor: palette.cyan }]}
+                >
+                  <Text style={[styles.workspaceButtonText, { color: palette.onAccent }]}>Try again</Text>
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" onPress={handleSignOut} style={styles.workspaceSecondaryButton}>
+                  <Text style={[styles.workspaceSecondaryText, { color: palette.textMuted }]}>Sign out</Text>
+                </TouchableOpacity>
+              </View>
+            ) : workspaceEmpty ? (
+              <View style={[styles.workspaceState, { backgroundColor: palette.bg }]}>
+                <Ionicons name="file-tray-outline" size={38} color={palette.cyan} />
+                <Text style={[styles.errorHeading, { color: palette.textPrimary, marginTop: 14 }]}>Karm Enterprises workspace is empty</Text>
+                <Text style={[styles.errorBody, { color: palette.textMuted }]}>Connected to live server. No saved business records were found, so no demo figures are shown.</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  onPress={() => void refreshLiveWorkspace()}
+                  style={[styles.workspaceButton, { backgroundColor: palette.cyan }]}
+                >
+                  <Text style={[styles.workspaceButtonText, { color: palette.onAccent }]}>Refresh workspace</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+            <>
             <MobileLiveHeader
               palette={palette}
               live={liveChannel}
@@ -560,6 +628,8 @@ export default function App() {
               </Tab.Screen>
             </Tab.Navigator>
             </NavigationContainer>
+            </>
+            )}
           </SafeAreaView>
         )}
       </SafeAreaProvider>
@@ -577,4 +647,9 @@ const styles = StyleSheet.create({
   },
   errorHeading: { ...MOBILE_TYPOGRAPHY.sectionTitle, color: SIGNAL_PALETTE.textPrimary, marginBottom: 8 },
   errorBody: { ...MOBILE_TYPOGRAPHY.supporting, color: SIGNAL_PALETTE.textMuted, textAlign: 'center' },
+  workspaceState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 32 },
+  workspaceButton: { minHeight: 46, minWidth: 150, alignItems: 'center', justifyContent: 'center', borderRadius: 12, paddingHorizontal: 20, marginTop: 22 },
+  workspaceButtonText: { fontSize: 15, fontWeight: '700' },
+  workspaceSecondaryButton: { padding: 14, marginTop: 4 },
+  workspaceSecondaryText: { fontSize: 14, fontWeight: '600' },
 });

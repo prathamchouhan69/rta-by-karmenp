@@ -227,14 +227,10 @@ function prepareServerRuntimeEnv(gatewayPort: number, fluxPort: number): NodeJS.
   process.env.PORT = String(gatewayPort);
   process.env.FLUX_PORT = String(fluxPort);
   if (!process.env.FLUX_OWNER_PASSWORD || process.env.FLUX_OWNER_PASSWORD.length < 12) {
-    process.env.FLUX_OWNER_PASSWORD = effectiveProduction
-      ? randomBytes(24).toString('hex')
-      : randomBytes(16).toString('hex');
     if (effectiveProduction) {
-      logStructured('warn', 'ephemeral_flux_password_generated', {
-        reason: 'FLUX_OWNER_PASSWORD was unset in production; generated an ephemeral in-memory secret',
-      });
+      throw new Error('FLUX_OWNER_PASSWORD must be set to at least 12 characters in production.');
     }
+    process.env.FLUX_OWNER_PASSWORD = randomBytes(16).toString('hex');
   }
   return process.env;
 }

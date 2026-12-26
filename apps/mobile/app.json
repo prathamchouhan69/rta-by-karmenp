@@ -8,11 +8,17 @@
     "scheme": "rta-karm",
     "icon": "./assets/app-icon.png",
     "backgroundColor": "#11132a",
-    "splash": {
-      "image": "./assets/splash-mark.png",
-      "backgroundColor": "#11132a",
-      "resizeMode": "contain"
-    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-mark.png",
+          "imageWidth": 200,
+          "backgroundColor": "#11132a",
+          "resizeMode": "contain"
+        }
+      ]
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.karmenterprises.rta",
@@ -32,8 +38,8 @@
       "package": "com.karmenterprises.rta"
     },
     "extra": {
-      "apiUrl": "",
-      "note": "Set EXPO_PUBLIC_API_URL to your live Render HTTPS origin (e.g. https://<service>.onrender.com)."
+      "apiUrl": "https://karm-os.onrender.com",
+      "note": "The mobile app targets the live Render HTTPS API by default; override EXPO_PUBLIC_API_URL for development or staging."
     }
   }
 }

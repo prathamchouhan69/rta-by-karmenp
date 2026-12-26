@@ -183,7 +183,7 @@ export const EXCLUDED_DISCONTINUED_PROVIDERS = [
   'Chutes (discontinued free tier)',
 ] as const;
 
-const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
 const DEFAULT_OPENROUTER_MODEL = 'openrouter/free';
 const DEFAULT_CEREBRAS_MODEL = 'gpt-oss-120b';

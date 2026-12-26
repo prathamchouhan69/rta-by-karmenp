@@ -245,8 +245,8 @@ export const MoreSettingsScreen: React.FC<{
 
   const confirmResetDemo = () => {
     Alert.alert(
-      'Clear Local Data & Reset?',
-      'This clears queued offline changes and restores default sample books on this device only. It does not delete server or Zoho Books accounts.',
+      'Clear Local Data?',
+      'This clears cached workspace data and queued offline changes on this device, then reloads the live Karm Enterprises workspace. It does not delete server or Zoho Books accounts.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -585,7 +585,7 @@ export const MoreSettingsScreen: React.FC<{
                 onPress={() => void handleExportBackup()}
               />
               <SecondaryButton
-                label="Clear Local Data & Reset"
+                label="Clear Local Data & Reload Live"
                 icon="refresh-outline"
                 destructive
                 palette={palette}
