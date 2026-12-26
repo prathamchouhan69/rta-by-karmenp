@@ -84,6 +84,19 @@ services:
         sync: false
       - key: ZOHO_REFRESH_TOKEN
         sync: false
+      # Flux/gateway scoped Zoho Books read + write credentials (fall back to the 4 codes above when unset).
+      - key: ZOHO_READ_CLIENT_ID
+        sync: false
+      - key: ZOHO_READ_CLIENT_SECRET
+        sync: false
+      - key: ZOHO_READ_REFRESH_TOKEN
+        sync: false
+      - key: ZOHO_WRITE_CLIENT_ID
+        sync: false
+      - key: ZOHO_WRITE_CLIENT_SECRET
+        sync: false
+      - key: ZOHO_WRITE_REFRESH_TOKEN
+        sync: false
       # Universal Free-Tier AI Multi-Key Pool (Render env-only; comma-separated KEY_1,KEY_2,KEY_3; singular *_API_KEY also supported):
       # App boots cleanly with ZERO AI keys configured (returns AI_NOT_CONFIGURED until set here).
       - key: GEMINI_API_KEYS
