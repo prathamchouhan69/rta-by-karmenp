@@ -239,7 +239,6 @@ export default function App() {
         const queued = { ...dataRef.current, queuedSyncCount: qRes.count };
         dataRef.current = queued;
         setData(queued);
-        await saveCachedMobileData(queued);
       }
     },
     [apiBaseUrl],
@@ -259,7 +258,6 @@ export default function App() {
       };
       dataRef.current = updated;
       setData(updated);
-      await saveCachedMobileData(updated);
       if (!quiet) setSyncNotice({
         message: res.message,
         tone: res.ok ? 'success' : 'warning',
