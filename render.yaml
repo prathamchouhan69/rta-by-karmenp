@@ -92,7 +92,7 @@ services:
         sync: false
       - key: OPENROUTER_API_KEYS
         sync: false
-      # OPENROUTER_MODEL is strictly restricted to :free zero-cost models (defaults to meta-llama/llama-3.3-70b-instruct:free).
+      # OPENROUTER_MODEL is strictly restricted to :free zero-cost models (defaults to openrouter/free).
       - key: OMNIROUTE_BASE_URL
         sync: false
       - key: OMNIROUTE_API_KEYS
@@ -111,7 +111,17 @@ services:
         sync: false
       - key: COHERE_API_KEYS
         sync: false
+      - key: COHERE_API_KEY
+        sync: false
+      - key: COHERE_MODEL
+        value: command-a-03-2025
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
       - key: NVIDIA_NIM_API_KEYS
+        sync: false
+      - key: NVIDIA_NIM_API_KEY
         sync: false
       # Custom Free Agent Bridge Slots (OpenCode, Kilo Code, Cline/Roo-compatible, HTTPS required):
       - key: AI_AGENT_SLOT_1_BASE_URL
@@ -167,7 +177,7 @@ services:
         value: openai/gpt-oss-120b
       # 3. Google Gemini
       - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-flash-latest
       # 4. Cerebras (https://api.cerebras.ai/v1)
       - key: CEREBRAS_MODEL
         value: gpt-oss-120b
@@ -176,7 +186,9 @@ services:
         value: "@cf/meta/llama-3.1-8b-instruct"
       # 6. NVIDIA NIM (https://integrate.api.nvidia.com/v1)
       - key: NVIDIA_MODEL
-        value: meta/llama-3.1-70b-instruct
+        value: nvidia/nemotron-3.5-lightning-30b-a3b
+      - key: NVIDIA_NIM_MODEL
+        value: nvidia/nemotron-3.5-lightning-30b-a3b
       # 7. SambaNova Cloud (https://api.sambanova.ai/v1)
       - key: SAMBANOVA_MODEL
         value: Meta-Llama-3.3-70B-Instruct

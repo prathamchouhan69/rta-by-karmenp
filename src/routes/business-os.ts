@@ -55,6 +55,7 @@ import {
   getProviderKeys,
   getPublicRoutingSnapshot,
   isPlaceholderEnvValue,
+  loadAiRoutingConfig,
   probeAllConfiguredAiProviders,
   probeSingleAiProvider,
   resetAiCooldowns,
@@ -67,6 +68,7 @@ import {
   describeTenProviders,
   runTenProviderCompletion,
   TEN_PROVIDER_ENV_VARS,
+  TEN_PROVIDER_SPECS,
   TenProviderRouterError,
 } from '../lib/ten-provider-router.ts';
 
@@ -1701,6 +1703,12 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
       res.status(400).json({ ok: false, error: 'Message is required.' });
       return;
     }
+    const savedRouting = loadAiRoutingConfig();
+    const canonicalOrder = [
+      ...TEN_PROVIDER_SPECS.map((p) => p.id),
+      ...AI_PROVIDER_SPECS.map((p) => p.id),
+      ...savedRouting.priorityOrder,
+    ];
     const result = await runUnifiedAiCompletion({
       system:
         parsed.data.system ||
@@ -1708,6 +1716,11 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
       prompt: parsed.data.message,
       preferredProvider: parsed.data.preferredProvider,
       maxTokens: parsed.data.maxTokens ?? 900,
+      config: {
+        ...savedRouting,
+        priorityOrder: [...new Set(canonicalOrder)],
+        preferFreeFirst: false,
+      },
     });
     if (!result) {
       // Fall through to the canonical 10-provider router (key rotation + 429/413/5xx failover).

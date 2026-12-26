@@ -290,7 +290,7 @@ test('runUnifiedAiCompletion skips drained providers and falls back to alternate
   globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body ?? '{}')) as { model?: string };
     seenModels.push(body.model ?? '');
-    if (body.model === 'meta-llama/llama-3.3-70b-instruct:free') {
+    if (body.model === 'openrouter/free') {
       return new Response('{"error":{"message":"Model temporarily rate-limited"}}', { status: 429 });
     }
     return new Response(
@@ -332,7 +332,7 @@ test('runUnifiedAiCompletion skips drained providers and falls back to alternate
         assert.equal(result.text, 'Fallback model OK');
         assert.equal(result.fallbackUsed, true);
         assert.ok(result.attempted.some((a) => a.provider === 'groq' && a.skippedReason === 'provider_drained'));
-        assert.deepEqual(seenModels, ['meta-llama/llama-3.3-70b-instruct:free', 'mistralai/mistral-7b-instruct:free']);
+        assert.deepEqual(seenModels, ['openrouter/free', 'nvidia/nemotron-3.5-lightning:free']);
       },
     );
   } finally {
@@ -439,7 +439,7 @@ test('runUnifiedAiCompletion resolves vault keys first, enforces billing quarant
     seenAuths.push(h?.Authorization ?? '');
     return new Response(
       JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
+        model: 'openai/gpt-oss-120b',
         choices: [{ message: { content: 'Vault served OK' } }],
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },

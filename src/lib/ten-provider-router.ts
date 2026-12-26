@@ -66,7 +66,7 @@ export const TEN_PROVIDER_SPECS: readonly TenProviderSpec[] = [
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     keyEnvVars: ['GEMINI_API_KEYS', 'GEMINI_API_KEY'],
     modelEnvVar: 'GEMINI_MODEL',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-flash-latest',
     requiredEnvVars: [],
   },
   {
@@ -99,7 +99,7 @@ export const TEN_PROVIDER_SPECS: readonly TenProviderSpec[] = [
     baseUrl: 'https://integrate.api.nvidia.com/v1',
     keyEnvVars: ['NVIDIA_API_KEYS', 'NVIDIA_API_KEY', 'NVIDIA_NIM_API_KEYS', 'NVIDIA_NIM_API_KEY'],
     modelEnvVar: 'NVIDIA_MODEL',
-    defaultModel: 'meta/llama-3.1-70b-instruct',
+    defaultModel: 'nvidia/nemotron-3.5-lightning-30b-a3b',
     requiredEnvVars: [],
   },
   {
