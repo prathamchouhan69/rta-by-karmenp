@@ -21,10 +21,10 @@ services:
         value: "true"
       - key: ZOHO_DC
         value: in
-      # Q26: Launch target enables Zoho writes gated by RBAC, preview, confirmation, idempotency, and approval queue.
-      # Verify Zoho OAuth write scopes before deploying live (Q27).
+      # Q26: Zoho writes are gated by RBAC, preview, confirmation, idempotency, and approval queue.
+      # Set to "true" privately in Render only after ZOHO_CLIENT_ID / SECRET / REFRESH_TOKEN / ORG_ID are all set.
       - key: ZOHO_WRITE_ENABLED
-        value: "true"
+        sync: false
       # Multi-key rotation and paid/credit providers require the strict $0 free-only guard to be off.
       - key: AI_FREE_ONLY
         value: "false"
