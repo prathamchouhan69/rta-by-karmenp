@@ -50,7 +50,7 @@ export class ModelRegistry {
     return true;
   }
   /** Ordered candidates: owner pins first, then auto-ranked. Never crosses cost policy, trust tier or modality. */
-  candidates(role, { policy = 'free-only', paidApproved = false, privacy = 'D2', enabledProviders, now = Date.now(), avgLatency = () => null } = {}) {
+  candidates(role, { policy = 'free-only', paidApproved = false, privacy = 'D2', enabledProviders, now = Date.now(), avgLatency = () => null, providerPriority = [] } = {}) {
     const ok = (m) => m && enabledProviders.includes(m.provider) && (!m.expiresAt || Date.parse(m.expiresAt) > now) && !((this.health.get(m.key) || {}).until > now)
       && (m.costClass === 'free' || (policy === 'paid-per-use' && paidApproved && m.costClass === 'paid'))
       && (privacy !== 'D2' || ['T1', 'T2'].includes(this.providerTrust(m.provider)) && this.providerTrust(m.provider) !== 'T3');
@@ -58,7 +58,8 @@ export class ModelRegistry {
     let pool = this.all().filter((m) => ok(m) && this.#fits(m, role));
     if (!pool.length && ['reasoning', 'structured', 'judge'].includes(role)) pool = this.all().filter((m) => ok(m) && this.#fits(m, 'fast')); // general models, output is validated by the caller
     const score = (m) => (this.scores.get(m.key) || {})[role] || 0;
-    pool.sort((a, b) => score(b) - score(a) || (a.costClass === 'free' ? 0 : 1) - (b.costClass === 'free' ? 0 : 1) || (avgLatency(a.key) ?? 1e9) - (avgLatency(b.key) ?? 1e9) || b.contextLength - a.contextLength || a.key.localeCompare(b.key));
+    const priorityRank = (m) => { const idx = providerPriority.indexOf(m.provider); return idx < 0 ? providerPriority.length + 1 : idx; };
+    pool.sort((a, b) => priorityRank(a) - priorityRank(b) || score(b) - score(a) || (a.costClass === 'free' ? 0 : 1) - (b.costClass === 'free' ? 0 : 1) || (avgLatency(a.key) ?? 1e9) - (avgLatency(b.key) ?? 1e9) || b.contextLength - a.contextLength || a.key.localeCompare(b.key));
     const seen = new Set(); return [...pinned, ...pool].filter((m) => !seen.has(m.key) && seen.add(m.key));
   }
 }

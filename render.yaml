@@ -25,12 +25,13 @@ services:
       # Verify Zoho OAuth write scopes before deploying live (Q27).
       - key: ZOHO_WRITE_ENABLED
         value: "true"
+      # Multi-key rotation and paid/credit providers require the strict $0 free-only guard to be off.
       - key: AI_FREE_ONLY
-        value: "true"
+        value: "false"
       - key: AI_ALLOW_TRIAL_CREDITS
-        value: "false"
+        value: "true"
       - key: AI_ALLOW_KEY_ROTATION
-        value: "false"
+        value: "true"
       - key: NEON_STORAGE_LIMIT_MB
         value: "512"
       - key: NEON_WRITE_STOP_PCT
@@ -146,4 +147,76 @@ services:
       - key: AI_AGENT_SLOT_4_NAME
         sync: false
       - key: AI_PROVIDER_4_API_KEYS
+        sync: false
+      # Flux signing secrets & owner login (private Render env only; never commit values).
+      - key: FLUX_AUTH_SECRET
+        sync: false
+      - key: FLUX_APPROVAL_SECRET
+        sync: false
+      - key: FLUX_AUDIT_KEY
+        sync: false
+      - key: FLUX_OWNER_PASSWORD
+        sync: false
+      # Canonical 10-provider routing pool (priority order, comma-separated key rotation).
+      # Providers with blank/unset keys are skipped cleanly at boot.
+      # 1. OpenRouter (https://openrouter.ai/api/v1)
+      - key: OPENROUTER_MODEL
+        value: openrouter/free
+      # 2. Groq (https://api.groq.com/openai/v1)
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      # 3. Google Gemini
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      # 4. Cerebras (https://api.cerebras.ai/v1)
+      - key: CEREBRAS_MODEL
+        value: gpt-oss-120b
+      # 5. Cloudflare Workers AI
+      - key: CLOUDFLARE_AI_MODEL
+        value: "@cf/meta/llama-3.1-8b-instruct"
+      # 6. NVIDIA NIM (https://integrate.api.nvidia.com/v1)
+      - key: NVIDIA_MODEL
+        value: meta/llama-3.1-70b-instruct
+      # 7. SambaNova Cloud (https://api.sambanova.ai/v1)
+      - key: SAMBANOVA_MODEL
+        value: Meta-Llama-3.3-70B-Instruct
+      # 8. Mistral AI (https://api.mistral.ai/v1)
+      - key: MISTRAL_MODEL
+        value: mistral-small-latest
+      # 9. Anthropic Claude
+      - key: ANTHROPIC_MODEL
+        value: claude-3-5-sonnet-latest
+      # 10. Amazon Bedrock
+      - key: BEDROCK_MODEL
+        value: anthropic.claude-3-5-sonnet-20241022-v2:0
+      - key: AWS_REGION
+        sync: false
+      - key: NVIDIA_API_KEYS
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: SAMBANOVA_API_KEY
+        sync: false
+      - key: MISTRAL_API_KEYS
+        sync: false
+      - key: MISTRAL_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEYS
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      # Singular fallback keys (used when the comma-separated *_KEYS list is unset).
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: CEREBRAS_API_KEY
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
         sync: false

@@ -253,7 +253,7 @@ export class Gateway {
       if (res.ok) return res.json();
       const retryAfterMs = parseRetryAfterHeaderMs(res.headers, this.now(), this.maxCooldownMs);
       this.#markCooldown(slotIdx, res.status, retryAfterMs, await res.text().catch(() => ''), i === order.length - 1);
-      lastErr = new ProviderError(`Model list failed (${res.status})`, { status: res.status, retryable: res.status === 429 || res.status === 529 || res.status >= 500, retryAfterMs });
+      lastErr = new ProviderError(`Model list failed (${res.status})`, { status: res.status, retryable: res.status === 429 || res.status === 413 || res.status === 529 || res.status >= 500, retryAfterMs });
       if (![401, 402, 403, 429, 502, 503, 504, 529].includes(res.status) || i === order.length - 1) break;
       this.stats.rotations += 1;
     }
@@ -278,7 +278,7 @@ export class Gateway {
         const st = Number(res.status || data?.error?.code || 0) || 0;
         const retryAfterMs = parseRetryAfterHeaderMs(res.headers, this.now(), this.maxCooldownMs);
         const { quotaExhausted } = this.#markCooldown(slotIdx, st, retryAfterMs, rawText, i === order.length - 1);
-        lastErr = new ProviderError(String(data?.error?.message || `Model error ${st}`).slice(0, 160), { status: st, retryable: st === 429 || st === 529 || st >= 500 || st === 408, retryAfterMs, rotated: i > 0, quotaExhausted });
+        lastErr = new ProviderError(String(data?.error?.message || `Model error ${st}`).slice(0, 160), { status: st, retryable: st === 429 || st === 413 || st === 529 || st >= 500 || st === 408, retryAfterMs, rotated: i > 0, quotaExhausted });
         if (([401, 402, 403, 408, 429, 529].includes(st) || st >= 500) && i < order.length - 1) { this.stats.rotations += 1; continue; }
         throw lastErr;
       }

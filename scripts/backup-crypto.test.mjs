@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
-const helper = new URL('./backup-crypto.mjs', import.meta.url);
+const helperPath = fileURLToPath(new URL('./backup-crypto.mjs', import.meta.url));
 const key = 'karm-test-backup-key-0123456789abcdef';
 
 test('backup encryption round-trips data and rejects tampering', async () => {
@@ -19,14 +20,14 @@ test('backup encryption round-trips data and rejects tampering', async () => {
     const content = Buffer.from('synthetic backup data; no customer records');
     await writeFile(source, content);
 
-    const encrypt = spawnSync(process.execPath, [helper.pathname, 'encrypt', source, encrypted], {
+    const encrypt = spawnSync(process.execPath, [helperPath, 'encrypt', source, encrypted], {
       env: { ...process.env, BACKUP_ENCRYPTION_KEY: key },
       encoding: 'utf8',
     });
     assert.equal(encrypt.status, 0, encrypt.stderr);
     assert.equal((await readFile(encrypted)).includes(content), false);
 
-    const decrypt = spawnSync(process.execPath, [helper.pathname, 'decrypt', encrypted, restored], {
+    const decrypt = spawnSync(process.execPath, [helperPath, 'decrypt', encrypted, restored], {
       env: { ...process.env, BACKUP_ENCRYPTION_KEY: key },
       encoding: 'utf8',
     });
@@ -36,7 +37,7 @@ test('backup encryption round-trips data and rejects tampering', async () => {
     const altered = await readFile(encrypted);
     altered[altered.length - 1] ^= 1;
     await writeFile(tampered, altered);
-    const attack = spawnSync(process.execPath, [helper.pathname, 'decrypt', tampered, rejected], {
+    const attack = spawnSync(process.execPath, [helperPath, 'decrypt', tampered, rejected], {
       env: { ...process.env, BACKUP_ENCRYPTION_KEY: key },
       encoding: 'utf8',
     });
@@ -48,7 +49,7 @@ test('backup encryption round-trips data and rejects tampering', async () => {
 });
 
 test('backup encryption requires a strong local key', () => {
-  const result = spawnSync(process.execPath, [helper.pathname, 'encrypt', '/does-not-need-to-exist', '/tmp/no-backup-output'], {
+  const result = spawnSync(process.execPath, [helperPath, 'encrypt', '/does-not-need-to-exist', '/tmp/no-backup-output'], {
     env: { ...process.env, BACKUP_ENCRYPTION_KEY: 'short' },
     encoding: 'utf8',
   });

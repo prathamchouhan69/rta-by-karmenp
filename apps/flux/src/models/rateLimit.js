@@ -143,6 +143,15 @@ export function classifyGatewayFailure({ status, consecutive, retryAfterMs, erro
       reason: effectiveRetryMs ? `HTTP 429 (Retry-After ${Math.ceil(duration / 1000)}s)` : 'HTTP 429 rate limit',
     };
   }
+  if (status === 413) {
+    return {
+      duration: Math.max(1000, Math.min(cooldownMs, 10_000)),
+      quarantined: false,
+      quotaExhausted: false,
+      kind: 'rate_limit_rotated',
+      reason: 'HTTP 413 payload too large (rotate key / fall over)',
+    };
+  }
   if (status === 401 || status === 403) {
     return { duration: Math.max(cooldownMs, 600_000), quarantined: true, quotaExhausted: false, kind: null, reason: `HTTP ${status} auth rejected` };
   }

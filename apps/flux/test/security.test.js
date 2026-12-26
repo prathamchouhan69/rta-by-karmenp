@@ -4,6 +4,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { AgentRegistry } from '../src/agents/registry.js';
 import { ADVISORS, validateAdvice } from '../src/agents/advisors.js';
 import { CORE_TOOLS } from '../src/agents/orchestrator.js';
@@ -14,7 +15,7 @@ test('quality gates pass: no hard-coded models, keys, forbidden names, placehold
   const out = execFileSync('node', ['scripts/scan.js'], { encoding: 'utf8' }); assert.match(out, /Scan passed/);
 });
 test('the scan really catches problems (it is not a rubber stamp)', async () => {
-  const { mkdirSync, writeFileSync, rmSync } = await import('node:fs'); const bad = new URL('../src/_scan_probe.js', import.meta.url).pathname;
+  const { mkdirSync, writeFileSync, rmSync } = await import('node:fs'); const bad = fileURLToPath(new URL('../src/_scan_probe.js', import.meta.url));
   writeFileSync(bad, "const m = 'gpt-4';\nconst k = '" + 'sk-' + 'abcdefghijklmnopqrstuvwxyz123456' + "';\n// TODO later\nfetch(u, { method: 'POST' });\n");
   try { assert.throws(() => execFileSync('node', ['scripts/scan.js'], { encoding: 'utf8', stdio: 'pipe' }), (e) => /hard-coded model/.test(e.stderr) && /key-like secret/.test(e.stderr) && /placeholder/.test(e.stderr) && /HTTP write verb/.test(e.stderr)); } finally { rmSync(bad); }
 });

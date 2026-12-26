@@ -18,7 +18,7 @@
     "dev:mock": "npm run dev -w tools/mock-zoho",
     "start": "NODE_ENV=production tsx server.ts",
     "build": "npm run build -w packages/shared && npm run build -w apps/web && npm run build -w apps/proxy && npm run build -w apps/gateway && npm run build -w tools/mock-zoho",
-    "typecheck": "./apps/web/node_modules/.bin/tsc --noEmit -p tsconfig.json && npm run typecheck -w apps/web && npm run typecheck -w apps/proxy && npm run typecheck -w apps/gateway",
+    "typecheck": "node apps/web/node_modules/typescript/bin/tsc --noEmit -p tsconfig.json && npm run typecheck -w apps/web && npm run typecheck -w apps/proxy && npm run typecheck -w apps/gateway",
     "lint": "eslint . --ext .ts,.tsx,.js,.mjs",
     "pretest": "npm run build -w packages/shared",
     "test": "npm run test -w apps/proxy && npm run test -w apps/flux && npm run test -w apps/gateway && node --test scripts/*.test.mjs",

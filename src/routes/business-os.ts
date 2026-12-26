@@ -63,6 +63,12 @@ import {
   simulateFailoverScenario,
   updateProviderFailoverOverride,
 } from '../lib/ai-router.ts';
+import {
+  describeTenProviders,
+  runTenProviderCompletion,
+  TEN_PROVIDER_ENV_VARS,
+  TenProviderRouterError,
+} from '../lib/ten-provider-router.ts';
 
 const GEMINI_SPEC = AI_PROVIDER_SPECS.find((p) => p.id === 'gemini')!;
 
@@ -1704,13 +1710,44 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
       maxTokens: parsed.data.maxTokens ?? 900,
     });
     if (!result) {
-      res.status(503).json({
-        ok: false,
-        error: 'No live AI provider responded. Run Test AI keys in Settings → Secrets Management.',
-      });
-      return;
+      // Fall through to the canonical 10-provider router (key rotation + 429/413/5xx failover).
+      try {
+        const ten = await runTenProviderCompletion({
+          messages: [
+            {
+              role: 'system',
+              content:
+                parsed.data.system ||
+                'You are Flux, the calm, concise business operations AI for Karm Enterprises (India). Never invent figures or credentials.',
+            },
+            { role: 'user', content: parsed.data.message },
+          ],
+          maxTokens: parsed.data.maxTokens ?? 900,
+        });
+        res.json({
+          ok: true,
+          text: ten.text,
+          provider: ten.provider,
+          model: ten.model,
+          fallbackUsed: ten.fallbackUsed,
+          attempted: ten.attempted,
+        });
+        return;
+      } catch (error) {
+        const code = error instanceof TenProviderRouterError ? error.code : 'ALL_FAILED';
+        res.status(code === 'NO_PROVIDER' ? 503 : 502).json({
+          ok: false,
+          error: 'No live AI provider responded. Run Test AI keys in Settings → Secrets Management.',
+          code,
+        });
+        return;
+      }
     }
     res.json({ ok: true, ...result });
+  });
+
+  router.get('/ai/ten-providers', (_req: Request, res: Response) => {
+    res.json({ ok: true, providers: describeTenProviders(), envVars: TEN_PROVIDER_ENV_VARS });
   });
 
   // Safe read-only live Zoho Books snapshot for the iPhone Expo Go companion app
