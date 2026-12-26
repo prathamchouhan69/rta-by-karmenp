@@ -51,7 +51,7 @@ const waitForProxy = async () => {
   for (let attempt = 0; attempt < 30; attempt += 1) {
     try {
       const response = await call('/api/v1/health');
-      if (response.status === 200 && response.body.ok && response.body.data?.mode === 'mock' && !response.body.data.authenticated) return response;
+      if (response.status === 200 && response.body.ok && response.body.data?.mode === 'practice' && !response.body.data.authenticated) return response;
     } catch { /* Wait for the child server to become ready. */ }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }

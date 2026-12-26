@@ -294,23 +294,39 @@ async function readFailure(response: Response): Promise<{ status: number; body: 
   return { status: response.status, body: body.slice(0, 2048) };
 }
 
-function extractOpenAiText(parsed: any): string {
-  return String(parsed?.choices?.[0]?.message?.content ?? parsed?.choices?.[0]?.text ?? '').trim();
+type JsonRecord = Record<string, unknown>;
+
+function asRecord(value: unknown): JsonRecord {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as JsonRecord) : {};
 }
 
-function extractGeminiText(parsed: any): string {
-  const parts = parsed?.candidates?.[0]?.content?.parts;
-  return Array.isArray(parts) ? parts.map((p: any) => String(p?.text ?? '')).join('').trim() : '';
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
 }
 
-function extractAnthropicText(parsed: any): string {
-  const content = parsed?.content;
-  return Array.isArray(content) ? content.map((b: any) => String(b?.text ?? '')).join('').trim() : '';
+function extractOpenAiText(parsed: unknown): string {
+  const choice = asRecord(asArray(asRecord(parsed).choices)[0]);
+  const message = asRecord(choice.message);
+  return String(message.content ?? choice.text ?? '').trim();
 }
 
-function extractBedrockText(parsed: any): string {
-  if (Array.isArray(parsed?.content)) return extractAnthropicText(parsed);
-  return String(parsed?.output?.message?.content?.[0]?.text ?? parsed?.generation ?? parsed?.completion ?? '').trim();
+function extractGeminiText(parsed: unknown): string {
+  const candidate = asRecord(asArray(asRecord(parsed).candidates)[0]);
+  const content = asRecord(candidate.content);
+  return asArray(content.parts).map((part) => String(asRecord(part).text ?? '')).join('').trim();
+}
+
+function extractAnthropicText(parsed: unknown): string {
+  return asArray(asRecord(parsed).content).map((block) => String(asRecord(block).text ?? '')).join('').trim();
+}
+
+function extractBedrockText(parsed: unknown): string {
+  const response = asRecord(parsed);
+  if (Array.isArray(response.content)) return extractAnthropicText(response);
+  const output = asRecord(response.output);
+  const message = asRecord(output.message);
+  const firstBlock = asRecord(asArray(message.content)[0]);
+  return String(firstBlock.text ?? response.generation ?? response.completion ?? '').trim();
 }
 
 function hmac(key: Buffer | string, data: string): Buffer {
@@ -376,7 +392,7 @@ async function callProvider(
       const failure = await readFailure(res);
       return { text: '', status: failure.status };
     }
-    const parsed: any = await res.json();
+    const parsed: unknown = await res.json();
     return { text: extractGeminiText(parsed), status: res.status };
   }
 
@@ -394,7 +410,7 @@ async function callProvider(
       const failure = await readFailure(res);
       return { text: '', status: failure.status };
     }
-    const parsed: any = await res.json();
+    const parsed: unknown = await res.json();
     return { text: extractAnthropicText(parsed), status: res.status };
   }
 
@@ -423,7 +439,7 @@ async function callProvider(
       const failure = await readFailure(res);
       return { text: '', status: failure.status };
     }
-    const parsed: any = await res.json();
+    const parsed: unknown = await res.json();
     return { text: extractBedrockText(parsed), status: res.status };
   }
 
@@ -438,7 +454,7 @@ async function callProvider(
     const failure = await readFailure(res);
     return { text: '', status: failure.status };
   }
-  const parsed: any = await res.json();
+  const parsed: unknown = await res.json();
   return { text: extractOpenAiText(parsed), status: res.status };
 }
 
