@@ -5,6 +5,8 @@ import {
   onAuthStateChanged,
   sendEmailVerification,
   signInWithEmailAndPassword,
+  signInWithCredential,
+  GoogleAuthProvider,
   signOut,
   type Auth,
   type User,
@@ -40,6 +42,13 @@ export async function signInWithEmail(email: string, password: string): Promise<
   const auth = getMobileFirebaseAuth();
   const credential = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
   return credential.user;
+}
+
+export async function signInWithGoogleIdToken(idToken: string, accessToken?: string): Promise<User> {
+  const auth = getMobileFirebaseAuth();
+  const credential = GoogleAuthProvider.credential(idToken, accessToken);
+  const result = await signInWithCredential(auth, credential);
+  return result.user;
 }
 
 export async function signUpWithEmail(email: string, password: string): Promise<User> {
