@@ -74,6 +74,20 @@ export async function createPostgresStore(databaseUrl, seed, injectedPool) {
         attempt_count integer NOT NULL CHECK (attempt_count > 0)
       )
     `);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS karm_revoked_tokens (
+        jti text PRIMARY KEY,
+        expires_at_sec bigint NOT NULL,
+        revoked_at timestamptz NOT NULL DEFAULT now()
+      )
+    `);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS karm_revocation_meta (
+        id text PRIMARY KEY,
+        revoked_before_sec bigint NOT NULL DEFAULT 0,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      )
+    `);
     await pool.query('SELECT 1');
     for (const [entity, records] of Object.entries(seed)) {
       const idKey = idKeys[entity] ?? `${entity.slice(0, -1)}_id`;
@@ -225,8 +239,48 @@ export async function createPostgresStore(databaseUrl, seed, injectedPool) {
       );
       if (result.rowCount !== 1) throw new Error('Could not persist the idempotency response');
     },
+    async recordRevokedToken(jti, expSec) {
+      await pool.query(
+        `INSERT INTO karm_revoked_tokens (jti, expires_at_sec)
+         VALUES ($1, $2)
+         ON CONFLICT (jti) DO UPDATE SET expires_at_sec = EXCLUDED.expires_at_sec`,
+        [jti, expSec],
+      );
+      await pool.query('DELETE FROM karm_revoked_tokens WHERE expires_at_sec <= $1', [Math.floor(Date.now() / 1000)]);
+    },
+    async recordRevokeAll(beforeSec) {
+      await pool.query(
+        `INSERT INTO karm_revocation_meta (id, revoked_before_sec, updated_at)
+         VALUES ('global', $1, now())
+         ON CONFLICT (id) DO UPDATE SET revoked_before_sec = GREATEST(karm_revocation_meta.revoked_before_sec, EXCLUDED.revoked_before_sec), updated_at = now()`,
+        [beforeSec],
+      );
+      await pool.query('DELETE FROM karm_revoked_tokens');
+    },
+    async loadRevocations() {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const [jtisRes, metaRes] = await Promise.all([
+        pool.query('SELECT jti, expires_at_sec FROM karm_revoked_tokens WHERE expires_at_sec > $1', [nowSec]),
+        pool.query("SELECT revoked_before_sec FROM karm_revocation_meta WHERE id = 'global'"),
+      ]);
+      return {
+        jtis: jtisRes.rows.map((r) => ({ jti: String(r.jti), exp: Number(r.expires_at_sec) })),
+        beforeSec: Number(metaRes.rows[0]?.revoked_before_sec || 0),
+      };
+    },
     async recordAudit(entry) {
-      const record = { ...entry, audit_id: randomUUID(), time: new Date().toISOString() };
+      const now = new Date();
+      const timeIst = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).format(now).replace(', ', 'T') + '+05:30';
+      const record = { ...entry, audit_id: randomUUID(), time: now.toISOString(), time_ist: timeIst };
       const result = await pool.query(
         'INSERT INTO karm_audit (audit_id, time, body) VALUES ($1, $2, $3::jsonb) RETURNING audit_order',
         [record.audit_id, record.time, JSON.stringify(record)],

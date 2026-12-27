@@ -23,6 +23,7 @@
     "pretest": "npm run build -w packages/shared",
     "test": "npm run test -w apps/proxy && npm run test -w apps/flux && npm run test -w apps/gateway && node --test scripts/*.test.mjs",
     "test:e2e": "node scripts/e2e-smoke.mjs",
+    "zoho:accept": "node scripts/zoho-sandbox-accept.mjs",
     "verify": "npm run typecheck && npm run lint && npm test && npm run build && npm run test:e2e",
     "validate:env": "node scripts/validate-env.mjs --env-file=.env.production",
     "validate:env:fix": "node scripts/validate-env.mjs --fix --env-file=.env.production",

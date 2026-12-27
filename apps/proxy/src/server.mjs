@@ -175,6 +175,17 @@ const store = await createStore(
   config.env.DATABASE_URL,
   { seedPracticeData: config.mode === 'mock' },
 );
+if (typeof store.loadRevocations === 'function') {
+  try {
+    config.auth.hydrateRevocations?.(await store.loadRevocations());
+  } catch {
+    console.warn('Could not hydrate revoked tokens from PostgreSQL at boot');
+  }
+  config.auth.attachPersistence?.({
+    onRevokeToken: (jti, expSec) => store.recordRevokedToken?.(jti, expSec),
+    onRevokeAll: (beforeSec) => store.recordRevokeAll?.(beforeSec),
+  });
+}
 const app = new Hono();
 const maxLoginAttempts = Number(config.env.OWNER_LOGIN_MAX_ATTEMPTS || 5);
 const loginLimiter = config.env.DATABASE_URL
@@ -284,12 +295,31 @@ app.post('/api/v1/auth/session', async (c) => {
   }
   const body = await readBody(c);
   if (!body.ok) return failure(c, body.status, body.code, body.message);
+  for (const key of Object.keys(body.value)) {
+    if (key !== 'setup_code') {
+      return failure(c, 422, 'UNKNOWN_FIELD', `Unknown field "${key}" is not allowed`);
+    }
+  }
   if (!config.auth.authenticateSetupCode(body.value.setup_code)) {
+    await store.recordAudit({
+      action: 'signin_failed',
+      resource: 'auth',
+      route: c.req.path,
+      device_id: c.req.header('X-Device-Id') || 'web',
+      result: 'denied',
+    }).catch(() => {});
     return failure(c, 401, 'INVALID_CREDENTIALS', 'The sign-in code is incorrect');
   }
   await loginLimiter.clear(rateLimitKey);
   const session = config.auth.issueToken();
   config.auth.setSessionCookie(c, session.access_token);
+  await store.recordAudit({
+    action: 'signin',
+    resource: 'auth',
+    route: c.req.path,
+    device_id: c.req.header('X-Device-Id') || 'web',
+    result: 'success',
+  }).catch(() => {});
   return c.json({ ok: true, data: { ...session, message: 'Signed in successfully' } });
 });
 

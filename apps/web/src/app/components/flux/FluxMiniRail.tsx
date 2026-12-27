@@ -7,6 +7,7 @@ import {
   FlaskConical,
   LayoutGrid,
   MapPin,
+  MessageSquareText,
   PackageSearch,
   Sparkles,
   Users,
@@ -32,6 +33,7 @@ export function buildFluxRailGroups(enquiriesCount: number): FluxRailGroup[] {
       label: 'Assist',
       items: [
         { id: 'copilot', label: 'Daily Copilot', icon: Sparkles },
+        { id: 'assistant', label: 'Free Assistant', icon: MessageSquareText },
         { id: 'agentic', label: 'Agentic Hub', icon: ClipboardCheck, badge: 'NEW' },
         { id: 'chat', label: 'Flux Chat', icon: BrainCircuit },
         { id: 'board', label: 'Advisory Board', icon: Users, badge: '12' },

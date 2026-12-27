@@ -43,6 +43,7 @@ import { DatabaseMemoryPanel } from '../components/sourcing/DatabaseMemoryPanel'
 import { SuppliersDocsDashboardPanel } from '../components/sourcing/SuppliersDocsDashboardPanel';
 import { FluxCommandCenter, type CommandCenterSection } from '../components/command-center/FluxCommandCenter';
 import { AiResearchLabPanel } from '../components/ai-suite/AiResearchLabPanel';
+import { FreeAssistantPanel } from '../components/flux/FreeAssistantPanel';
 import { MapsAndGroundingPanel } from '../components/ai-suite/MapsAndGroundingPanel';
 import { AdvisoryBoardPanel } from '../components/flux/AdvisoryBoardPanel';
 import { FluxOpsToolsPanel } from '../components/flux/FluxOpsToolsPanel';
@@ -87,7 +88,7 @@ const CONFIDENCE_TONE = {
 } as const;
 
 type SourcingSubTab = 'search' | 'enquiries' | 'database' | 'suppliers' | 'dashboard';
-type FluxTab = 'copilot' | 'agentic' | CommandCenterSection | 'chat' | 'board' | 'ops-tools' | 'briefing-audit' | 'ai-lab' | 'maps-search' | SourcingSubTab;
+type FluxTab = 'copilot' | 'assistant' | 'agentic' | CommandCenterSection | 'chat' | 'board' | 'ops-tools' | 'briefing-audit' | 'ai-lab' | 'maps-search' | SourcingSubTab;
 
 const COMMAND_CENTER_SECTIONS: CommandCenterSection[] = [
   'overview',
@@ -152,7 +153,7 @@ export const FluxScreen: React.FC = () => {
 
   const resolveRouteSub = (sub: string | null): FluxTab => {
     const valid: FluxTab[] = [
-      'copilot', 'agentic', 'chat', 'board', 'ops-tools', 'briefing-audit', 'ai-lab', 'maps-search',
+      'copilot', 'assistant', 'agentic', 'chat', 'board', 'ops-tools', 'briefing-audit', 'ai-lab', 'maps-search',
       'overview', 'bi', 'plans', 'sales', 'research', 'outreach', 'meetings', 'reviews',
       'search', 'enquiries', 'database', 'suppliers', 'dashboard',
     ];
@@ -1068,6 +1069,10 @@ export const FluxScreen: React.FC = () => {
             </button>
           ))}
         </div>
+      ) : null}
+
+      {activeTab === 'assistant' ? (
+        <FreeAssistantPanel notify={notify} />
       ) : null}
 
       {activeTab === 'agentic' ? (

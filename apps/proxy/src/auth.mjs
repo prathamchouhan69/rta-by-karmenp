@@ -16,7 +16,16 @@ const COOKIE_OPTIONS = {
   path: '/'
 };
 
-export function createAuth({ setupCode, secret, required, appOrigin = 'https://localhost' }) {
+export function readCookieToken(cookieHeader) {
+  const raw = String(cookieHeader || '');
+  for (const part of raw.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(`${COOKIE_NAME}=`)) return trimmed.slice(COOKIE_NAME.length + 1).trim();
+  }
+  return '';
+}
+
+export function createAuth({ setupCode, secret, required, appOrigin = 'https://localhost', onRevokeToken, onRevokeAll }) {
   if (required && (!setupCode || !secret)) throw new Error('SETUP_CODE and SESSION_SECRET are required when API authentication is enabled');
   if (required && setupCode.length < 16) throw new Error('SETUP_CODE must contain at least 16 characters');
   if (required && setupCode.startsWith('replace-')) throw new Error('Replace the example SETUP_CODE before enabling authentication');
@@ -27,6 +36,8 @@ export function createAuth({ setupCode, secret, required, appOrigin = 'https://l
   const cookieSameSite = isSecureOrigin ? 'None' : 'Lax';
   const revokedJtis = new Map();
   let revokedBeforeSec = 0;
+  let revokeTokenHook = onRevokeToken;
+  let revokeAllHook = onRevokeAll;
 
   const pruneRevoked = (nowSec) => {
     if (revokedJtis.size > 2000) {
@@ -57,6 +68,21 @@ export function createAuth({ setupCode, secret, required, appOrigin = 'https://l
 
   return {
     required,
+    attachPersistence({ onRevokeToken: nextTokenHook, onRevokeAll: nextAllHook } = {}) {
+      if (nextTokenHook) revokeTokenHook = nextTokenHook;
+      if (nextAllHook) revokeAllHook = nextAllHook;
+    },
+    hydrateRevocations({ jtis = [], beforeSec = 0 } = {}) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (Number.isInteger(beforeSec) && beforeSec > revokedBeforeSec) {
+        revokedBeforeSec = beforeSec;
+      }
+      for (const item of jtis) {
+        if (item?.jti && Number.isInteger(item.exp) && item.exp > nowSec) {
+          revokedJtis.set(item.jti, item.exp);
+        }
+      }
+    },
     authenticateSetupCode(value) {
       return Boolean(setupCode && typeof value === 'string' && secureEqual(value, setupCode));
     },
@@ -83,11 +109,14 @@ export function createAuth({ setupCode, secret, required, appOrigin = 'https://l
       const nowSec = Math.floor(Date.now() / 1000);
       revokedJtis.set(claims.jti, claims.exp);
       pruneRevoked(nowSec);
+      Promise.resolve(revokeTokenHook?.(claims.jti, claims.exp)).catch(() => {});
       return true;
     },
     revokeAll() {
-      revokedBeforeSec = Math.floor(Date.now() / 1000) + 1;
+      const cutoff = Math.floor(Date.now() / 1000) + 1;
+      revokedBeforeSec = cutoff;
       revokedJtis.clear();
+      Promise.resolve(revokeAllHook?.(cutoff)).catch(() => {});
     },
     verifyToken(token) {
       const claims = decodeVerifiedClaims(token);

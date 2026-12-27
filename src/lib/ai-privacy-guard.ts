@@ -80,6 +80,33 @@ export function sanitizeTextForAi(input: string): SanitizationResult {
   return { sanitizedText: text, redactionCount };
 }
 
+const SENSITIVE_BUSINESS_HINT_PATTERN =
+  /\b(gstin|gst\s*(?:no|number|return|invoice|filing|rate)?|gstr-?[123]|hsn|sac\s*code|pan\s*(?:no|number|card)?|aadhaar|ifsc|bank\s*(?:account|balance|statement|details)|account\s*(?:no|number)|invoice\s*(?:no|number|#)|ledger|balance\s*sheet|p&l|profit\s*and\s*loss|payable|receivable|outstanding\s*dues|tax\s*invoice|e-?way\s*bill|zoho\s*books|salary|payroll|customer\s*(?:data|list|gst|ledger|balance)|client\s*(?:gst|ledger|balance))\b/i;
+
+/**
+ * Detects whether text references customer, GST, tax, or financial data that must
+ * never be routed to providers that may train on prompts (e.g., Gemini free tier,
+ * NVIDIA trial, Cohere trial, or OmniRoute).
+ */
+export function containsSensitiveBusinessData(input: string): boolean {
+  if (!input) return false;
+  if (REDACTION_RULES.some((rule) => { rule.pattern.lastIndex = 0; return rule.pattern.test(input); })) {
+    return true;
+  }
+  return SENSITIVE_BUSINESS_HINT_PATTERN.test(input);
+}
+
+/**
+ * In production, prototyping/trial-only providers (NVIDIA NIM, Cohere) are disabled
+ * unless ALLOW_TRIAL_PROVIDERS=true is explicitly configured.
+ */
+export function isTrialProviderAllowed(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if ((env.NODE_ENV ?? '').trim().toLowerCase() !== 'production') return true;
+  return (env.ALLOW_TRIAL_PROVIDERS ?? '').trim().toLowerCase() === 'true';
+}
+
 export interface SafeAiUsageLogEntry {
   provider: string;
   model: string;

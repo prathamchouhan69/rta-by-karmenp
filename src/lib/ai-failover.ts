@@ -566,6 +566,18 @@ export function classifyFailure(
     };
   }
 
+  // HTTP 413: payload/context too large for this model/provider — jump straight to next provider
+  if (status === 413) {
+    return {
+      kind: 'transient',
+      cooldownMs: 0,
+      quarantine: false,
+      reason: 'HTTP 413 payload/context too large — failing over',
+      rotateKey: false,
+      countForCircuit: false,
+    };
+  }
+
   if (status === 0 || status === 408 || status >= 500) {
     const shortBase = Math.min(baseMs, 15_000);
     const backoff = computeBackoffMs(consecutiveFailures, shortBase, Math.min(maxMs, 120_000), 0.15, rng);

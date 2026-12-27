@@ -167,6 +167,9 @@ export function classifyGatewayFailure({ status, consecutive, retryAfterMs, erro
       reason: 'HTTP 529 overloaded',
     };
   }
+  if (status === 413) {
+    return { duration: 0, quarantined: false, quotaExhausted: false, kind: 'payload_too_large', reason: 'HTTP 413 payload/context too large' };
+  }
   if (status >= 500 || status === 408 || status === 0) {
     return {
       duration: computeBackoffMs(consecutive, Math.min(cooldownMs, 15_000), Math.min(maxCooldownMs, 120_000), rng),

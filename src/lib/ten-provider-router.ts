@@ -8,6 +8,7 @@
  * an optional provider key is blank. Keys stay in memory only — never logged.
  */
 import { createHash, createHmac } from 'node:crypto';
+import { containsSensitiveBusinessData, isTrialProviderAllowed } from './ai-privacy-guard.ts';
 
 export type TenProviderId =
   | 'openrouter'
@@ -21,10 +22,12 @@ export type TenProviderId =
   | 'anthropic'
   | 'bedrock';
 
+export type UnifiedProviderId = TenProviderId | 'zai' | 'cohere' | 'omniroute';
+
 export type TenProviderProtocol = 'openai' | 'gemini' | 'anthropic' | 'bedrock';
 
-export interface TenProviderSpec {
-  readonly id: TenProviderId;
+export interface TenProviderSpec<TId extends string = TenProviderId> {
+  readonly id: TId;
   readonly priority: number;
   readonly name: string;
   readonly protocol: TenProviderProtocol;
@@ -33,6 +36,8 @@ export interface TenProviderSpec {
   readonly modelEnvVar: string;
   readonly defaultModel: string;
   readonly requiredEnvVars: readonly string[];
+  readonly isTrialOnlyInProd?: boolean;
+  readonly mayTrainOnPrompts?: boolean;
 }
 
 export const TEN_PROVIDER_SPECS: readonly TenProviderSpec[] = [
@@ -152,6 +157,77 @@ export const TEN_PROVIDER_ENV_VARS: readonly string[] = Object.freeze(
   [...new Set(TEN_PROVIDER_SPECS.flatMap((p) => [...p.keyEnvVars, ...p.requiredEnvVars, p.modelEnvVar]))].sort(),
 );
 
+/**
+ * Full 13-provider priority order combining the canonical 10 providers with
+ * Z.ai, Cohere, and OmniRoute plus production trial and training-risk guards.
+ */
+export const THIRTEEN_PROVIDER_SPECS: readonly TenProviderSpec<UnifiedProviderId>[] = [
+  { ...TEN_PROVIDER_SPECS[0]!, priority: 1 }, // openrouter
+  { ...TEN_PROVIDER_SPECS[1]!, priority: 2 }, // groq
+  {
+    ...TEN_PROVIDER_SPECS[2]!,
+    priority: 3,
+    defaultModel: 'gemini-3.8-flash',
+    mayTrainOnPrompts: true,
+  }, // gemini
+  {
+    id: 'zai',
+    priority: 4,
+    name: 'Z.ai',
+    protocol: 'openai',
+    baseUrl: 'https://api.z.ai/api/paas/v4',
+    keyEnvVars: ['ZAI_API_KEYS', 'ZAI_API_KEY'],
+    modelEnvVar: 'ZAI_MODEL',
+    defaultModel: 'glm-4.7-flash',
+    requiredEnvVars: [],
+  },
+  { ...TEN_PROVIDER_SPECS[4]!, priority: 5 }, // cloudflare
+  { ...TEN_PROVIDER_SPECS[6]!, priority: 6 }, // sambanova
+  { ...TEN_PROVIDER_SPECS[3]!, priority: 7 }, // cerebras
+  {
+    ...TEN_PROVIDER_SPECS[5]!,
+    priority: 8,
+    isTrialOnlyInProd: true,
+    mayTrainOnPrompts: true,
+  }, // nvidia
+  {
+    id: 'cohere',
+    priority: 9,
+    name: 'Cohere (Trial)',
+    protocol: 'openai',
+    baseUrl: 'https://api.cohere.ai/compatibility/v1',
+    keyEnvVars: ['COHERE_API_KEYS', 'COHERE_API_KEY'],
+    modelEnvVar: 'COHERE_MODEL',
+    defaultModel: 'command-a-03-2025',
+    requiredEnvVars: [],
+    isTrialOnlyInProd: true,
+    mayTrainOnPrompts: true,
+  },
+  { ...TEN_PROVIDER_SPECS[7]!, priority: 10 }, // mistral
+  { ...TEN_PROVIDER_SPECS[8]!, priority: 11 }, // anthropic
+  { ...TEN_PROVIDER_SPECS[9]!, priority: 12 }, // bedrock
+  {
+    id: 'omniroute',
+    priority: 13,
+    name: 'OmniRoute Gateway',
+    protocol: 'openai',
+    baseUrl: '${OMNIROUTE_BASE_URL}',
+    keyEnvVars: ['OMNIROUTE_API_KEYS', 'OMNIROUTE_API_KEY'],
+    modelEnvVar: 'OMNIROUTE_MODEL',
+    defaultModel: 'auto',
+    requiredEnvVars: ['OMNIROUTE_BASE_URL'],
+    mayTrainOnPrompts: true,
+  },
+];
+
+export const THIRTEEN_PROVIDER_PRIORITY: readonly UnifiedProviderId[] = Object.freeze(
+  THIRTEEN_PROVIDER_SPECS.map((p) => p.id),
+);
+
+export const THIRTEEN_PROVIDER_ENV_VARS: readonly string[] = Object.freeze(
+  [...new Set(THIRTEEN_PROVIDER_SPECS.flatMap((p) => [...p.keyEnvVars, ...p.requiredEnvVars, p.modelEnvVar]))].sort(),
+);
+
 export interface TenProviderConfig {
   readonly id: TenProviderId;
   readonly priority: number;
@@ -228,15 +304,33 @@ export function parseRotatingKeys(env: Record<string, string | undefined>, envVa
   return keys;
 }
 
-export function loadTenProviderConfigs(env: Record<string, string | undefined> = process.env): TenProviderConfig[] {
-  const configs: TenProviderConfig[] = [];
-  for (const spec of TEN_PROVIDER_SPECS) {
+function resolveProviderConfigs<TId extends string>(
+  specs: readonly TenProviderSpec<TId>[],
+  env: Record<string, string | undefined>,
+  options?: { enforceGuards?: boolean; sensitiveData?: boolean },
+): Array<Omit<TenProviderConfig, 'id'> & { id: TId }> {
+  const allowTrial = !options?.enforceGuards || isTrialProviderAllowed(env);
+  const sensitive = Boolean(options?.sensitiveData);
+  const configs: Array<Omit<TenProviderConfig, 'id'> & { id: TId }> = [];
+  for (const spec of specs) {
+    if (options?.enforceGuards && spec.isTrialOnlyInProd && !allowTrial) continue;
+    if (options?.enforceGuards && sensitive && spec.mayTrainOnPrompts) continue;
     if (spec.requiredEnvVars.some((k) => isPlaceholderEnvValue(env[k], k))) continue;
     const keys = parseRotatingKeys(env, spec.keyEnvVars);
     if (keys.length === 0 && spec.protocol !== 'bedrock') continue;
     const model = String(env[spec.modelEnvVar] ?? '').trim() || spec.defaultModel;
-    const baseUrl = spec.baseUrl.replace(/\$\{([A-Z0-9_]+)\}/g, (_, name: string) => String(env[name] ?? '').trim());
-    if (baseUrl.includes('${')) continue;
+    const rawBase = spec.baseUrl.replace(/\$\{([A-Z0-9_]+)\}/g, (_, name: string) => String(env[name] ?? '').trim());
+    const baseUrl = rawBase.replace(/\/+$/, '');
+    if (!baseUrl || baseUrl.includes('${')) continue;
+    if (spec.requiredEnvVars.includes('OMNIROUTE_BASE_URL')) {
+      try {
+        const parsed = new URL(baseUrl);
+        const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+        if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) continue;
+      } catch {
+        continue;
+      }
+    }
     const accessKeyId = spec.protocol === 'bedrock' ? String(env.AWS_ACCESS_KEY_ID ?? '').trim() : undefined;
     const region = spec.protocol === 'bedrock' ? String(env.AWS_REGION ?? '').trim() : undefined;
     configs.push({
@@ -254,6 +348,20 @@ export function loadTenProviderConfigs(env: Record<string, string | undefined> =
   return configs;
 }
 
+export function loadTenProviderConfigs(env: Record<string, string | undefined> = process.env): TenProviderConfig[] {
+  return resolveProviderConfigs(TEN_PROVIDER_SPECS, env);
+}
+
+export function loadUnifiedProviderConfigs(
+  env: Record<string, string | undefined> = process.env,
+  options?: { sensitiveData?: boolean },
+): Array<Omit<TenProviderConfig, 'id'> & { id: UnifiedProviderId }> {
+  return resolveProviderConfigs(THIRTEEN_PROVIDER_SPECS, env, {
+    enforceGuards: true,
+    ...(options?.sensitiveData !== undefined ? { sensitiveData: options.sensitiveData } : {}),
+  });
+}
+
 /** Safe, secret-free snapshot of the configured 10-provider pool. */
 export function describeTenProviders(env: Record<string, string | undefined> = process.env): TenProviderDescriptor[] {
   const byId = new Map(loadTenProviderConfigs(env).map((c) => [c.id, c]));
@@ -267,6 +375,29 @@ export function describeTenProviders(env: Record<string, string | undefined> = p
       baseUrl: config?.baseUrl ?? '',
       keyCount: config?.keys.length ?? 0,
       configured: Boolean(config),
+    };
+  });
+}
+
+/** Safe, secret-free snapshot of the unified 13-provider pool. */
+export function describeUnifiedProviders(
+  env: Record<string, string | undefined> = process.env,
+): Array<Omit<TenProviderDescriptor, 'id'> & { id: UnifiedProviderId; isTrialOnlyInProd: boolean; mayTrainOnPrompts: boolean }> {
+  const allowTrial = isTrialProviderAllowed(env);
+  const byId = new Map(resolveProviderConfigs(THIRTEEN_PROVIDER_SPECS, env).map((c) => [c.id, c]));
+  return THIRTEEN_PROVIDER_SPECS.map((spec) => {
+    const config = byId.get(spec.id);
+    const trialBlocked = Boolean(spec.isTrialOnlyInProd && !allowTrial);
+    return {
+      id: spec.id,
+      priority: spec.priority,
+      name: spec.name,
+      model: config?.model ?? spec.defaultModel,
+      baseUrl: config?.baseUrl ?? '',
+      keyCount: config?.keys.length ?? 0,
+      configured: Boolean(config) && !trialBlocked,
+      isTrialOnlyInProd: Boolean(spec.isTrialOnlyInProd),
+      mayTrainOnPrompts: Boolean(spec.mayTrainOnPrompts),
     };
   });
 }
@@ -458,10 +589,75 @@ async function callProvider(
   return { text: extractOpenAiText(parsed), status: res.status };
 }
 
+export interface UnifiedPoolCompletionResult<TId extends string = UnifiedProviderId> {
+  readonly text: string;
+  readonly provider: TId;
+  readonly providerName: string;
+  readonly model: string;
+  readonly keyIndex: number;
+  readonly fallbackUsed: boolean;
+  readonly attempted: ReadonlyArray<Omit<TenProviderAttempt, 'provider'> & { provider: TId }>;
+}
+
+async function runPoolCompletion<TId extends string>(
+  configs: ReadonlyArray<Omit<TenProviderConfig, 'id'> & { id: TId }>,
+  messages: Array<{ role: string; content: string }>,
+  options: TenProviderCompletionOptions,
+  fetchFn: typeof fetch,
+): Promise<UnifiedPoolCompletionResult<TId>> {
+  if (configs.length === 0) {
+    throw new TenProviderRouterError('NO_PROVIDER', 'No AI provider credentials are configured.');
+  }
+  const attempted: Array<Omit<TenProviderAttempt, 'provider'> & { provider: TId }> = [];
+  for (const config of configs) {
+    const keys = config.protocol === 'bedrock' ? [config.keys[0] ?? ''] : config.keys;
+    for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) {
+      try {
+        const result = await callProvider(
+          config as TenProviderConfig,
+          keys[keyIndex]!,
+          messages,
+          options,
+          fetchFn,
+        );
+        if (result.text) {
+          return {
+            text: result.text,
+            provider: config.id,
+            providerName: config.name,
+            model: config.model,
+            keyIndex,
+            fallbackUsed: attempted.length > 0,
+            attempted: [
+              ...attempted,
+              { provider: config.id, model: config.model, keyIndex, ok: true, status: result.status },
+            ],
+          };
+        }
+        attempted.push({
+          provider: config.id,
+          model: config.model,
+          keyIndex,
+          ok: false,
+          status: result.status,
+          reason: 'Empty response',
+        });
+      } catch (error) {
+        const reason = error instanceof Error ? error.message.slice(0, 200) : 'Unknown transport error';
+        attempted.push({ provider: config.id, model: config.model, keyIndex, ok: false, reason });
+      }
+    }
+  }
+  throw new TenProviderRouterError(
+    'ALL_FAILED',
+    'Every configured AI provider failed.',
+    attempted as TenProviderAttempt[],
+  );
+}
+
 /**
- * Executes one chat completion across the 10-provider pool.
- * Keys rotate on 429/rate-limit, 413, 401/403, and 5xx; then falls through to the
- * next provider in priority order. Never throws because an optional key is blank.
+ * Executes one chat completion across the canonical 10-provider pool.
+ * Keys rotate on 429/rate-limit, 413, 401/403, and 5xx; then falls through in priority order.
  */
 export async function runTenProviderCompletion(
   options: TenProviderCompletionOptions,
@@ -472,34 +668,32 @@ export async function runTenProviderCompletion(
     ? options.messages.map((m) => ({ role: m.role, content: m.content }))
     : [{ role: 'user', content: options.prompt ?? '' }];
   const configs = loadTenProviderConfigs(env);
-  if (configs.length === 0) {
-    throw new TenProviderRouterError('NO_PROVIDER', 'No AI provider credentials are configured.');
-  }
+  const res = await runPoolCompletion(configs, messages, options, fetchFn);
+  return {
+    text: res.text,
+    provider: res.provider,
+    model: res.model,
+    keyIndex: res.keyIndex,
+    fallbackUsed: res.fallbackUsed,
+    attempted: res.attempted,
+  };
+}
 
-  const attempted: TenProviderAttempt[] = [];
-  for (const config of configs) {
-    const keys = config.protocol === 'bedrock'
-      ? [config.keys[0] ?? '']
-      : config.keys;
-    for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) {
-      try {
-        const result = await callProvider(config, keys[keyIndex]!, messages, options, fetchFn);
-        if (result.text) {
-          return {
-            text: result.text,
-            provider: config.id,
-            model: config.model,
-            keyIndex,
-            fallbackUsed: attempted.length > 0,
-            attempted: [...attempted, { provider: config.id, model: config.model, keyIndex, ok: true, status: result.status }],
-          };
-        }
-        attempted.push({ provider: config.id, model: config.model, keyIndex, ok: false, status: result.status, reason: 'Empty response' });
-      } catch (error) {
-        const reason = error instanceof Error ? error.message.slice(0, 200) : 'Unknown transport error';
-        attempted.push({ provider: config.id, model: config.model, keyIndex, ok: false, reason });
-      }
-    }
-  }
-  throw new TenProviderRouterError('ALL_FAILED', 'Every configured AI provider failed.', attempted);
+/**
+ * Executes one chat completion across the unified 13-provider pool (canonical 10 + Z.ai,
+ * Cohere, and OmniRoute), enforcing ALLOW_TRIAL_PROVIDERS in production and skipping
+ * training-risk providers when prompts contain sensitive customer/GST/financial data.
+ */
+export async function runThirteenProviderCompletion(
+  options: TenProviderCompletionOptions & { sensitiveData?: boolean },
+): Promise<UnifiedPoolCompletionResult<UnifiedProviderId>> {
+  const env = options.env ?? process.env;
+  const fetchFn = options.fetchFn ?? fetch;
+  const messages = options.messages?.length
+    ? options.messages.map((m) => ({ role: m.role, content: m.content }))
+    : [{ role: 'user', content: options.prompt ?? '' }];
+  const combinedText = messages.map((m) => m.content).join('\n');
+  const sensitiveData = options.sensitiveData ?? containsSensitiveBusinessData(combinedText);
+  const configs = loadUnifiedProviderConfigs(env, { sensitiveData });
+  return runPoolCompletion(configs, messages, options, fetchFn);
 }

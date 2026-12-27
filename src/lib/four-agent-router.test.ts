@@ -14,7 +14,7 @@ import {
   type ProviderQuotaRecord,
   type QuotaStoreAdapter,
 } from './four-agent-router.ts';
-import type { SafeAiUsageLogEntry } from './ai-privacy-guard.ts';
+import { sanitizeTextForAi, type SafeAiUsageLogEntry } from './ai-privacy-guard.ts';
 
 function createSpyQuotaStore(): {
   store: QuotaStoreAdapter;
@@ -50,7 +50,7 @@ test('Clean boot with zero AI keys returns AI_NOT_CONFIGURED on status and advis
   assert.equal(snap.totalKeyCount, 0);
   assert.equal(snap.paused, true);
   assert.equal(snap.earliestResetAt, null);
-  assert.equal(snap.totalSlots, 13);
+  assert.equal(snap.totalSlots, 14);
 
   const res = await runFourAgentAdvisoryCompletion({
     prompt: 'Analyze weekly priorities',
@@ -266,8 +266,34 @@ test('OpenRouter :free guard, Gemini image block, OmniRoute Anthropic, and PII s
   let capturedUrl = '';
   const omniKey = 'omni_secret_pool_key_xyz';
 
+  const piiText = 'Contact alice@example.com GSTIN 27ABCDE1234F1Z5 amount ₹99,000 key sk-1234567890abcdefghijklmnop';
+  const sanitized = sanitizeTextForAi(piiText);
+  assert.equal(sanitized.sanitizedText.includes('alice@example.com'), false);
+  assert.equal(sanitized.sanitizedText.includes('27ABCDE1234F1Z5'), false);
+  assert.equal(sanitized.sanitizedText.includes('99,000'), false);
+  assert.equal(sanitized.sanitizedText.includes('sk-1234567890abcdefghijklmnop'), false);
+
+  // Sensitive GSTIN/PII prompts must NOT be sent to OmniRoute (training-risk provider)
+  const blockedRes = await runFourAgentAdvisoryCompletion({
+    prompt: piiText,
+    quotaStore: store,
+    env: {
+      OPENROUTER_API_KEYS: 'or_k1,or_k2',
+      OPENROUTER_MODEL: 'openai/gpt-4o',
+      OMNIROUTE_BASE_URL: 'https://omni.example.org/v1',
+      OMNIROUTE_API_KEYS: omniKey,
+      OMNIROUTE_MODEL: 'omni-free',
+      OMNIROUTE_PROTOCOL: 'anthropic',
+    },
+    fetchImpl: async () => {
+      throw new Error('Should not call OmniRoute with sensitive GSTIN/PII prompt');
+    },
+  });
+  assert.equal(blockedRes.ok, false);
+
+  // Non-sensitive prompts cleanly route to OmniRoute Anthropic /v1/messages without logging raw keys
   const res = await runFourAgentAdvisoryCompletion({
-    prompt: 'Contact alice@example.com GSTIN 27ABCDE1234F1Z5 amount ₹99,000 key sk-1234567890abcdefghijklmnop',
+    prompt: 'Draft a short generic greeting for a team meeting agenda.',
     quotaStore: store,
     env: {
       OPENROUTER_API_KEYS: 'or_k1,or_k2',
@@ -293,10 +319,7 @@ test('OpenRouter :free guard, Gemini image block, OmniRoute Anthropic, and PII s
   assert.equal(res.ok, true);
   assert.equal(res.provider, 'omniroute');
   assert.equal(capturedUrl, 'https://omni.example.org/v1/messages');
-  assert.equal(capturedBody.includes('alice@example.com'), false);
-  assert.equal(capturedBody.includes('27ABCDE1234F1Z5'), false);
-  assert.equal(capturedBody.includes('99,000'), false);
-  assert.equal(capturedBody.includes('sk-1234567890abcdefghijklmnop'), false);
+  assert.equal(capturedBody.includes('team meeting agenda'), true);
   assert.equal(JSON.stringify(logs).includes(omniKey), false);
 });
 
@@ -393,4 +416,40 @@ test('In-flight bad-key guard stops hammering a 401 key even during slow DB save
   assert.equal(rotatedRes.slotId, 'slot_1');
   assert.equal(rotatedCalls, 1);
 });
+
+test('Production skips NVIDIA/Cohere unless ALLOW_TRIAL_PROVIDERS=true, and sensitive GST prompts skip training-risk providers', async () => {
+  const { store } = createSpyQuotaStore();
+  const calledHosts: string[] = [];
+  const fakeFetch: typeof fetch = async (input) => {
+    calledHosts.push(new URL(String(input)).host);
+    return new Response(
+      JSON.stringify({
+        choices: [{ message: { content: 'Handled by Z.ai' } }],
+        usage: { total_tokens: 12 },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+
+  const res = await runFourAgentAdvisoryCompletion({
+    prompt: 'Review GSTIN 27ABCDE1234F1Z5 filing checklist',
+    quotaStore: store,
+    env: {
+      NODE_ENV: 'production',
+      ALLOW_TRIAL_PROVIDERS: 'false',
+      GEMINI_API_KEYS: 'gem_k',
+      NVIDIA_API_KEYS: 'nv_k',
+      COHERE_API_KEYS: 'co_k',
+      OMNIROUTE_BASE_URL: 'https://omni.example.org/v1',
+      OMNIROUTE_API_KEYS: 'om_k',
+      ZAI_API_KEYS: 'zai_k',
+    },
+    fetchImpl: fakeFetch,
+  });
+
+  assert.equal(res.ok, true);
+  assert.equal(res.provider, 'zai');
+  assert.deepEqual(calledHosts, ['api.z.ai']);
+});
+
 

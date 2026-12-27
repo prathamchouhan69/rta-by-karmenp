@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import {
   buildSafeAiUsageLog,
+  containsSensitiveBusinessData,
+  isTrialProviderAllowed,
   sanitizeTextForAi,
   type SafeAiUsageLogEntry,
 } from './ai-privacy-guard.ts';
@@ -10,15 +12,16 @@ export type AiProviderProtocol = 'gemini' | 'openai' | 'anthropic' | 'cloudflare
 export type FourAgentQuotaStatus = 'ok' | 'cooldown' | 'exhausted' | 'disabled' | 'uncertain';
 
 export type FourAgentProviderId =
-  | 'gemini'
-  | 'groq'
   | 'openrouter'
-  | 'omniroute'
-  | 'cerebras'
+  | 'groq'
+  | 'gemini'
+  | 'zai'
   | 'cloudflare'
   | 'sambanova'
-  | 'cohere'
+  | 'cerebras'
   | 'nvidia_nim'
+  | 'cohere'
+  | 'omniroute'
   | 'agent_slot_1'
   | 'agent_slot_2'
   | 'agent_slot_3'
@@ -186,6 +189,8 @@ export const EXCLUDED_DISCONTINUED_PROVIDERS = [
 const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
 const DEFAULT_OPENROUTER_MODEL = 'openrouter/free';
+const DEFAULT_ZAI_MODEL = 'glm-4.7-flash';
+const DEFAULT_OMNIROUTE_MODEL = 'auto';
 const DEFAULT_CEREBRAS_MODEL = 'gpt-oss-120b';
 const DEFAULT_CLOUDFLARE_MODEL = '@cf/meta/llama-3.1-8b-instruct';
 const DEFAULT_SAMBANOVA_MODEL = 'gpt-oss-120b';
@@ -403,9 +408,12 @@ export function loadFourAgentConfigs(
   const openRouterAllowed = isOpenRouterFreeModel(openRouterModel);
   const openRouterRpd = parsePositiveInt(env.OPENROUTER_FREE_RPD, 50);
 
+  const zaiKeys = parseMultiKeyEnv(env.ZAI_API_KEYS, env.ZAI_API_KEY);
+  const zaiRpd = parsePositiveInt(env.ZAI_FREE_RPD, 100);
+
   const omniBaseUrl = (env.OMNIROUTE_BASE_URL ?? '').trim().replace(/\/+$/, '');
   const omniKeys = parseMultiKeyEnv(env.OMNIROUTE_API_KEYS, env.OMNIROUTE_API_KEY);
-  const omniModel = (env.OMNIROUTE_MODEL ?? '').trim();
+  const omniModel = (env.OMNIROUTE_MODEL ?? DEFAULT_OMNIROUTE_MODEL).trim() || DEFAULT_OMNIROUTE_MODEL;
   const omniProtocol = parseProtocol(env.OMNIROUTE_PROTOCOL, 'openai');
   const omniUrlSafe = !omniBaseUrl || isSafeProviderBaseUrl(omniBaseUrl);
   const omniRpd = parsePositiveInt(env.OMNIROUTE_FREE_RPD, 200);
@@ -497,6 +505,26 @@ export function loadFourAgentConfigs(
           : undefined,
     },
     {
+      id: 'zai',
+      displayName: 'Z.ai (GLM-4.7-Flash)',
+      providerCategory: 'free_forever',
+      protocol: 'openai',
+      configured: zaiKeys.length > 0,
+      keySlots: buildKeySlots('zai', zaiKeys),
+      model: (env.ZAI_MODEL ?? DEFAULT_ZAI_MODEL).trim() || DEFAULT_ZAI_MODEL,
+      baseUrl: 'https://api.z.ai/api/paas/v4',
+      requestsLimitDaily: zaiRpd,
+      requestsLimitWeekly: parsePositiveInt(env.ZAI_FREE_RPW, zaiRpd * 7),
+      requestsLimitMonthly: parsePositiveInt(env.ZAI_FREE_RPMO, zaiRpd * 30),
+      tokensLimitDaily: parsePositiveInt(env.ZAI_FREE_TPD, 200_000),
+      usageUnit: 'tokens',
+      supportsCommercialUse: true,
+      dataTrainingWarning: false,
+      devPrototypeOnly: false,
+      freeOnlyEnforced: true,
+      freeOnlyViolation: false,
+    },
+    {
       id: 'omniroute',
       displayName: 'OmniRoute Gateway',
       providerCategory: 'gateway_router',
@@ -511,7 +539,7 @@ export function loadFourAgentConfigs(
       tokensLimitDaily: parsePositiveInt(env.OMNIROUTE_FREE_TPD, 400_000),
       usageUnit: 'tokens',
       supportsCommercialUse: true,
-      dataTrainingWarning: false,
+      dataTrainingWarning: true,
       devPrototypeOnly: false,
       freeOnlyEnforced: true,
       freeOnlyViolation: Boolean(omniBaseUrl && !omniUrlSafe),
@@ -618,7 +646,7 @@ export function loadFourAgentConfigs(
       tokensLimitDaily: parsePositiveInt(env.NVIDIA_NIM_FREE_TPD, 150_000),
       usageUnit: 'tokens',
       supportsCommercialUse: false,
-      dataTrainingWarning: false,
+      dataTrainingWarning: true,
       devPrototypeOnly: true,
       freeOnlyEnforced: true,
       freeOnlyViolation: false,
@@ -1346,6 +1374,8 @@ export async function runFourAgentAdvisoryCompletion(params: {
   const blockingResets: Array<string | null> = [];
   let anyConfigured = false;
 
+  const allowTrial = isTrialProviderAllowed(params.env);
+  const sensitiveData = containsSensitiveBusinessData(`${params.systemPrompt ?? ''}\n${rawPrompt}`);
   const orderedConfigs = [...configs].sort(
     (a, b) => CATEGORY_PRIORITY[a.providerCategory] - CATEGORY_PRIORITY[b.providerCategory],
   );
@@ -1363,6 +1393,28 @@ export async function runFourAgentAdvisoryCompletion(params: {
       continue;
     }
     if (!cfg.configured) continue;
+    if ((cfg.id === 'nvidia_nim' || cfg.id === 'cohere') && !allowTrial) {
+      providersAttempted.push({
+        provider: cfg.id,
+        slotId: 'policy_guard',
+        keyFingerprint: `${cfg.id}#trial_disabled`,
+        category: cfg.providerCategory,
+        outcome: 'skipped',
+        reason: 'Disabled in production unless ALLOW_TRIAL_PROVIDERS=true.',
+      });
+      continue;
+    }
+    if (sensitiveData && cfg.dataTrainingWarning) {
+      providersAttempted.push({
+        provider: cfg.id,
+        slotId: 'privacy_guard',
+        keyFingerprint: `${cfg.id}#privacy_blocked`,
+        category: cfg.providerCategory,
+        outcome: 'skipped',
+        reason: 'Skipped to avoid sending customer/GST/financial data to a provider that may train on prompts.',
+      });
+      continue;
+    }
     anyConfigured = true;
 
     const healthySlots: Array<{ slot: ProviderKeySlot; record: ProviderQuotaRecord }> = [];

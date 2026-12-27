@@ -47,25 +47,43 @@ Enter these privately in **Render Dashboard → Environment** (or your local `.e
 - `KARM_API_URL` — Final Render HTTPS URL (`https://<service>.onrender.com`)
 - `BACKUP_CRON_SECRET` — Same value configured in Render
 
-### Optional Universal Free-Tier AI Multi-Key Pool (Render Env-Only, Strict `$0`, Advisory-Only)
-All API keys are read exclusively from Render environment variables (never stored in code, Git, logs, or PostgreSQL — DB tracks only non-reversible SHA-256 fingerprints like `gemini#slot_1:9a3f1c2e`). The app **boots cleanly with zero AI keys set** and returns `AI_NOT_CONFIGURED` until keys are configured in Render.
+### Optional 13-Provider AI Failover Chain & Free-Usage Assistant (Render Env-Only, Advisory-Only)
+All API keys are read exclusively from Render environment variables (never stored in code, Git, logs, or PostgreSQL). The app **boots cleanly with zero AI keys set** and skips unconfigured providers without crashing.
 
-Every provider accepts **either a single key (`*_API_KEY`) OR a comma-separated pool (`*_API_KEYS=KEY_1,KEY_2,KEY_3`)** — trimmed, empty entries ignored, deduplicated:
-- On `429` / `402` / quota error / timeout, **only that key** enters cooldown (respecting `Retry-After`) and the router retries the next healthy key in the same provider pool.
-- On `401` / `403`, **only that key** is marked `disabled` (`INVALID_KEY`).
-- Only when all keys of a provider are exhausted/cooling/disabled does routing move to the next provider (`free_forever` → `gateway_router` → `agent_bridge` → `free_trial`).
-- When all keys across all providers are unavailable, the router returns `AI_PAUSED_FREE_QUOTA` with `earliestResetAt` — zero paid fallback.
+Every provider accepts **either a single key (`*_API_KEY`) OR a comma-separated pool (`*_API_KEYS=KEY_1,KEY_2,KEY_3`)** — trimmed, empty entries ignored, deduplicated — and fails over automatically on `429`, `413`, or `5xx` errors in this exact priority order:
 
-1. **Google Gemini API** (`free_forever`, `dataTrainingWarning: true`): `GEMINI_API_KEYS=KEY_1,KEY_2,KEY_3` (fallback `GEMINI_API_KEY`; image/paid-only models blocked).
-2. **Groq** (`free_forever`): `GROQ_API_KEYS=KEY_1,KEY_2` (fallback `GROQ_API_KEY`; default `openai/gpt-oss-120b`).
-3. **OpenRouter** (`free_forever`): `OPENROUTER_API_KEYS=KEY_1,KEY_2` (fallback `OPENROUTER_API_KEY`; strictly `:free` models only).
-4. **OmniRoute** (`gateway_router`): `OMNIROUTE_BASE_URL`, `OMNIROUTE_API_KEYS` (fallback `OMNIROUTE_API_KEY`), `OMNIROUTE_MODEL`, optional `OMNIROUTE_PROTOCOL=openai|anthropic`.
-5. **Cerebras** (`free_trial`): `CEREBRAS_API_KEYS` (fallback `CEREBRAS_API_KEY`).
-6. **Cloudflare Workers AI** (`free_forever`): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKENS` (fallback `CLOUDFLARE_API_TOKEN`; 10,000 Neurons/day per token).
-7. **SambaNova Cloud** (`free_forever`): `SAMBANOVA_API_KEYS` (fallback `SAMBANOVA_API_KEY`).
-8. **Cohere Trial** (`free_trial`, `dataTrainingWarning: true`): `COHERE_API_KEYS` (fallback `COHERE_API_KEY`; hard-capped at 1,000 calls/month per key).
-9. **NVIDIA NIM** (`free_trial`, `devPrototypeOnly: true`): `NVIDIA_NIM_API_KEYS` (fallback `NVIDIA_NIM_API_KEY`).
-10. **Custom Free Agent Bridge Slots (`agent_bridge`)**: `AI_AGENT_SLOT_{1..4}_BASE_URL`, `AI_AGENT_SLOT_{1..4}_API_KEYS` (fallback `*_API_KEY`), `AI_AGENT_SLOT_{1..4}_MODEL`, optional `AI_AGENT_SLOT_{1..4}_NAME` & `*_PROTOCOL=openai|anthropic` (slot 4 also falls back to `AI_PROVIDER_4_API_KEYS` / `AI_PROVIDER_4_API_KEY`).
+1. **OpenRouter** (`https://openrouter.ai/api/v1`): `OPENROUTER_API_KEYS` / `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` (default `openrouter/free`).
+2. **Groq** (`https://api.groq.com/openai/v1`): `GROQ_API_KEYS` / `GROQ_API_KEY`, `GROQ_MODEL` (default `openai/gpt-oss-120b`).
+3. **Google Gemini** (native, `dataTrainingWarning: true`): `GEMINI_API_KEYS` / `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.8-flash`).
+4. **Z.ai** (`https://api.z.ai/api/paas/v4`): `ZAI_API_KEYS` / `ZAI_API_KEY`, `ZAI_MODEL` (default `glm-4.7-flash`).
+5. **Cloudflare Workers AI** (`https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1`): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKENS` / `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_AI_MODEL`.
+6. **SambaNova Cloud** (`https://api.sambanova.ai/v1`): `SAMBANOVA_API_KEYS` / `SAMBANOVA_API_KEY`, `SAMBANOVA_MODEL`.
+7. **Cerebras** (trial credit, `https://api.cerebras.ai/v1`): `CEREBRAS_API_KEYS` / `CEREBRAS_API_KEY`, `CEREBRAS_MODEL` (default `gpt-oss-120b`).
+8. **NVIDIA NIM** (prototyping only, `dataTrainingWarning: true`; **disabled in production unless `ALLOW_TRIAL_PROVIDERS=true`**): `NVIDIA_API_KEYS` / `NVIDIA_API_KEY`, `NVIDIA_MODEL`.
+9. **Cohere** (trial, non-commercial, `dataTrainingWarning: true`; **disabled in production unless `ALLOW_TRIAL_PROVIDERS=true`**): `COHERE_API_KEYS` / `COHERE_API_KEY`, `COHERE_MODEL`.
+10. **Mistral AI** (paid, `https://api.mistral.ai/v1`): `MISTRAL_API_KEYS` / `MISTRAL_API_KEY`, `MISTRAL_MODEL`.
+11. **Anthropic Claude** (paid, native): `ANTHROPIC_API_KEYS` / `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`.
+12. **Amazon Bedrock** (paid or credits, native AWS SigV4 Converse API): `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, optional `BEDROCK_MODEL`.
+13. **OmniRoute** (self-hosted gateway, last fallback, `dataTrainingWarning: true`): `OMNIROUTE_BASE_URL` (must end in `/v1`), `OMNIROUTE_API_KEYS` / `OMNIROUTE_API_KEY`, `OMNIROUTE_MODEL` (default `auto`).
+- **Privacy rule:** Prompts containing customer, GST, tax, or financial data are automatically redacted (`sanitizeTextForAi`) and **never routed** to providers that may train on prompts (Gemini free tier, NVIDIA trial, Cohere trial, or OmniRoute).
+- **Free-Usage Assistant limits (server-enforced, persisted across restarts, reset at midnight IST):** `FLUX_FREE_DAILY_MESSAGES` (`20` per user; authenticated Owner bypasses per-user limit), `FLUX_GLOBAL_DAILY_MESSAGES` (`200` across the whole app), `FLUX_ASSISTANT_MAX_INPUT_TOKENS` (`2000`), `FLUX_ASSISTANT_MAX_OUTPUT_TOKENS` (`1000`).
+- **Flux owner password:** Set `FLUX_OWNER_PASSWORD` (12+ random chars) in Render to suppress the ephemeral in-memory secret warning.
+- **Custom Free Agent Bridge Slots (`agent_bridge`):** `AI_AGENT_SLOT_{1..4}_BASE_URL`, `AI_AGENT_SLOT_{1..4}_API_KEYS` (fallback `*_API_KEY`), `AI_AGENT_SLOT_{1..4}_MODEL`, optional `AI_AGENT_SLOT_{1..4}_NAME` & `*_PROTOCOL=openai|anthropic`.
+
+#### Deploying OmniRoute as a Separate Service (Do NOT Deploy Without Approval)
+To use OmniRoute (`https://github.com/diegosouzapw/OmniRoute`) as the last-fallback gateway, deploy it as a **separate isolated service** — never bundle it inside the KARM OS web container and never create a paid disk/service without explicit owner approval:
+1. **Pinned Docker image:** Use a specific immutable release tag (never `:latest`), e.g. `diegosouzapw/omniroute:<pinned-release-tag>` (verify the latest stable tag on Docker Hub / GitHub Releases before deploying).
+2. **Persistent storage:** Mount a persistent volume at **`/app/data`** so OmniRoute settings, provider keys, and routing state survive restarts.
+3. **Mandatory security env vars** (set privately in the host dashboard — never commit):
+   - `REQUIRE_API_KEY=true` (blocks unauthenticated access to `/v1/*`)
+   - `INITIAL_PASSWORD=<strong-random-32+-char-password>`
+   - `JWT_SECRET=<openssl-rand-hex-32>`
+   - `API_KEY_SECRET=<openssl-rand-hex-32>`
+4. **Connect from KARM OS:** Generate a dedicated OmniRoute API key inside the OmniRoute dashboard, then set in KARM OS Render env:
+   - `OMNIROUTE_BASE_URL=https://<your-omniroute-host>/v1` (must end in `/v1`)
+   - `OMNIROUTE_API_KEYS=<your-omniroute-api-key>`
+   - `OMNIROUTE_MODEL=auto`
+5. **Data privacy warning:** Treat OmniRoute as a `mayTrainOnPrompts` route because upstream free backends behind it may retain prompts. KARM OS automatically blocks customer, GST, and financial prompts from being sent to OmniRoute.
 - **Intentionally excluded (discontinued/billing-gated free tiers):** GitHub Models free API tier, Mistral API free tier without billing, and Chutes free tier.
 
 ### Free-Tier Database Guard

@@ -1,12 +1,17 @@
 import { redactText } from '../util/redact.js';
-import { TEN_PROVIDER_PRIORITY } from '../config.js';
+import { THIRTEEN_PROVIDER_PRIORITY } from '../config.js';
 import { ProviderError } from './gateway.js';
 
 export class RouterError extends Error { constructor(code, message, extra) { super(message); this.code = code; this.status = code === 'COST_GUARD' ? 402 : 503; this.extra = extra; } }
 
 export class ModelRouter {
   constructor({ registry, gateways, usage, guard, audit, config, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now() }) { Object.assign(this, { registry, gateways, usage, guard, audit, config, sleep, now }); }
-  get enabledProviders() { return Object.entries(this.gateways).filter(([, g]) => g.enabled).map(([n]) => n); }
+  get enabledProviders() {
+    const blockTrial = this.config.allowTrialProviders === false;
+    return Object.entries(this.gateways)
+      .filter(([n, g]) => g.enabled && !(blockTrial && (n === 'nvidia' || n === 'cohere')))
+      .map(([n]) => n);
+  }
 
   async sync() {
     const out = {};
@@ -22,7 +27,7 @@ export class ModelRouter {
     const policy = this.config.costPolicy;
     const clean = messages.map((m) => ({ ...m, content: redactText(m.content).text })); // D3 never leaves the server
     const redactions = [...new Set(messages.flatMap((m) => redactText(m.content).found))];
-    const cands = this.registry.candidates(role, { policy, paidApproved, privacy, enabledProviders: this.enabledProviders, now: this.now(), avgLatency: (k) => this.usage.avgLatency(k), providerPriority: this.config.providerPriority ?? TEN_PROVIDER_PRIORITY });
+    const cands = this.registry.candidates(role, { policy, paidApproved, privacy, enabledProviders: this.enabledProviders, now: this.now(), avgLatency: (k) => this.usage.avgLatency(k), providerPriority: this.config.providerPriority ?? THIRTEEN_PROVIDER_PRIORITY });
     if (!cands.length) {
       const why = privacy === 'D2' && !this.enabledProviders.some((p) => ['T1', 'T2'].includes(this.registry.providerTrust(p))) ? 'No provider is marked as vetted (T1 or T2) for customer data. Review a provider\'s terms, then mark it vetted.' : `No ${policy === 'free-only' ? 'free ' : ''}model is available for the "${role}" role. Sync models or pin one.`;
       throw new RouterError('NO_MODEL', why, { role, policy, privacy });
@@ -47,6 +52,7 @@ export class ModelRouter {
           return { text: r.text, usage: r.usage, latencyMs: r.latencyMs, attempts, redactions, model: { id: r.model, requested: m.id, provider: m.provider, costClass: m.costClass, role }, fallbackUsed: i > 0, substituted: !!post.substituted };
         } catch (e) {
           this.usage.record(m.key, { error: true }); attempts.push({ model: m.id, error: e.message, status: e.status });
+          if (e instanceof ProviderError && e.status === 413) break;
           if (e instanceof ProviderError && e.retryable && attempt === 0) { await this.sleep(400 + Math.floor(Math.random() * 200)); continue; }
           this.registry.markFail(m.key, this.now()); break;
         }

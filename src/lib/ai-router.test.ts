@@ -240,6 +240,164 @@ test('runUnifiedAiCompletion rotates across Gemini key slots on HTTP 429/403 and
   }
 });
 
+test('AI_PROVIDER_SPECS exposes core free and paid providers with valid defaults', () => {
+  const byId = new Map(AI_PROVIDER_SPECS.map((p) => [p.id, p]));
+  assert.ok(AI_PROVIDER_SPECS.length >= 18);
+  assert.equal(byId.get('openrouter')?.defaultModel, 'openrouter/free');
+  assert.equal(byId.get('groq')?.defaultModel, 'openai/gpt-oss-120b');
+  assert.equal(byId.get('gemini')?.defaultModel, 'gemini-2.5-flash');
+  assert.equal(byId.get('cerebras')?.defaultModel, 'llama3.1-8b');
+  assert.equal(byId.get('gemini')?.mayTrainOnPrompts, true);
+  assert.equal(byId.get('nvidia')?.isTrialOnlyInProd, true);
+  assert.equal(byId.get('cohere')?.isTrialOnlyInProd, true);
+  assert.equal(byId.get('anthropic')?.costTier, 'paid');
+});
+
+test('Blank/placeholder provider credentials are cleanly skipped without crashing', () => {
+  const groqSpec = AI_PROVIDER_SPECS.find((p) => p.id === 'groq')!;
+  const openRouterSpec = AI_PROVIDER_SPECS.find((p) => p.id === 'openrouter')!;
+  const geminiSpec = AI_PROVIDER_SPECS.find((p) => p.id === 'gemini')!;
+
+  withEnv(
+    {
+      GROQ_API_KEY: '   ',
+      OPENROUTER_API_KEY: 'replace-with-key',
+      GEMINI_API_KEY: 'MY_GEMINI_API_KEY',
+    },
+    () => {
+      assert.deepEqual(getProviderKeys(groqSpec), []);
+      assert.deepEqual(getProviderKeys(openRouterSpec), []);
+      assert.deepEqual(getProviderKeys(geminiSpec), []);
+    },
+  );
+});
+
+test('Production disables NVIDIA and Cohere unless ALLOW_TRIAL_PROVIDERS=true, and sensitive prompts exclude training-risk providers', () => {
+  const baseConfig = {
+    priorityOrder: ['openrouter', 'gemini', 'nvidia', 'cohere', 'omniroute', 'groq'],
+    disabledProviders: [],
+    preferFreeFirst: true,
+    rotationStrategy: 'priority' as const,
+    defaultCooldownSec: 60,
+    maxCooldownSec: 900,
+    circuitBreakerThreshold: 3,
+    circuitBreakerOpenSec: 90,
+    allowStaleKeyFallback: true,
+    hedgeTimeoutMs: 0,
+    proactiveRotateThresholdPct: 5,
+    updatedAt: new Date().toISOString(),
+  };
+
+  withEnv(
+    {
+      NODE_ENV: 'production',
+      ALLOW_TRIAL_PROVIDERS: 'false',
+      GEMINI_API_KEY: 'gem-k',
+      NVIDIA_API_KEY: 'nv-k',
+      COHERE_API_KEY: 'co-k',
+      OMNIROUTE_BASE_URL: 'https://omni.example.org/v1',
+      OMNIROUTE_API_KEY: 'om-k',
+      GROQ_API_KEY: 'gr-k',
+    },
+    () => {
+      const prodDefault = rankProvidersForCall({ config: baseConfig, useVault: false }).map((p) => p.id);
+      assert.equal(prodDefault.includes('nvidia'), false);
+      assert.equal(prodDefault.includes('cohere'), false);
+      assert.equal(prodDefault.includes('groq'), true);
+
+      const sensitive = rankProvidersForCall({ config: baseConfig, sensitiveData: true, useVault: false }).map((p) => p.id);
+      assert.deepEqual(sensitive, ['groq']);
+    },
+  );
+
+  withEnv(
+    {
+      NODE_ENV: 'production',
+      ALLOW_TRIAL_PROVIDERS: 'true',
+      NVIDIA_API_KEY: 'nv-k',
+      COHERE_API_KEY: 'co-k',
+    },
+    () => {
+      const prodAllowed = rankProvidersForCall({ config: baseConfig, useVault: false }).map((p) => p.id);
+      assert.equal(prodAllowed.includes('nvidia'), true);
+      assert.equal(prodAllowed.includes('cohere'), true);
+    },
+  );
+});
+
+test('HTTP 413 fails over immediately to the next provider without quarantining key or opening circuit', async () => {
+  const originalFetch = globalThis.fetch;
+  const engine = new AiFailoverEngine({ rng: () => 0.5 });
+  const calledHosts: string[] = [];
+
+  globalThis.fetch = (async (url: string | URL | Request) => {
+    const s = String(url);
+    calledHosts.push(new URL(s).host);
+    if (s.includes('openrouter.ai')) {
+      return new Response('{"error":{"message":"payload too large"}}', { status: 413 });
+    }
+    return new Response(
+      JSON.stringify({
+        model: 'openai/gpt-oss-120b',
+        choices: [{ message: { content: 'Handled by Groq after 413' } }],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    await withEnv(
+      {
+        OPENROUTER_API_KEYS: 'or-k1,or-k2',
+        GROQ_API_KEY: 'gr-k1',
+      },
+      async () => {
+        const res = await runUnifiedAiCompletion({
+          prompt: 'very long prompt',
+          engine,
+          useVault: false,
+          config: {
+            priorityOrder: ['openrouter', 'groq'],
+            disabledProviders: [],
+            preferFreeFirst: true,
+            rotationStrategy: 'priority',
+            defaultCooldownSec: 60,
+            maxCooldownSec: 900,
+            circuitBreakerThreshold: 1,
+            circuitBreakerOpenSec: 90,
+            allowStaleKeyFallback: true,
+            hedgeTimeoutMs: 0,
+            proactiveRotateThresholdPct: 5,
+            updatedAt: new Date().toISOString(),
+          },
+        });
+        assert.ok(res);
+        assert.equal(res.provider, 'groq');
+        assert.equal(res.fallbackUsed, true);
+        assert.deepEqual(calledHosts, ['openrouter.ai', 'api.groq.com']);
+        assert.equal(engine.isProviderAvailable('openrouter'), true);
+      },
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('signAwsBedrockRequest creates valid AWS SigV4 Authorization headers without leaking secret key', async () => {
+  const { signAwsBedrockRequest } = await import('./aws-sigv4.ts');
+  const secret = 'SUPER_SECRET_AWS_VALUE_DO_NOT_LEAK';
+  const headers = signAwsBedrockRequest({
+    url: 'https://bedrock-runtime.ap-south-1.amazonaws.com/model/amazon.nova-micro-v1%3A0/converse',
+    method: 'POST',
+    body: JSON.stringify({ messages: [{ role: 'user', content: [{ text: 'hi' }] }] }),
+    credentials: { accessKeyId: 'AKIAEXAMPLE123', secretAccessKey: secret, region: 'ap-south-1' },
+    now: new Date('2026-12-24T12:00:00.000Z'),
+  });
+  assert.match(headers.Authorization ?? '', /^AWS4-HMAC-SHA256 Credential=AKIAEXAMPLE123\/20261224\/ap-south-1\/bedrock\/aws4_request/);
+  assert.equal(JSON.stringify(headers).includes(secret), false);
+});
+
+
 test('simulateFailoverScenario produces a secret-free dry-run trace', () => {
   const engine = new AiFailoverEngine({ rng: () => 0.5 });
   const sim = simulateFailoverScenario('groq', engine);

@@ -684,8 +684,17 @@ export async function createStore(directory, databaseUrl, { seedPracticeData = t
     },
     async recordAudit(entry) {
       const now = new Date();
-      const istTime = new Date(now.getTime() + 5.5 * 60 * 60 * 1000).toISOString();
-      state.audit.unshift({ ...entry, audit_id: randomUUID(), time: istTime, device_id: entry.device_id || 'unknown', route: entry.route || 'unknown' });
+      const timeIst = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).format(now).replace(', ', 'T') + '+05:30';
+      state.audit.unshift({ ...entry, audit_id: randomUUID(), time: now.toISOString(), time_ist: timeIst, device_id: entry.device_id || 'unknown', route: entry.route || 'unknown' });
       state.audit.length = Math.min(state.audit.length, 10000);
       await persist();
     },
