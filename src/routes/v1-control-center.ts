@@ -395,17 +395,21 @@ export function createV1ControlCenterRouter(): express.Router {
         async (plaintext) => {
           if (meta.category === 'ai_models') {
             const probe = await probeStoredAiCredential(meta.provider, plaintext);
-            if (probe) return { ok: probe.status === 'ok', message: probe.message, ...probe };
+            if (probe) return { ok: probe.status === 'ok', ...probe };
           }
           return { ok: plaintext.length >= 12, message: 'Vault decryption & format integrity verified.' };
         },
       );
       const updated = vault.recordTestResult(id, result.ok, result.message);
+      const probeFields =
+        'status' in result && 'httpStatus' in result && 'latencyMs' in result
+          ? { status: result.status, httpStatus: result.httpStatus, latencyMs: result.latencyMs }
+          : {};
       res.json({
         ok: true,
         testOk: result.ok,
         message: result.message,
-        ...(result.status ? { status: result.status, httpStatus: result.httpStatus, latencyMs: result.latencyMs } : {}),
+        ...probeFields,
         secret: updated,
       });
     } catch (err) {
