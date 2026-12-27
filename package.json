@@ -58,7 +58,8 @@
     "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "prettier": "3.5.1"
+    "prettier": "3.5.1",
+    "typescript": "5.6.3"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
@@ -75,7 +76,7 @@
     "firebase-admin": "^14.5.1",
     "pg": "^8.23.1",
     "tsx": "^4.23.15",
-    "vite-plugin-pwa": "^2.0.0",
+    "vite-plugin-pwa": "1.2.0",
     "ws": "^8.23.1",
     "zod": "^4.6.7"
   }
