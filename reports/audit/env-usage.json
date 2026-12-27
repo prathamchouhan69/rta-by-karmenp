@@ -1,0 +1,455 @@
+{
+  "generatedAt": "2026-12-27T07:08:34.123Z",
+  "usedCount": 88,
+  "exampleCount": 137,
+  "renderCount": 103,
+  "notInExample": [
+    "ALERT_WEBHOOK",
+    "API_KEY",
+    "APP_PORT",
+    "AWS_SECRETS_PREFIX",
+    "AZURE_CLIENT_ID",
+    "AZURE_CLIENT_SECRET",
+    "AZURE_KEYVAULT_URL",
+    "AZURE_TENANT_ID",
+    "DATA_DIR",
+    "FLUX_BIND_HOST",
+    "FLUX_BRIEFING_ENABLED",
+    "FLUX_DATA_DIR",
+    "FLUX_OWNER_ID",
+    "FLUX_OWNER_NAME",
+    "FLUX_PORT",
+    "FLUX_TRUST_PROXY",
+    "GATEWAY_HOST",
+    "GATEWAY_PORT",
+    "HOST",
+    "KARM_BASE_URL",
+    "NEON_WARNING_PCT",
+    "NODE_ENV",
+    "OP_ACCOUNT",
+    "OP_VAULT",
+    "OWNER_LOGIN_MAX_ATTEMPTS",
+    "PATH",
+    "PORT",
+    "PORT_AUTO_INCREMENT",
+    "RTA_BASE_URL",
+    "RTA_SAMPLES",
+    "SECRETS_FILE",
+    "SECRETS_PROVIDER",
+    "SMOKE_TIMEOUT_MS",
+    "SQL_SSL",
+    "SQL_SSL_REJECT_UNAUTHORIZED",
+    "STRESS_BASE_URL",
+    "VAULT_ADDR",
+    "VAULT_PATH",
+    "VAULT_TOKEN"
+  ],
+  "notInRender": [
+    "ALERT_WEBHOOK",
+    "ALLOWED_ORIGINS",
+    "API_KEY",
+    "APP_ORIGIN",
+    "APP_PORT",
+    "APP_PUBLIC_URL",
+    "AWS_SECRETS_PREFIX",
+    "AZURE_CLIENT_ID",
+    "AZURE_CLIENT_SECRET",
+    "AZURE_KEYVAULT_URL",
+    "AZURE_TENANT_ID",
+    "DATA_DIR",
+    "EXPO_PUBLIC_API_URL",
+    "FLUX_BIND_HOST",
+    "FLUX_BRIEFING_ENABLED",
+    "FLUX_DATA_DIR",
+    "FLUX_OWNER_ID",
+    "FLUX_OWNER_NAME",
+    "FLUX_PORT",
+    "FLUX_TRUST_PROXY",
+    "GATEWAY_HOST",
+    "GATEWAY_PORT",
+    "GOOGLE_AI_API_KEY",
+    "GOOGLE_MAPS_API_KEY",
+    "HOST",
+    "KARM_BASE_URL",
+    "METRICS_TOKEN",
+    "NEON_WARNING_PCT",
+    "OP_ACCOUNT",
+    "OP_VAULT",
+    "OWNER_EMAILS",
+    "OWNER_LOGIN_MAX_ATTEMPTS",
+    "PATH",
+    "PORT",
+    "PORT_AUTO_INCREMENT",
+    "RTA_BASE_URL",
+    "RTA_SAMPLES",
+    "SECRETS_FILE",
+    "SECRETS_PROVIDER",
+    "SMOKE_TIMEOUT_MS",
+    "SQL_ADMIN_PASSWORD",
+    "SQL_ADMIN_USER",
+    "SQL_DB_NAME",
+    "SQL_HOST",
+    "SQL_PASSWORD",
+    "SQL_PORT",
+    "SQL_SSL",
+    "SQL_SSL_REJECT_UNAUTHORIZED",
+    "SQL_USER",
+    "STRESS_BASE_URL",
+    "TRUST_PROXY",
+    "VAULT_ADDR",
+    "VAULT_PATH",
+    "VAULT_TOKEN",
+    "VITE_GOOGLE_MAPS_API_KEY",
+    "ZOHO_MODE"
+  ],
+  "viteKeysReferenced": [],
+  "used": {
+    "AI_ALLOW_KEY_ROTATION": [
+      "src/lib/ai-privacy-guard.ts"
+    ],
+    "AI_ALLOW_TRIAL_CREDITS": [
+      "src/lib/ai-privacy-guard.ts",
+      "src/routes/launch-ops.ts"
+    ],
+    "AI_FREE_ONLY": [
+      "src/lib/ai-privacy-guard.ts",
+      "src/routes/launch-ops.ts"
+    ],
+    "ALERT_WEBHOOK": [
+      "scripts/health-monitor.mjs"
+    ],
+    "ALLOWED_ORIGINS": [
+      "server.ts"
+    ],
+    "API_KEY": [
+      "src/lib/ai-router.ts",
+      "src/lib/gemini-suite.ts"
+    ],
+    "APP_ORIGIN": [
+      "apps/proxy/src/auth-server.test.mjs",
+      "apps/proxy/src/server.test.mjs",
+      "server.ts"
+    ],
+    "APP_PORT": [
+      "server.ts"
+    ],
+    "APP_PUBLIC_URL": [
+      "server.ts"
+    ],
+    "AWS_REGION": [
+      "scripts/secrets.mjs"
+    ],
+    "AWS_SECRETS_PREFIX": [
+      "scripts/secrets.mjs"
+    ],
+    "AZURE_CLIENT_ID": [
+      "scripts/secrets.mjs"
+    ],
+    "AZURE_CLIENT_SECRET": [
+      "scripts/secrets.mjs"
+    ],
+    "AZURE_KEYVAULT_URL": [
+      "scripts/secrets.mjs"
+    ],
+    "AZURE_TENANT_ID": [
+      "scripts/secrets.mjs"
+    ],
+    "BACKUP_CRON_SECRET": [
+      "src/routes/launch-ops.ts"
+    ],
+    "BACKUP_ENCRYPTION_KEY": [
+      "scripts/backup-crypto.mjs",
+      "scripts/restore-backup.mjs",
+      "scripts/verify-backups.mjs",
+      "src/routes/launch-ops.ts"
+    ],
+    "DATA_DIR": [
+      "apps/gateway/src/server.test.mjs",
+      "apps/proxy/src/auth-server.test.mjs",
+      "apps/proxy/src/document-system.test.mjs",
+      "apps/proxy/src/server.test.mjs",
+      "apps/proxy/src/sourcing-routes.test.mjs",
+      "server.ts"
+    ],
+    "DATABASE_URL": [
+      "apps/proxy/src/document-system.test.mjs",
+      "apps/proxy/src/migrations/runner.mjs",
+      "apps/proxy/src/sourcing-routes.test.mjs",
+      "scripts/admin.mjs",
+      "scripts/db-maintenance.mjs",
+      "scripts/verify-backups.mjs",
+      "server.ts",
+      "src/db/drizzle.config.ts"
+    ],
+    "ENFORCE_BUSINESS_OS_AUTH": [
+      "server.ts",
+      "src/routes/business-os.ts",
+      "src/routes/v1-control-center.ts"
+    ],
+    "EXPO_PUBLIC_API_URL": [
+      "apps/mobile/src/data/mobileStore.ts"
+    ],
+    "FIREBASE_PROJECT_ID": [
+      "src/lib/firebase-admin.ts",
+      "src/routes/business-os.ts"
+    ],
+    "FLUX_APPROVAL_SECRET": [
+      "apps/gateway/src/server.test.mjs"
+    ],
+    "FLUX_AUDIT_KEY": [
+      "apps/gateway/src/server.test.mjs"
+    ],
+    "FLUX_AUTH_SECRET": [
+      "apps/gateway/src/server.test.mjs"
+    ],
+    "FLUX_BIND_HOST": [
+      "scripts/start-production.mjs"
+    ],
+    "FLUX_BRIEFING_ENABLED": [
+      "apps/gateway/src/server.test.mjs"
+    ],
+    "FLUX_DATA_DIR": [
+      "apps/flux/scripts/add-user.js",
+      "apps/gateway/src/server.test.mjs",
+      "server.ts",
+      "src/lib/model-autopilot.ts",
+      "src/lib/reliability-engine.ts",
+      "src/lib/secrets-vault.ts"
+    ],
+    "FLUX_OWNER_ID": [
+      "apps/gateway/src/server.test.mjs",
+      "scripts/smoke-gateway.mjs"
+    ],
+    "FLUX_OWNER_NAME": [
+      "apps/gateway/src/server.test.mjs"
+    ],
+    "FLUX_OWNER_PASSWORD": [
+      "scripts/load-test.mjs",
+      "scripts/start-production.mjs",
+      "server.ts"
+    ],
+    "FLUX_PORT": [
+      "scripts/start-production.mjs",
+      "server.ts"
+    ],
+    "FLUX_TRUST_PROXY": [
+      "apps/flux/src/http/server.js"
+    ],
+    "GATEWAY_HOST": [
+      "server.ts"
+    ],
+    "GATEWAY_PORT": [
+      "server.ts"
+    ],
+    "GEMINI_API_KEY": [
+      "apps/proxy/src/flux-command-center.mjs",
+      "apps/proxy/src/gemini-sourcing.mjs",
+      "apps/proxy/src/server.mjs",
+      "apps/proxy/src/sourcing-routes.test.mjs",
+      "server.ts"
+    ],
+    "GOOGLE_AI_API_KEY": [
+      "server.ts",
+      "src/lib/ai-router.ts"
+    ],
+    "GOOGLE_DRIVE_CLIENT_ID": [
+      "src/routes/launch-ops.ts"
+    ],
+    "GOOGLE_DRIVE_CLIENT_SECRET": [
+      "src/routes/launch-ops.ts"
+    ],
+    "GOOGLE_DRIVE_FOLDER_ID": [
+      "src/routes/launch-ops.ts"
+    ],
+    "GOOGLE_DRIVE_REFRESH_TOKEN": [
+      "src/routes/launch-ops.ts"
+    ],
+    "GOOGLE_MAPS_API_KEY": [
+      "src/routes/business-os.ts"
+    ],
+    "HOST": [
+      "apps/gateway/src/server.test.mjs",
+      "apps/proxy/src/auth-server.test.mjs",
+      "apps/proxy/src/document-system.test.mjs",
+      "apps/proxy/src/server.test.mjs",
+      "apps/proxy/src/sourcing-routes.test.mjs",
+      "server.ts"
+    ],
+    "KARM_BASE_URL": [
+      "scripts/smoke-gateway.mjs"
+    ],
+    "KARM_OWNER_EMAIL": [
+      "server.ts",
+      "src/db/business-os.ts",
+      "src/middleware/rbac.ts",
+      "src/routes/launch-ops.ts"
+    ],
+    "METRICS_TOKEN": [
+      "apps/gateway/src/server.test.mjs",
+      "scripts/health-monitor.mjs",
+      "scripts/smoke-gateway.mjs"
+    ],
+    "NEON_STORAGE_LIMIT_MB": [
+      "src/lib/neon-storage-guard.ts"
+    ],
+    "NEON_WARNING_PCT": [
+      "src/lib/neon-storage-guard.ts"
+    ],
+    "NEON_WRITE_STOP_PCT": [
+      "src/lib/neon-storage-guard.ts"
+    ],
+    "NODE_ENV": [
+      "apps/gateway/src/server.test.mjs",
+      "scripts/start-production.mjs",
+      "server.ts"
+    ],
+    "OP_ACCOUNT": [
+      "scripts/secrets.mjs"
+    ],
+    "OP_VAULT": [
+      "scripts/secrets.mjs"
+    ],
+    "OWNER_EMAILS": [
+      "server.ts",
+      "src/routes/launch-ops.ts"
+    ],
+    "OWNER_LOGIN_MAX_ATTEMPTS": [
+      "apps/proxy/src/auth-server.test.mjs",
+      "apps/proxy/src/auth.mjs"
+    ],
+    "PATH": [
+      "apps/flux/src/agents/browserReader.js",
+      "apps/flux/test/security.test.js"
+    ],
+    "PORT": [
+      "apps/gateway/src/server.test.mjs",
+      "apps/proxy/src/server.mjs",
+      "server.ts"
+    ],
+    "PORT_AUTO_INCREMENT": [
+      "server.ts"
+    ],
+    "RTA_BASE_URL": [
+      "scripts/latency-harness.mjs"
+    ],
+    "RTA_SAMPLES": [
+      "scripts/latency-harness.mjs"
+    ],
+    "RTA_VAULT_MASTER_KEY": [
+      "src/lib/secrets-vault.ts"
+    ],
+    "SECRETS_FILE": [
+      "scripts/secrets.mjs"
+    ],
+    "SECRETS_PROVIDER": [
+      "scripts/secrets.mjs"
+    ],
+    "SESSION_SECRET": [
+      "apps/gateway/src/server.test.mjs",
+      "apps/proxy/src/auth-server.test.mjs",
+      "apps/proxy/src/document-system.test.mjs",
+      "apps/proxy/src/server.test.mjs",
+      "apps/proxy/src/sourcing-routes.test.mjs",
+      "server.ts"
+    ],
+    "SETUP_CODE": [
+      "apps/gateway/src/server.test.mjs",
+      "apps/proxy/src/auth-server.test.mjs",
+      "apps/proxy/src/document-system.test.mjs",
+      "apps/proxy/src/server.test.mjs",
+      "apps/proxy/src/sourcing-routes.test.mjs",
+      "scripts/load-test.mjs",
+      "scripts/smoke-gateway.mjs",
+      "server.ts"
+    ],
+    "SMOKE_TIMEOUT_MS": [
+      "scripts/smoke-gateway.mjs"
+    ],
+    "SQL_ADMIN_PASSWORD": [
+      "src/db/drizzle.config.ts"
+    ],
+    "SQL_ADMIN_USER": [
+      "src/db/drizzle.config.ts"
+    ],
+    "SQL_DB_NAME": [
+      "src/db/drizzle.config.ts",
+      "src/db/index.ts"
+    ],
+    "SQL_HOST": [
+      "src/db/drizzle.config.ts",
+      "src/db/index.ts"
+    ],
+    "SQL_PASSWORD": [
+      "src/db/drizzle.config.ts",
+      "src/db/index.ts"
+    ],
+    "SQL_PORT": [
+      "src/db/drizzle.config.ts",
+      "src/db/index.ts"
+    ],
+    "SQL_SSL": [
+      "src/db/drizzle.config.ts",
+      "src/db/index.ts"
+    ],
+    "SQL_SSL_REJECT_UNAUTHORIZED": [
+      "src/db/index.ts"
+    ],
+    "SQL_USER": [
+      "src/db/drizzle.config.ts",
+      "src/db/index.ts"
+    ],
+    "STRESS_BASE_URL": [
+      "scripts/load-stress-test.mjs"
+    ],
+    "TRUST_PROXY": [
+      "apps/gateway/src/server.test.mjs"
+    ],
+    "VAULT_ADDR": [
+      "scripts/secrets.mjs"
+    ],
+    "VAULT_PATH": [
+      "scripts/secrets.mjs"
+    ],
+    "VAULT_TOKEN": [
+      "scripts/secrets.mjs"
+    ],
+    "VITE_FIREBASE_PROJECT_ID": [
+      "src/lib/firebase-admin.ts",
+      "src/routes/business-os.ts"
+    ],
+    "VITE_GOOGLE_MAPS_API_KEY": [
+      "src/routes/business-os.ts"
+    ],
+    "ZOHO_CLIENT_ID": [
+      "src/routes/business-os.ts"
+    ],
+    "ZOHO_CLIENT_SECRET": [
+      "src/routes/business-os.ts"
+    ],
+    "ZOHO_DC": [
+      "server.ts",
+      "src/routes/business-os.ts"
+    ],
+    "ZOHO_MODE": [
+      "apps/gateway/src/server.test.mjs",
+      "apps/proxy/src/auth-server.test.mjs",
+      "apps/proxy/src/document-system.test.mjs",
+      "apps/proxy/src/server.test.mjs",
+      "apps/proxy/src/sourcing-routes.test.mjs",
+      "scripts/deploy.mjs",
+      "scripts/validate-env.mjs",
+      "server.ts"
+    ],
+    "ZOHO_ORG_ID": [
+      "src/routes/business-os.ts"
+    ],
+    "ZOHO_REFRESH_TOKEN": [
+      "src/routes/business-os.ts"
+    ],
+    "ZOHO_WRITE_ENABLED": [
+      "server.ts",
+      "src/routes/business-os.ts",
+      "src/routes/launch-ops.ts"
+    ]
+  }
+}
