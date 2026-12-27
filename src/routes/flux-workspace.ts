@@ -96,6 +96,12 @@ function getZohoSandboxStatus() {
   };
 }
 
+function stripApprovalHash<T extends { approvalTokenHash?: string | null }>(action: T): Omit<T, 'approvalTokenHash'> {
+  const copy = { ...action } as Partial<T>;
+  delete copy.approvalTokenHash;
+  return copy as Omit<T, 'approvalTokenHash'>;
+}
+
 export function createFluxWorkspaceRouter(): express.Router {
   const router = express.Router();
   router.use(express.json({ limit: '128kb' }));
@@ -456,9 +462,7 @@ export function createFluxWorkspaceRouter(): express.Router {
       result: 'pending',
       summary: action.summary,
     });
-    const safeAction = { ...action, approvalTokenHash: undefined };
-    delete safeAction.approvalTokenHash;
-    res.status(201).json({ ok: true, action: safeAction, approvalToken });
+    res.status(201).json({ ok: true, action: stripApprovalHash(action), approvalToken });
   });
 
   router.post('/actions/:id/confirm', async (req: Request, res: Response) => {
@@ -498,9 +502,7 @@ export function createFluxWorkspaceRouter(): express.Router {
         result: 'approved',
         summary: `Owner approved Zoho draft preview: ${action.summary}`,
       });
-      const safeAction = { ...updated!, approvalTokenHash: undefined };
-      delete safeAction.approvalTokenHash;
-      res.json({ ok: true, action: safeAction, zohoDraftOnly: true });
+      res.json({ ok: true, action: stripApprovalHash(updated!), zohoDraftOnly: true });
       return;
     }
 
@@ -538,9 +540,7 @@ export function createFluxWorkspaceRouter(): express.Router {
       result: 'ok',
       summary: `Executed ${action.operation}: ${action.summary}`,
     });
-    const safeAction = { ...updated!, approvalTokenHash: undefined };
-    delete safeAction.approvalTokenHash;
-    res.json({ ok: true, action: safeAction, record: affectedRecord });
+    res.json({ ok: true, action: stripApprovalHash(updated!), record: affectedRecord });
   });
 
   router.post('/actions/:id/undo', async (req: Request, res: Response) => {
@@ -580,9 +580,7 @@ export function createFluxWorkspaceRouter(): express.Router {
       result: 'ok',
       summary: `Undid ${action.operation}: ${action.summary}`,
     });
-    const safeAction = { ...updated!, approvalTokenHash: undefined };
-    delete safeAction.approvalTokenHash;
-    res.json({ ok: true, action: safeAction });
+    res.json({ ok: true, action: stripApprovalHash(updated!) });
   });
 
   router.post('/actions/:id/cancel', async (req: Request, res: Response) => {
@@ -594,9 +592,7 @@ export function createFluxWorkspaceRouter(): express.Router {
       return;
     }
     const updated = await store.markActionStatus(action.id, 'cancelled');
-    const safeAction = { ...updated!, approvalTokenHash: undefined };
-    delete safeAction.approvalTokenHash;
-    res.json({ ok: true, action: safeAction });
+    res.json({ ok: true, action: stripApprovalHash(updated!) });
   });
 
   return router;

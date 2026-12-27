@@ -45,13 +45,13 @@ services:
       # Enter ALL secrets privately in the Render Dashboard (never commit values):
       - key: DATABASE_URL
         sync: false
-      # Firebase project (defaults to rta-by-karm-69 and Firestore DB "(default)"; no service-account key required):
+      # Firebase project (defaults to rta-by-karm-69 and Firestore DB "default"; no service-account key required):
       - key: FIREBASE_PROJECT_ID
         value: rta-by-karm-69
       - key: VITE_FIREBASE_PROJECT_ID
         value: rta-by-karm-69
       - key: VITE_FIREBASE_FIRESTORE_DATABASE_ID
-        value: "(default)"
+        value: "default"
       - key: VITE_FIREBASE_API_KEY
         sync: false
       - key: VITE_FIREBASE_AUTH_DOMAIN

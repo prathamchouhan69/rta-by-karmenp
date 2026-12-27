@@ -11,7 +11,7 @@ import bundledFirebaseConfig from '../../../../firebase-applet-config.json';
 import { WORKSPACE_SCOPES } from './workspace-helpers';
 
 const DEFAULT_FIREBASE_PROJECT_ID = 'rta-by-karm-69';
-const DEFAULT_FIRESTORE_DATABASE_ID = '(default)';
+const DEFAULT_FIRESTORE_DATABASE_ID = 'default';
 
 const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
 const bundledProjectId = bundledFirebaseConfig.projectId?.trim();
@@ -22,7 +22,10 @@ const firebaseConfig = {
   appId: env.VITE_FIREBASE_APP_ID?.trim() || bundledFirebaseConfig.appId || '',
   apiKey: env.VITE_FIREBASE_API_KEY?.trim() || bundledFirebaseConfig.apiKey || '',
   authDomain: env.VITE_FIREBASE_AUTH_DOMAIN?.trim() || bundledFirebaseConfig.authDomain || '',
-  firestoreDatabaseId: env.VITE_FIREBASE_FIRESTORE_DATABASE_ID?.trim() || DEFAULT_FIRESTORE_DATABASE_ID,
+  firestoreDatabaseId:
+    env.VITE_FIREBASE_FIRESTORE_DATABASE_ID?.trim() ||
+    bundledFirebaseConfig.firestoreDatabaseId?.trim() ||
+    DEFAULT_FIRESTORE_DATABASE_ID,
   storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET?.trim() || bundledFirebaseConfig.storageBucket || '',
   messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim() || bundledFirebaseConfig.messagingSenderId || '',
   measurementId: env.VITE_FIREBASE_MEASUREMENT_ID?.trim() || bundledFirebaseConfig.measurementId || '',
@@ -65,7 +68,7 @@ export function isFirestoreMissingOrDeniedError(error: unknown): boolean {
     code === 'not-found' ||
     code === 'permission-denied' ||
     code === 'unavailable' ||
-    /database\s+['"]?\(default\)['"]?\s+not\s+found|does not exist|the client is offline/i.test(msg)
+    /database\s+['"]?\(?default\)?['"]?\s+not\s+found|does not exist|the client is offline/i.test(msg)
   );
 }
 
@@ -74,7 +77,7 @@ export function getFirestoreAvailability(): boolean | null {
 }
 
 // Validate Firestore connection only after a user signs in so the anonymous login
-// screen never emits noisy "(default) not found" warnings before database creation.
+// screen never emits noisy database-not-found warnings before database creation.
 async function testConnectionOnce(): Promise<void> {
   if (firestoreProbeStarted) return;
   firestoreProbeStarted = true;
