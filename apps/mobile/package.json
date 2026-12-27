@@ -2,7 +2,7 @@
   "name": "@karm/mobile",
   "version": "1.0.0",
   "private": true,
-  "main": "App.tsx",
+  "main": "index.ts",
   "scripts": {
     "start": "expo start",
     "ios": "expo start --ios",
