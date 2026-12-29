@@ -14,7 +14,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { MOBILE_TYPOGRAPHY, type AppPalette } from '../theme';
 import * as Google from 'expo-auth-session/providers/google';
-import { makeRedirectUri } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { signInWithEmail, signInWithGoogleIdToken, signUpWithEmail } from '../lib/firebaseAuth';
 
@@ -60,16 +59,26 @@ export const AuthSignInScreen: React.FC<{
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const iosRedirectUri = makeRedirectUri({
-    scheme: 'rta-karm',
-    native: 'com.googleusercontent.apps.57988316448-l8fe6itv249mofm71ig5mukhpd3ivj14:/oauthredirect',
-  });
+  // Google's iOS OAuth client only accepts its reversed-client-ID redirect URI.
+  // makeRedirectUri() ignores `native` inside Expo Go, so pass the exact URI explicitly.
+  const iosRedirectUri =
+    'com.googleusercontent.apps.57988316448-l8fe6itv249mofm71ig5mukhpd3ivj14:/oauthredirect';
   const [googleRequest, googleResponse, googlePromptAsync] = Google.useIdTokenAuthRequest({
     iosClientId: '57988316448-l8fe6itv249mofm71ig5mukhpd3ivj14.apps.googleusercontent.com',
     androidClientId: undefined,
     webClientId: '57988316448-si0mrfpbloqjje8sg4gajbcc71q5geht.apps.googleusercontent.com',
     redirectUri: iosRedirectUri,
   });
+
+  useEffect(() => {
+    if (googleResponse?.type !== 'error') return;
+    const code = String(googleResponse.params?.error ?? '');
+    setError(
+      code === 'access_denied' || code === 'unauthorized_client'
+        ? 'Google blocked this sign-in. Add this account as a test user on the rta-by-karm OAuth consent screen.'
+        : 'Google rejected the redirect URI. Verify the iOS OAuth client redirect URI in Google Cloud Console.',
+    );
+  }, [googleResponse]);
 
   useEffect(() => {
     if (googleResponse?.type !== 'success') return;
