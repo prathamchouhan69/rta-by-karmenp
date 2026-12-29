@@ -17,4 +17,14 @@ test('Google auth uses provider-specific error guidance', () => {
   assert.match(screen, /If this account uses Google/);
   assert.match(screen, /googlePromptAsync/);
   assert.match(screen, /googleResponse\?\.type !== 'success'/);
+  assert.match(screen, /googleResponse\?\.type !== 'error'/);
+});
+
+test('Google iOS redirect is the exact reversed-client-ID URI', () => {
+  assert.match(
+    screen,
+    /com\.googleusercontent\.apps\.57988316448-l8fe6itv249mofm71ig5mukhpd3ivj14:\/oauthredirect/,
+  );
+  assert.match(screen, /redirectUri: iosRedirectUri/);
+  assert.doesNotMatch(screen, /redirectUri:\s*makeRedirectUri/);
 });
