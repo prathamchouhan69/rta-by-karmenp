@@ -452,4 +452,3 @@ test('Production skips NVIDIA/Cohere unless ALLOW_TRIAL_PROVIDERS=true, and sens
   assert.deepEqual(calledHosts, ['api.z.ai']);
 });
 
-

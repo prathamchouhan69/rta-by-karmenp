@@ -2,7 +2,7 @@
   "name": "@karm/mobile",
   "version": "1.0.0",
   "private": true,
-  "main": "node_modules/expo/AppEntry.js",
+  "main": "index.ts",
   "scripts": {
     "start": "expo start",
     "ios": "expo start --ios",
@@ -16,12 +16,14 @@
     "@react-navigation/bottom-tabs": "^7.2.0",
     "@react-navigation/native": "^7.0.14",
     "expo": "^58.1.1",
+    "expo-auth-session": "~58.0.21",
     "expo-crypto": "^58.0.9",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
     "expo-secure-store": "~58.0.4",
     "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
+    "expo-web-browser": "~58.1.0",
     "firebase": "^13.5.1",
     "react": "19.3.0",
     "react-native": "0.88.2",
@@ -32,7 +34,7 @@
   "devDependencies": {
     "@babel/core": "^7.25.2",
     "@expo/ngrok": "^4.1.0",
-    "@types/react": "~19.3.0",
+    "@types/react": "18.3.12",
     "typescript": "~6.0.3"
   }
 }

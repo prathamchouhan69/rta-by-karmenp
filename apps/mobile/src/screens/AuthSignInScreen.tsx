@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,13 +13,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { MOBILE_TYPOGRAPHY, type AppPalette } from '../theme';
-import { signInWithEmail, signUpWithEmail } from '../lib/firebaseAuth';
+import * as Google from 'expo-auth-session/providers/google';
+import { makeRedirectUri } from 'expo-auth-session';
+import * as WebBrowser from 'expo-web-browser';
+import { signInWithEmail, signInWithGoogleIdToken, signUpWithEmail } from '../lib/firebaseAuth';
+
+WebBrowser.maybeCompleteAuthSession();
 import { triggerNotificationHaptic, triggerSelectionHaptic } from '../lib/haptics';
 
 function formatAuthError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   if (raw.includes('auth/invalid-credential') || raw.includes('auth/wrong-password')) {
-    return 'Incorrect email or password. Please try again.';
+    return 'Email/password did not match. If this account uses Google, choose “Continue with Google” instead.';
   }
   if (raw.includes('auth/user-not-found')) {
     return 'No account found with this email. Switch to Create Account to register.';
@@ -55,6 +60,40 @@ export const AuthSignInScreen: React.FC<{
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const iosRedirectUri = makeRedirectUri({
+    scheme: 'rta-karm',
+    native: 'com.googleusercontent.apps.57988316448-l8fe6itv249mofm71ig5mukhpd3ivj14:/oauthredirect',
+  });
+  const [googleRequest, googleResponse, googlePromptAsync] = Google.useIdTokenAuthRequest({
+    iosClientId: '57988316448-l8fe6itv249mofm71ig5mukhpd3ivj14.apps.googleusercontent.com',
+    androidClientId: undefined,
+    webClientId: '57988316448-si0mrfpbloqjje8sg4gajbcc71q5geht.apps.googleusercontent.com',
+    redirectUri: iosRedirectUri,
+  });
+
+  useEffect(() => {
+    if (googleResponse?.type !== 'success') return;
+    const idToken = googleResponse.params.id_token;
+    const accessToken = googleResponse.params.access_token;
+    if (!idToken) {
+      setError('Google did not return an ID token. Try again or use the Email/Password account.');
+      return;
+    }
+    void (async () => {
+      setBusy(true);
+      setError(null);
+      try {
+        await signInWithGoogleIdToken(idToken, accessToken);
+        triggerNotificationHaptic('success');
+        onAuthenticated?.();
+      } catch (err) {
+        triggerNotificationHaptic('error');
+        setError(formatAuthError(err));
+      } finally {
+        setBusy(false);
+      }
+    })();
+  }, [googleResponse, onAuthenticated]);
 
   const handleSubmit = async () => {
     const cleanEmail = email.trim().toLowerCase();
@@ -148,6 +187,24 @@ export const AuthSignInScreen: React.FC<{
                 </Text>
               </TouchableOpacity>
             </View>
+
+            {mode === 'signin' ? (
+              <TouchableOpacity
+                disabled={!googleRequest || busy}
+                onPress={() => void googlePromptAsync()}
+                style={[
+                  styles.googleBtn,
+                  { borderColor: palette.border, backgroundColor: palette.bg, opacity: !googleRequest || busy ? 0.65 : 1 },
+                ]}
+              >
+                <Ionicons name="logo-google" size={18} color={palette.textPrimary} />
+                <Text style={[styles.googleText, { color: palette.textPrimary }]}>Continue with Google</Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {mode === 'signin' ? (
+              <Text style={[styles.orText, { color: palette.textMuted }]}>or use Email / Password</Text>
+            ) : null}
 
             <Text style={[styles.label, { color: palette.textMuted }]}>Work Email</Text>
             <TextInput
@@ -283,6 +340,24 @@ const styles = StyleSheet.create({
   modeText: {
     fontSize: 13,
     fontWeight: '700',
+  },
+  googleBtn: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  googleText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  orText: {
+    textAlign: 'center',
+    fontSize: 11,
+    fontWeight: '600',
   },
   label: {
     fontSize: 12,
