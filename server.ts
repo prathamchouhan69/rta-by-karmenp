@@ -29,6 +29,8 @@ import {
 } from './src/db/workspace.ts';
 import { createBusinessOsRouter } from './src/routes/business-os.ts';
 import { createAiSuiteRouter } from './src/routes/ai-suite.ts';
+import { createFreeAssistantRouter } from './src/routes/free-assistant.ts';
+import { createFluxWorkspaceRouter } from './src/routes/flux-workspace.ts';
 import { createV1ControlCenterRouter } from './src/routes/v1-control-center.ts';
 import { createLiveChannelRouter } from './src/routes/live-channel.ts';
 import { createV3AgentsRouter } from './src/routes/v3-agents.ts';
@@ -226,11 +228,14 @@ function prepareServerRuntimeEnv(gatewayPort: number, fluxPort: number): NodeJS.
   process.env.GATEWAY_HOST = GATEWAY_HOST;
   process.env.PORT = String(gatewayPort);
   process.env.FLUX_PORT = String(fluxPort);
-  if (!process.env.FLUX_OWNER_PASSWORD || process.env.FLUX_OWNER_PASSWORD.length < 12) {
+  const trimmedFluxOwnerPassword = (process.env.FLUX_OWNER_PASSWORD ?? '').trim();
+  if (trimmedFluxOwnerPassword.length < 12) {
     if (effectiveProduction) {
       throw new Error('FLUX_OWNER_PASSWORD must be set to at least 12 characters in production.');
     }
     process.env.FLUX_OWNER_PASSWORD = randomBytes(16).toString('hex');
+  } else {
+    process.env.FLUX_OWNER_PASSWORD = trimmedFluxOwnerPassword;
   }
   return process.env;
 }
@@ -877,6 +882,8 @@ async function main() {
     createLaunchOpsRouter(),
   );
   app.use('/api/ai-suite', businessOsAuthGuard, createAiSuiteRouter());
+  app.use('/api/free-assistant', businessOsAuthGuard, createFreeAssistantRouter());
+  app.use('/api/flux-workspace', businessOsAuthGuard, createFluxWorkspaceRouter());
   const liveChannel = createLiveChannelRouter();
   app.use('/v1/events', businessOsAuthGuard, liveChannel);
   app.use('/api/business-os/live', businessOsAuthGuard, liveChannel);

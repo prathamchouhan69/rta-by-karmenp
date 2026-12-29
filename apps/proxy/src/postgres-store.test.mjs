@@ -58,7 +58,7 @@ describe('PostgreSQL store', () => {
     const pool = new FakePool();
     const store = await createPostgresStore('postgresql://localhost/karm', { invoices: [] }, pool);
 
-    assert.equal(pool.queries.filter(({ sql }) => sql.includes('CREATE TABLE IF NOT EXISTS')).length, 4);
+    assert.equal(pool.queries.filter(({ sql }) => sql.includes('CREATE TABLE IF NOT EXISTS')).length, 6);
     assert.equal(await store.health(), true);
     assert.deepEqual((await store.list('invoices')).invoices, [{ invoice_id: 'inv-1', total: '12.00' }]);
     await store.list('invoices', {

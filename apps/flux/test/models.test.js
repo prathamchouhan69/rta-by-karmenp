@@ -219,4 +219,82 @@ test('Gateway handles proactive pre-cooling, body quota exhaustion, circuit brea
   assert.equal(gw.healthSnapshot().healthySlots, 2);
 });
 
+test('Flux loadConfig supports both 10- and 13-provider modes, deduplicates Cloudflare tokens, and gates trial providers in prod', async () => {
+  const { loadConfig } = await import('../src/config.js');
+  const S = (c) => c.repeat(40);
+  const cfg = loadConfig({
+    FLUX_AUTH_SECRET: S('a'),
+    FLUX_APPROVAL_SECRET: S('b'),
+    FLUX_AUDIT_KEY: S('c'),
+    NODE_ENV: 'production',
+    ALLOW_TRIAL_PROVIDERS: 'false',
+    CLOUDFLARE_ACCOUNT_ID: 'acct-123',
+    CLOUDFLARE_API_TOKENS: 'tok1, tok2, tok1',
+    AWS_ACCESS_KEY_ID: 'only-key-id',
+  });
+  assert.equal(cfg.tenProviderPriority.length, 10);
+  assert.equal(cfg.thirteenProviderPriority.length, 13);
+  assert.deepEqual(cfg.providerPriority, [
+    'openrouter', 'groq', 'google', 'zai', 'cloudflare', 'sambanova', 'cerebras', 'nvidia', 'cohere', 'mistral', 'anthropic', 'bedrock', 'omniroute',
+  ]);
+  assert.deepEqual(cfg.tenProviderPriority, [
+    'openrouter', 'groq', 'google', 'cerebras', 'cloudflare', 'nvidia', 'sambanova', 'mistral', 'anthropic', 'bedrock',
+  ]);
+  assert.deepEqual(cfg.providers.cloudflare.keys, ['tok1', 'tok2']);
+  assert.equal(cfg.providers.zai.base, 'https://api.z.ai/api/paas/v4');
+  assert.equal(cfg.providers.bedrock, undefined);
+  assert.equal(cfg.allowTrialProviders, false);
 
+  const tenMode = loadConfig({
+    FLUX_AUTH_SECRET: S('a'),
+    FLUX_APPROVAL_SECRET: S('b'),
+    FLUX_AUDIT_KEY: S('c'),
+    FLUX_PROVIDER_MODE: '10',
+  });
+  assert.deepEqual(tenMode.providerPriority, tenMode.tenProviderPriority);
+});
+
+test('Flux HTTP 413 fails over immediately without sleeping, and native Anthropic & Bedrock Gateways format requests properly', async () => {
+  const { router, registry, sleeps } = await build({ script: { 'v/free-a': [{ status: 413 }], 'v/free-b:free': [{ text: 'after 413' }] } });
+  registry.setPin('fast', { primary: K('v/free-a'), fallbacks: [K('v/free-b:free')] });
+  const r = await router.run({ role: 'fast', messages: msg('huge'), privacy: 'D0' });
+  assert.equal(r.text, 'after 413');
+  assert.equal(sleeps.length, 0);
+
+  let seenAnthropic = null;
+  const anth = new Gateway({
+    name: 'anthropic',
+    base: 'https://api.anthropic.com/v1',
+    key: 'anth-key',
+    model: 'claude-3-5-sonnet-latest',
+    fetchFn: async (url, init) => {
+      seenAnthropic = { url: String(url), headers: init.headers, body: JSON.parse(init.body) };
+      return new Response(JSON.stringify({ model: 'claude-3-5-sonnet-latest', content: [{ text: 'hello from claude' }] }), { status: 200 });
+    },
+  });
+  const ar = await anth.chat({ model: 'claude-3-5-sonnet-latest', messages: [{ role: 'system', content: 'sys' }, ...msg('hi')] });
+  assert.equal(ar.text, 'hello from claude');
+  assert.equal(seenAnthropic.url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(seenAnthropic.headers['x-api-key'], 'anth-key');
+  assert.equal(seenAnthropic.body.system, 'sys');
+
+  let seenBedrock = null;
+  const bedrock = new Gateway({
+    name: 'bedrock',
+    base: 'https://bedrock-runtime.ap-south-1.amazonaws.com',
+    key: 'AKIAEXAMPLE',
+    secretAccessKey: 'SECRETEXAMPLE',
+    region: 'ap-south-1',
+    model: 'amazon.nova-micro-v1:0',
+    fetchFn: async (url, init) => {
+      seenBedrock = { url: String(url), headers: init.headers };
+      return new Response(JSON.stringify({ output: { message: { content: [{ text: 'hello from bedrock' }] } } }), { status: 200 });
+    },
+    now: () => Date.parse('2026-12-24T12:00:00Z'),
+  });
+  assert.equal(bedrock.enabled, true);
+  assert.deepEqual(await bedrock.listModels(), { data: [{ id: 'amazon.nova-micro-v1:0' }] });
+  const br = await bedrock.chat({ model: 'amazon.nova-micro-v1:0', messages: msg('hi') });
+  assert.equal(br.text, 'hello from bedrock');
+  assert.match(seenBedrock.headers.Authorization, /^AWS4-HMAC-SHA256 Credential=AKIAEXAMPLE\/20261224\/ap-south-1\/bedrock\/aws4_request/);
+});

@@ -69,11 +69,25 @@ const HEATMAP_STYLES: Record<0 | 1 | 2 | 3 | 4, string> = {
   4: 'bg-[var(--k-cyan)] border-[var(--k-cyan)]',
 };
 
+function groupIndianDigitsOnly(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length <= 3) return digits || '0';
+  const lastThree = digits.slice(-3);
+  const rest = digits.slice(0, -3);
+  const pairs: string[] = [];
+  for (let i = rest.length; i > 0; i -= 2) {
+    pairs.unshift(rest.slice(Math.max(0, i - 2), i));
+  }
+  return `${pairs.join(',')},${lastThree}`;
+}
+
 function formatLakhs(value: number): string {
   if (!Number.isFinite(value)) return '₹0';
-  if (Math.abs(value) >= 10_000_000) return `₹${(value / 10_000_000).toFixed(2)}Cr`;
-  if (Math.abs(value) >= 100_000) return `₹${(value / 100_000).toFixed(1)}L`;
-  return `₹${Math.round(value).toLocaleString('en-IN')}`;
+  const sign = value < 0 ? '-' : '';
+  const abs = Math.abs(value);
+  if (abs >= 10_000_000) return `${sign}₹${(abs / 10_000_000).toFixed(2)}Cr`;
+  if (abs >= 100_000) return `${sign}₹${(abs / 100_000).toFixed(1)}L`;
+  return `${sign}₹${groupIndianDigitsOnly(String(Math.round(abs)))}`;
 }
 
 export const ExecutiveBiSuite: React.FC<ExecutiveBiSuiteProps> = ({

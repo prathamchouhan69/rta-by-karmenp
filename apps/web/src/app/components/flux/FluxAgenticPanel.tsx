@@ -121,11 +121,28 @@ export const FluxAgenticPanel: React.FC<FluxAgenticPanelProps> = ({ notify, onQu
   const enabledCount = useMemo(() => Object.values(flags).filter(Boolean).length, [flags]);
 
   const parsedVoiceAmount = useMemo(() => {
+    const groupStr = (digits: string): string => {
+      const clean = digits.replace(/\D/g, '');
+      if (clean.length <= 3) return clean || '0';
+      const lastThree = clean.slice(-3);
+      const rest = clean.slice(0, -3);
+      const pairs: string[] = [];
+      for (let i = rest.length; i > 0; i -= 2) {
+        pairs.unshift(rest.slice(Math.max(0, i - 2), i));
+      }
+      return `${pairs.join(',')},${lastThree}`;
+    };
+    const scaleDecimal = (raw: string, zeros: number): string => {
+      const [intPart = '0', fracPart = ''] = raw.split('.');
+      const paddedFrac = fracPart.slice(0, zeros).padEnd(zeros, '0');
+      const combined = (intPart + paddedFrac).replace(/^0+(?=\d)/, '') || '0';
+      return `₹${groupStr(combined)}`;
+    };
     const normalized = voiceInput.replace(/[०-९]/g, (ch) => String('०१२३४५६७८९'.indexOf(ch)));
     const lakhMatch = /(\d+(?:\.\d+)?)\s*(?:lakh|lac|लाख)/i.exec(normalized);
-    if (lakhMatch) return `₹${(Number(lakhMatch[1]) * 100000).toLocaleString('en-IN')}`;
+    if (lakhMatch) return scaleDecimal(lakhMatch[1], 5);
     const crMatch = /(\d+(?:\.\d+)?)\s*(?:crore|cr|करोड़)/i.exec(normalized);
-    if (crMatch) return `₹${(Number(crMatch[1]) * 10000000).toLocaleString('en-IN')}`;
+    if (crMatch) return scaleDecimal(crMatch[1], 7);
     return 'No amount detected';
   }, [voiceInput]);
 

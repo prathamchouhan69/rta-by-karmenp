@@ -20,7 +20,13 @@ import {
   type ModelRole,
 } from './model-autopilot.ts';
 import { getReliabilityEngine, type ReliabilityEngine } from './reliability-engine.ts';
-import { evaluateAiCostPolicy, sanitizeTextForAi, shouldAllowAccountRotation } from './ai-privacy-guard.ts';
+import {
+  containsSensitiveBusinessData,
+  evaluateAiCostPolicy,
+  isTrialProviderAllowed,
+  sanitizeTextForAi,
+  shouldAllowAccountRotation,
+} from './ai-privacy-guard.ts';
 
 export type {
   CircuitState,
@@ -44,6 +50,8 @@ export interface AiProviderSpec {
   defaultModel: string;
   fallbackModels?: readonly string[];
   costTier: AiCostTier;
+  mayTrainOnPrompts?: boolean;
+  isTrialOnlyInProd?: boolean;
   strengths: string;
   consoleUrl: string;
   probeUrl: string;
@@ -143,6 +151,8 @@ export const AI_PROVIDER_SPECS: readonly AiProviderSpec[] = [
     baseUrl: 'https://api.cohere.ai/compatibility/v1',
     defaultModel: 'command-a-03-2025',
     costTier: 'free',
+    mayTrainOnPrompts: true,
+    isTrialOnlyInProd: true,
     strengths: 'Business writing & RAG · Free trial key',
     consoleUrl: 'https://dashboard.cohere.com/api-keys',
     probeUrl: 'https://api.cohere.com/v1/models',
@@ -156,6 +166,8 @@ export const AI_PROVIDER_SPECS: readonly AiProviderSpec[] = [
     baseUrl: 'https://integrate.api.nvidia.com/v1',
     defaultModel: 'nvidia/nemotron-3.5-lightning-30b-a3b',
     costTier: 'free',
+    mayTrainOnPrompts: true,
+    isTrialOnlyInProd: true,
     strengths: '100+ open models · Dev credits',
     consoleUrl: 'https://build.nvidia.com/',
     probeUrl: 'https://integrate.api.nvidia.com/v1/models',
@@ -170,6 +182,7 @@ export const AI_PROVIDER_SPECS: readonly AiProviderSpec[] = [
     defaultModel: 'gemini-2.5-flash',
     fallbackModels: ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest'],
     costTier: 'free',
+    mayTrainOnPrompts: true,
     strengths: 'Long context & vision · AI Studio free tier',
     consoleUrl: 'https://aistudio.google.com/apikey',
     probeUrl: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',
@@ -570,6 +583,7 @@ export function rankProvidersForCall(options?: {
   preferredProvider?: string | undefined;
   configuredOnly?: boolean;
   skipOpenCircuits?: boolean;
+  sensitiveData?: boolean;
   engine?: AiFailoverEngine;
   nowMs?: number;
   vault?: SecretsVault;
@@ -595,9 +609,12 @@ export function rankProvidersForCall(options?: {
     const hit = ranked.find((p) => p.id === options.preferredProvider);
     if (hit) ranked = [hit, ...ranked.filter((p) => p.id !== hit.id)];
   }
+  const allowTrial = isTrialProviderAllowed(process.env);
   const engine = options?.engine ?? failoverEngine;
   return ranked.filter((p) => {
     if (disabled.has(p.id)) return false;
+    if (p.isTrialOnlyInProd && !allowTrial) return false;
+    if (options?.sensitiveData && p.mayTrainOnPrompts) return false;
     if (!evaluateAiCostPolicy(p.costTier).allowed) return false;
     if (
       options?.configuredOnly !== false &&
@@ -1379,9 +1396,12 @@ export async function runUnifiedAiCompletion(params: {
   useVault?: boolean;
   autopilot?: ModelAutopilotEngine;
   reliability?: ReliabilityEngine;
+  sensitiveData?: boolean;
 }): Promise<AiCompletionResult | null> {
   const sanitizedPrompt = sanitizeTextForAi(params.prompt);
   const sanitizedSystem = params.system !== undefined ? sanitizeTextForAi(params.system) : undefined;
+  const sensitiveData =
+    params.sensitiveData ?? containsSensitiveBusinessData(`${params.system ?? ''}\n${params.prompt}`);
   const safeParams = {
     ...params,
     prompt: sanitizedPrompt.sanitizedText,
@@ -1418,6 +1438,7 @@ export async function runUnifiedAiCompletion(params: {
     preferredProvider: params.preferredProvider,
     configuredOnly: true,
     skipOpenCircuits: false,
+    sensitiveData,
     engine,
     ...(params.vault ? { vault: params.vault } : {}),
     ...(params.useVault !== undefined ? { useVault: params.useVault } : {}),

@@ -66,9 +66,11 @@ import {
 } from '../lib/ai-router.ts';
 import {
   describeTenProviders,
-  runTenProviderCompletion,
+  describeUnifiedProviders,
+  runThirteenProviderCompletion,
   TEN_PROVIDER_ENV_VARS,
-  TEN_PROVIDER_SPECS,
+  THIRTEEN_PROVIDER_ENV_VARS,
+  THIRTEEN_PROVIDER_SPECS,
   TenProviderRouterError,
 } from '../lib/ten-provider-router.ts';
 
@@ -1705,7 +1707,7 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
     }
     const savedRouting = loadAiRoutingConfig();
     const canonicalOrder = [
-      ...TEN_PROVIDER_SPECS.map((p) => p.id),
+      ...THIRTEEN_PROVIDER_SPECS.map((p) => p.id),
       ...AI_PROVIDER_SPECS.map((p) => p.id),
       ...savedRouting.priorityOrder,
     ];
@@ -1719,13 +1721,13 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
       config: {
         ...savedRouting,
         priorityOrder: [...new Set(canonicalOrder)],
-        preferFreeFirst: false,
+        preferFreeFirst: process.env.AI_FREE_ONLY !== 'false',
       },
     });
     if (!result) {
-      // Fall through to the canonical 10-provider router (key rotation + 429/413/5xx failover).
+      // Fall through to the unified 13-provider router (canonical 10 + Z.ai, Cohere, OmniRoute; 429/413/5xx failover + privacy guards).
       try {
-        const ten = await runTenProviderCompletion({
+        const pooled = await runThirteenProviderCompletion({
           messages: [
             {
               role: 'system',
@@ -1739,11 +1741,12 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
         });
         res.json({
           ok: true,
-          text: ten.text,
-          provider: ten.provider,
-          model: ten.model,
-          fallbackUsed: ten.fallbackUsed,
-          attempted: ten.attempted,
+          text: pooled.text,
+          provider: pooled.provider,
+          providerName: pooled.providerName,
+          model: pooled.model,
+          fallbackUsed: pooled.fallbackUsed,
+          attempted: pooled.attempted,
         });
         return;
       } catch (error) {
@@ -1760,7 +1763,22 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
   });
 
   router.get('/ai/ten-providers', (_req: Request, res: Response) => {
-    res.json({ ok: true, providers: describeTenProviders(), envVars: TEN_PROVIDER_ENV_VARS });
+    res.json({
+      ok: true,
+      providers: describeTenProviders(),
+      unifiedProviders: describeUnifiedProviders(),
+      envVars: TEN_PROVIDER_ENV_VARS,
+      unifiedEnvVars: THIRTEEN_PROVIDER_ENV_VARS,
+    });
+  });
+
+  router.get('/ai/providers/unified', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      tenProviders: describeTenProviders(),
+      thirteenProviders: describeUnifiedProviders(),
+      envVars: THIRTEEN_PROVIDER_ENV_VARS,
+    });
   });
 
   // Safe read-only live Zoho Books snapshot for the iPhone Expo Go companion app

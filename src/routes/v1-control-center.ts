@@ -395,7 +395,7 @@ export function createV1ControlCenterRouter(): express.Router {
         async (plaintext) => {
           if (meta.category === 'ai_models') {
             const probe = await probeStoredAiCredential(meta.provider, plaintext);
-            if (probe) return { ok: probe.status === 'ok', ...probe };
+            if (probe) return { ...probe, ok: probe.status === 'ok' };
           }
           return { ok: plaintext.length >= 12, message: 'Vault decryption & format integrity verified.' };
         },

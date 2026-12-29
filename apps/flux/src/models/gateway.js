@@ -1,3 +1,4 @@
+import { buildHealthSnapshot, buildProviderRequest, extractGatewayReplyText } from './nativeProtocols.js';
 import {
   classifyGatewayFailure, computeBackoffMs, detectQuotaExhaustion,
   extractRetryAfterFromBodyMs, parseQuotaHeaders, parseRetryAfterHeaderMs, shouldPreCoolSlot,
@@ -8,35 +9,26 @@ export { parseRetryAfterHeaderMs, extractRetryAfterFromBodyMs, detectQuotaExhaus
 export class ProviderError extends Error {
   constructor(message, { status = 0, retryable = false, retryAfterMs = null, rotated = false, quotaExhausted = false } = {}) {
     super(message);
-    this.status = status;
-    this.retryable = retryable;
-    this.retryAfterMs = retryAfterMs;
-    this.rotated = rotated;
-    this.quotaExhausted = quotaExhausted;
-    this.code = 'PROVIDER_ERROR';
+    Object.assign(this, { status, retryable, retryAfterMs, rotated, quotaExhausted, code: 'PROVIDER_ERROR' });
   }
 }
 
-// One adapter for any OpenAI-compatible chat endpoint with automatic multi-key 429 rotation,
-// exponential backoff with jitter, proactive quota pre-cooling, and circuit breaker protection. Keys stay server-side.
+// Adapter for OpenAI-compatible, Anthropic Messages, and AWS Bedrock Converse endpoints
+// with multi-key 429 rotation, exponential backoff, proactive pre-cooling, and circuit breaker.
 export class Gateway {
   constructor({
-    name, base, key = '', keys = [], fetchFn = fetch, timeoutMs = 60000, cooldownMs = 60000,
+    name, base, key = '', keys = [], model = '', secretAccessKey = '', region = '', fetchFn = fetch, timeoutMs = 60000, cooldownMs = 60000,
     maxCooldownMs = 900_000, strategy = 'round-robin', breakerThreshold = 3, breakerOpenMs = 90_000,
     proactiveRotatePct = 5, now = () => Date.now(), rng = Math.random,
   }) {
-    const dedup = [];
-    const seen = new Set();
-    for (const candidate of [...(Array.isArray(keys) ? keys : []), key]) {
-      const k = String(candidate || '').trim();
-      if (!k || seen.has(k)) continue;
-      seen.add(k);
-      dedup.push(k);
-    }
+    const dedup = [...new Set([...(Array.isArray(keys) ? keys : []), key].map((c) => String(c || '').trim()).filter(Boolean))];
     this.name = name;
     this.base = String(base || '').replace(/\/$/, '');
     this.keys = dedup;
     this.key = dedup[0] || '';
+    this.model = String(model || '').trim();
+    this.secretAccessKey = String(secretAccessKey || '').trim();
+    this.region = String(region || '').trim();
     this.fetchFn = fetchFn;
     this.timeoutMs = timeoutMs;
     this.cooldownMs = cooldownMs;
@@ -59,6 +51,7 @@ export class Gateway {
   }
 
   get enabled() {
+    if (this.name === 'bedrock') return !!(this.base && this.key && this.secretAccessKey && this.region);
     return !!this.base && (this.name === 'omniroute' || this.keys.length > 0);
   }
 
@@ -206,25 +199,11 @@ export class Gateway {
 
   healthSnapshot() {
     const nowMs = this.now();
-    let coolingSlots = 0;
-    let quarantinedSlots = 0;
-    for (const entry of this.cooldowns.values()) {
-      if (entry.until > nowMs) {
-        if (entry.quarantined) quarantinedSlots += 1;
-        else coolingSlots += 1;
-      }
-    }
-    const latencies = [...this.slotStats.values()].map((s) => s.emaLatencyMs).filter((v) => v !== null);
-    const avgLatencyMs = latencies.length > 0 ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length) : null;
-    const total = this.stats.requests;
-    return {
+    return buildHealthSnapshot({
       name: this.name, strategy: this.strategy, circuitState: this.getCircuitState(nowMs),
-      keyCount: this.keys.length, healthySlots: Math.max(0, this.keys.length - coolingSlots - quarantinedSlots),
-      coolingSlots, quarantinedSlots, requests: total, successes: this.stats.successes, errors: this.stats.errors,
-      rateLimits: this.stats.rateLimits, rotations: this.stats.rotations, proactiveRotations: this.stats.proactiveRotations,
-      avgLatencyMs, successRatePct: total > 0 ? Math.round((this.stats.successes / total) * 100) : null,
-      events: this.events.slice(0, 10),
-    };
+      keys: this.keys, cooldowns: this.cooldowns, slotStats: this.slotStats,
+      stats: this.stats, events: this.events, nowMs,
+    });
   }
 
   async #call(path, init, apiKey) {
@@ -244,11 +223,19 @@ export class Gateway {
   }
 
   async listModels() {
+    if (this.name === 'bedrock') {
+      return { data: this.model ? [{ id: this.model }] : [] };
+    }
     const order = this.#slotOrder();
     let lastErr = null;
     for (let i = 0; i < order.length; i++) {
       const slotIdx = order[i];
-      const res = await this.#call('/models', { method: 'GET' }, slotIdx >= 0 ? this.keys[slotIdx] : '');
+      const apiKey = slotIdx >= 0 ? this.keys[slotIdx] : '';
+      const headers = this.name === 'anthropic'
+        ? { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', Authorization: undefined }
+        : {};
+      if (this.name === 'anthropic') delete headers.Authorization;
+      const res = await this.#call('/models', { method: 'GET', headers }, this.name === 'anthropic' ? '' : apiKey);
       this.#applyQuotaHeaders(slotIdx, res.headers);
       if (res.ok) return res.json();
       const retryAfterMs = parseRetryAfterHeaderMs(res.headers, this.now(), this.maxCooldownMs);
@@ -261,15 +248,24 @@ export class Gateway {
   }
 
   async chat({ model, messages, temperature = 0.2, maxTokens = 1500, json = false }) {
-    const body = { model, messages, temperature, max_tokens: maxTokens, ...(json ? { response_format: { type: 'json_object' } } : {}) };
     const order = this.#slotOrder();
     let lastErr = null;
     for (let i = 0; i < order.length; i++) {
       const slotIdx = order[i];
+      const apiKey = slotIdx >= 0 ? this.keys[slotIdx] : '';
       this.stats.requests += 1;
       if (slotIdx >= 0) this.#ensureSlot(slotIdx).requests += 1;
       const t0 = this.now();
-      const res = await this.#call('/chat/completions', { method: 'POST', body: JSON.stringify(body) }, slotIdx >= 0 ? this.keys[slotIdx] : '');
+
+      const targetModel = model || this.model;
+      if (this.name === 'bedrock' && !targetModel) throw new ProviderError('Bedrock model ID is not configured', { status: 400 });
+      const req = buildProviderRequest({
+        name: this.name, base: this.base, model: targetModel, apiKey: apiKey || this.key,
+        secretAccessKey: this.secretAccessKey, region: this.region,
+        messages, temperature, maxTokens, json, nowMs: this.now(),
+      });
+      const res = await this.#call(req.path, { method: 'POST', body: req.body, headers: req.headers }, req.bearerKey);
+
       let data = null;
       let rawText = '';
       try { rawText = await res.text(); data = JSON.parse(rawText); } catch { /* handled below */ }
@@ -282,12 +278,12 @@ export class Gateway {
         if (([401, 402, 403, 408, 429, 529].includes(st) || st >= 500) && i < order.length - 1) { this.stats.rotations += 1; continue; }
         throw lastErr;
       }
-      const text = data?.choices?.[0]?.message?.content;
+      const text = extractGatewayReplyText(this.name, data);
       if (typeof text !== 'string' || !text.trim()) throw new ProviderError('Model returned an empty answer', { retryable: true });
       const latencyMs = Math.max(0, this.now() - t0);
       this.#markSuccess(slotIdx, latencyMs, res.status || 200);
       this.#applyQuotaHeaders(slotIdx, res.headers);
-      return { text, model: data.model || model, usage: data.usage || null, latencyMs, keySlot: slotIdx >= 0 ? slotIdx + 1 : 1, rotated: i > 0 };
+      return { text, model: data.model || model || this.model, usage: data.usage || null, latencyMs, keySlot: slotIdx >= 0 ? slotIdx + 1 : 1, rotated: i > 0 };
     }
     throw lastErr || new ProviderError('No live API key slots available', { status: 429, retryable: true });
   }

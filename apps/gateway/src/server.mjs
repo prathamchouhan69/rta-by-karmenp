@@ -31,6 +31,59 @@ function bearer(value) {
   return header.startsWith('Bearer ') ? header.slice(7) : '';
 }
 
+function readCookieToken(cookieHeader) {
+  const raw = String(cookieHeader || '');
+  for (const part of raw.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith('karm_session=')) return trimmed.slice('karm_session='.length).trim();
+  }
+  return '';
+}
+
+function readAuthToken(req) {
+  return bearer(req.headers.authorization) || readCookieToken(req.headers.cookie);
+}
+
+function istTimestamp(date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).format(date).replace(', ', 'T') + '+05:30';
+  } catch {
+    return date.toISOString();
+  }
+}
+
+const MAX_JSON_DEPTH = 12;
+const ALLOWED_ASK_KEYS = new Set(['message', 'context', 'deep', 'verify', 'imageBase64', 'imageMimeType']);
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'is_admin', 'admin', 'role', 'roles', 'organization_id', 'org_id']);
+
+function exceedsJsonDepth(root, maxDepth = MAX_JSON_DEPTH) {
+  const stack = [{ node: root, depth: 0 }];
+  while (stack.length) {
+    const { node, depth } = stack.pop();
+    if (depth > maxDepth) return true;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        if (item && typeof item === 'object') stack.push({ node: item, depth: depth + 1 });
+      }
+    } else if (node && typeof node === 'object') {
+      for (const [k, value] of Object.entries(node)) {
+        if (FORBIDDEN_KEYS.has(k)) return true;
+        if (value && typeof value === 'object') stack.push({ node: value, depth: depth + 1 });
+      }
+    }
+  }
+  return false;
+}
+
 async function readBody(req, limit) {
   const contentType = String(req.headers['content-type'] || '');
   if (!contentType.toLowerCase().includes('application/json')) {
@@ -208,7 +261,7 @@ export async function startGateway({ env = process.env, logger = console } = {})
 
   const requireProxyAuth = (req, res) => {
     if (!proxyConfig.auth.required) return true;
-    if (proxyConfig.auth.verifyToken(bearer(req.headers.authorization))) return true;
+    if (proxyConfig.auth.verifyToken(readAuthToken(req))) return true;
     sendError(res, 401, 'AUTHENTICATION_REQUIRED', 'Sign in to use this API');
     return false;
   };
@@ -290,7 +343,9 @@ export async function startGateway({ env = process.env, logger = console } = {})
     if (req.method !== 'GET') return sendError(res, 405, 'METHOD_NOT_ALLOWED', 'Use GET for this endpoint');
     if (!requireProxyAuth(req, res)) return undefined;
     return (async () => {
-      const proxyHeaders = req.headers.authorization ? { authorization: req.headers.authorization } : {};
+      const authToken = readAuthToken(req);
+      const authHeader = authToken ? `Bearer ${authToken}` : '';
+      const proxyHeaders = authHeader ? { authorization: authHeader } : {};
       const proxyResponse = await proxyFetch('/api/v1/flux/briefing', { headers: proxyHeaders, ip });
       const proxyData = await safeJson(proxyResponse);
       if (!proxyResponse.ok || !proxyData.ok) {
@@ -302,7 +357,7 @@ export async function startGateway({ env = process.env, logger = console } = {})
       if (!fluxConfig.zoho.readConfigured) {
         reason = 'Flux Zoho read credentials are not configured.';
       } else {
-        const token = bridge.resolve(req.headers.authorization)?.token;
+        const token = bridge.resolve(authHeader)?.token;
         try {
           let today = await fluxJson('/v1/briefing/today', { token });
           if (today.status === 404) {
@@ -338,6 +393,16 @@ export async function startGateway({ env = process.env, logger = console } = {})
       if (!body || typeof body !== 'object' || Array.isArray(body)) {
         return sendError(res, 422, 'INVALID_BODY', 'Request body must be a JSON object');
       }
+      if (exceedsJsonDepth(body, MAX_JSON_DEPTH)) {
+        return sendError(res, 422, 'PAYLOAD_TOO_DEEP', `Request JSON exceeds allowed nesting depth (${MAX_JSON_DEPTH}) or contains restricted keys`);
+      }
+      for (const key of Object.keys(body)) {
+        if (!ALLOWED_ASK_KEYS.has(key)) {
+          return sendError(res, 422, 'UNKNOWN_FIELD', `Unknown field "${key}" is not allowed`);
+        }
+      }
+      const authToken = readAuthToken(req);
+      const authHeader = authToken ? `Bearer ${authToken}` : '';
       const message = typeof body.message === 'string' ? body.message.trim() : '';
       const hasImage = typeof body.imageBase64 === 'string' && body.imageBase64.length > 0;
       if (!hasImage && (message.length < 2 || message.length > 500)) {
@@ -356,7 +421,7 @@ export async function startGateway({ env = process.env, logger = console } = {})
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}),
+            ...(authHeader ? { authorization: authHeader } : {}),
           },
           body: raw,
           ip,
@@ -377,7 +442,7 @@ export async function startGateway({ env = process.env, logger = console } = {})
         reason = 'No Flux model gateway is configured; using the deterministic KARM assistant.';
       } else {
         try {
-          const token = bridge.resolve(req.headers.authorization)?.token;
+          const token = bridge.resolve(authHeader)?.token;
           const fluxBody = JSON.stringify({
             message,
             context: context ? { screen: context.page || context.screen || null, recordId: context.recordId || null } : null,
@@ -399,7 +464,7 @@ export async function startGateway({ env = process.env, logger = console } = {})
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}),
+          ...(authHeader ? { authorization: authHeader } : {}),
         },
         body: raw,
         ip,
@@ -425,7 +490,8 @@ export async function startGateway({ env = process.env, logger = console } = {})
     }
     path = path || '/';
     const publicPath = req.method === 'OPTIONS' || path === '/health' || path === '/v1/auth/login';
-    const resolved = bridge.resolve(req.headers.authorization);
+    const authToken = readAuthToken(req);
+    const resolved = bridge.resolve(authToken ? `Bearer ${authToken}` : req.headers.authorization);
     if (!publicPath && !resolved) {
       return sendJson(res, 401, { error: { code: 'UNAUTHENTICATED', message: 'Sign in required' } });
     }
@@ -483,7 +549,8 @@ export async function startGateway({ env = process.env, logger = console } = {})
     res.setHeader('x-content-type-options', 'nosniff');
     res.setHeader('referrer-policy', 'no-referrer');
     res.setHeader('x-frame-options', 'DENY');
-    res.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+    const deviceId = String(req.headers['x-device-id'] || 'web').slice(0, 64);
+    res.setHeader('permissions-policy', 'camera=(), microphone=(self), geolocation=()');
     res.setHeader('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
     if (/^https:\/\//i.test(settings.appOrigin)) {
       res.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
@@ -491,10 +558,11 @@ export async function startGateway({ env = process.env, logger = console } = {})
     res.once('finish', () => {
       const ms = Date.now() - started;
       metrics.observe({ method: req.method, path: url.pathname, status: res.statusCode, ms });
+      const timeIst = istTimestamp();
       if (settings.logFormat === 'json') {
-        logger.log?.(JSON.stringify({ time: new Date().toISOString(), id: requestId, method: req.method, path: url.pathname, status: res.statusCode, ms, ip }));
+        logger.log?.(JSON.stringify({ time: timeIst, time_ist: timeIst, id: requestId, device_id: deviceId, route: url.pathname, method: req.method, path: url.pathname, status: res.statusCode, ms, ip }));
       } else {
-        logger.log?.(`[${requestId}] ${req.method} ${url.pathname} ${res.statusCode} ${ms}ms`);
+        logger.log?.(`[${timeIst}] [${requestId}] [${deviceId}] ${req.method} ${url.pathname} ${res.statusCode} ${ms}ms`);
       }
     });
 
@@ -507,8 +575,9 @@ export async function startGateway({ env = process.env, logger = console } = {})
         }
         res.setHeader('access-control-allow-origin', origin);
         res.setHeader('vary', 'Origin');
-        res.setHeader('access-control-allow-headers', 'Authorization, Content-Type, Idempotency-Key, X-Confirm-Action');
-        res.setHeader('access-control-allow-methods', 'GET, POST, PUT, OPTIONS');
+        res.setHeader('access-control-allow-credentials', 'true');
+        res.setHeader('access-control-allow-headers', 'Authorization, Content-Type, Idempotency-Key, X-Confirm-Action, X-Device-Id');
+        res.setHeader('access-control-allow-methods', 'GET, POST, PUT, DELETE, OPTIONS');
       }
       if (req.method === 'OPTIONS') {
         res.writeHead(204);

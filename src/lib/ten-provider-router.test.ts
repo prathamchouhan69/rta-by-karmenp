@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   TEN_PROVIDER_SPECS,
+  THIRTEEN_PROVIDER_SPECS,
   describeTenProviders,
+  describeUnifiedProviders,
   isFailoverStatus,
   loadTenProviderConfigs,
   parseRotatingKeys,
   runTenProviderCompletion,
+  runThirteenProviderCompletion,
   TenProviderRouterError,
 } from './ten-provider-router.ts';
 
@@ -112,4 +115,51 @@ test('runTenProviderCompletion throws a clean error when no providers are config
     runTenProviderCompletion({ prompt: 'hello', env: { ...BASE_ENV }, fetchFn: (async () => new Response('', { status: 200 })) as typeof fetch }),
     (err: unknown) => err instanceof TenProviderRouterError && err.code === 'NO_PROVIDER',
   );
+});
+
+test('THIRTEEN_PROVIDER_SPECS keeps all 10 providers plus Z.ai, Cohere, and OmniRoute in exact priority order', () => {
+  assert.deepEqual(
+    THIRTEEN_PROVIDER_SPECS.map((p) => p.id),
+    [
+      'openrouter', 'groq', 'gemini', 'zai', 'cloudflare', 'sambanova',
+      'cerebras', 'nvidia', 'cohere', 'mistral', 'anthropic', 'bedrock', 'omniroute',
+    ],
+  );
+  assert.equal(THIRTEEN_PROVIDER_SPECS.find((p) => p.id === 'gemini')?.defaultModel, 'gemini-3.8-flash');
+  assert.equal(THIRTEEN_PROVIDER_SPECS.find((p) => p.id === 'zai')?.defaultModel, 'glm-4.7-flash');
+  assert.equal(THIRTEEN_PROVIDER_SPECS.find((p) => p.id === 'omniroute')?.defaultModel, 'auto');
+});
+
+test('runThirteenProviderCompletion gates trial providers in prod and skips training-risk providers for GST prompts', async () => {
+  const env = {
+    ...BASE_ENV,
+    NODE_ENV: 'production',
+    ALLOW_TRIAL_PROVIDERS: 'false',
+    GEMINI_API_KEYS: 'gem_k',
+    NVIDIA_API_KEYS: 'nv_k',
+    COHERE_API_KEYS: 'co_k',
+    OMNIROUTE_BASE_URL: 'https://omni.example.org/v1',
+    OMNIROUTE_API_KEYS: 'om_k',
+    ZAI_API_KEYS: 'zai_k',
+  };
+  const snap = describeUnifiedProviders(env);
+  assert.equal(snap.find((p) => p.id === 'nvidia')?.configured, false);
+  assert.equal(snap.find((p) => p.id === 'cohere')?.configured, false);
+  assert.equal(snap.find((p) => p.id === 'zai')?.configured, true);
+
+  const hosts: string[] = [];
+  const result = await runThirteenProviderCompletion({
+    prompt: 'Draft GSTIN 27ABCDE1234F1Z5 summary note',
+    env,
+    fetchFn: (async (input: string | URL | Request) => {
+      hosts.push(new URL(String(input)).host);
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: 'Routed safely to Z.ai' } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as typeof fetch,
+  });
+  assert.equal(result.provider, 'zai');
+  assert.equal(result.text, 'Routed safely to Z.ai');
+  assert.deepEqual(hosts, ['api.z.ai']);
 });

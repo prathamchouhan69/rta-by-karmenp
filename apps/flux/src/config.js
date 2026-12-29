@@ -28,9 +28,12 @@ const providerEntry = (env, baseEnvKey, defaultBase, keyEnvKey, extraKeyEnvs = [
   return Object.freeze({ base: env[baseEnvKey] || defaultBase, key: keys[0] || '', keys });
 };
 
-// Canonical 10-provider priority (Flux provider names). Unconfigured providers are skipped cleanly.
+// Canonical 10-provider and unified 13-provider priorities (Flux provider names). Unconfigured providers are skipped cleanly.
 export const TEN_PROVIDER_PRIORITY = Object.freeze([
   'openrouter', 'groq', 'google', 'cerebras', 'cloudflare', 'nvidia', 'sambanova', 'mistral', 'anthropic', 'bedrock',
+]);
+export const THIRTEEN_PROVIDER_PRIORITY = Object.freeze([
+  'openrouter', 'groq', 'google', 'zai', 'cloudflare', 'sambanova', 'cerebras', 'nvidia', 'cohere', 'mistral', 'anthropic', 'bedrock', 'omniroute',
 ]);
 const domainList = (v) => {
   const domains = list(v).map((domain) => domain.toLowerCase());
@@ -84,6 +87,7 @@ export function loadConfig(env = process.env) {
       omniroute: providerEntry(env, 'OMNIROUTE_BASE_URL', '', 'OMNIROUTE_API_KEY'),
       groq: providerEntry(env, 'GROQ_BASE_URL', 'https://api.groq.com/openai/v1', 'GROQ_API_KEY'),
       google: providerEntry(env, 'GOOGLE_AI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta', 'GOOGLE_AI_API_KEY', ['GEMINI_API_KEY', 'GEMINI_API_KEY_2', 'GEMINI_API_KEY_3', 'GEMINI_API_KEY_4', 'GEMINI_API_KEYS']),
+      zai: providerEntry(env, 'ZAI_BASE_URL', 'https://api.z.ai/api/paas/v4', 'ZAI_API_KEY'),
       mistral: providerEntry(env, 'MISTRAL_BASE_URL', 'https://api.mistral.ai/v1', 'MISTRAL_API_KEY'),
       deepseek: providerEntry(env, 'DEEPSEEK_BASE_URL', 'https://api.deepseek.com/v1', 'DEEPSEEK_API_KEY'),
       together: providerEntry(env, 'TOGETHER_AI_BASE_URL', 'https://api.together.xyz/v1', 'TOGETHER_AI_API_KEY'),
@@ -96,8 +100,8 @@ export function loadConfig(env = process.env) {
       fireworks: providerEntry(env, 'FIREWORKS_BASE_URL', 'https://api.fireworks.ai/inference/v1', 'FIREWORKS_API_KEY'),
       sambanova: providerEntry(env, 'SAMBANOVA_BASE_URL', 'https://api.sambanova.ai/v1', 'SAMBANOVA_API_KEY'),
       nvidia: providerEntry(env, 'NVIDIA_BASE_URL', 'https://integrate.api.nvidia.com/v1', 'NVIDIA_API_KEY', ['NVIDIA_NIM_API_KEYS', 'NVIDIA_NIM_API_KEY']),
-      cloudflare: providerEntry(env, 'CLOUDFLARE_BASE_URL', `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID || ''}/ai/v1`, 'CLOUDFLARE_API_TOKEN', ['CLOUDFLARE_API_TOKENS']),
-      // Amazon Bedrock (SigV4) is served by the canonical 10-provider router in src/lib/ten-provider-router.ts.
+      cloudflare: providerEntry(env, 'CLOUDFLARE_BASE_URL', `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID || ''}/ai/v1`, 'CLOUDFLARE_API_TOKEN'),
+      // Amazon Bedrock (SigV4) is served by src/lib/ten-provider-router.ts (both 10- and 13-provider pools).
       huggingface: providerEntry(env, 'HF_BASE_URL', 'https://router.huggingface.co/v1', 'HF_TOKEN'),
       moonshot: providerEntry(env, 'MOONSHOT_BASE_URL', 'https://api.moonshot.ai/v1', 'MOONSHOT_API_KEY'),
       dashscope: providerEntry(env, 'DASHSCOPE_BASE_URL', 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', 'DASHSCOPE_API_KEY'),
@@ -108,7 +112,10 @@ export function loadConfig(env = process.env) {
       sarvam: providerEntry(env, 'SARVAM_BASE_URL', 'https://api.sarvam.ai/v1', 'SARVAM_API_KEY'),
     }),
     costPolicy,
-    providerPriority: TEN_PROVIDER_PRIORITY,
+    allowTrialProviders: (env.NODE_ENV || '').toLowerCase() !== 'production' || flag(env.ALLOW_TRIAL_PROVIDERS, false),
+    providerPriority: env.FLUX_PROVIDER_MODE === '10' ? TEN_PROVIDER_PRIORITY : THIRTEEN_PROVIDER_PRIORITY,
+    tenProviderPriority: TEN_PROVIDER_PRIORITY,
+    thirteenProviderPriority: THIRTEEN_PROVIDER_PRIORITY,
     freeDailyCap: env.FLUX_FREE_DAILY_CAP ? num(env.FLUX_FREE_DAILY_CAP, null) : null,
     briefingReserve: num(env.FLUX_BRIEFING_RESERVE, 5),
     briefingEnabled: flag(env.FLUX_BRIEFING_ENABLED, true),
