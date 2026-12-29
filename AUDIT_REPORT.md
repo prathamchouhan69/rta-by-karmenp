@@ -16,7 +16,9 @@ Protected routes consistently returned `401` for missing/invalid tokens; no unau
 
 The mobile client remains live-only (no cached/demo fallback on startup), blocks on explicit loading/error/empty states, and clears cached data + queued writes when the backend host changes. Eight fixes were committed on `fix/360-audit`, including a critical Vite advisory fix, clickjacking headers, cross-platform `predev`, React type alignment, environment template documentation, and 8 new regression tests.
 
-**Critical-path coverage: 17 / 20 verified = 85%** (see §8). Remaining 3 paths are **BLOCKED** pending owner credentials/actions, not skipped or simulated.
+**Critical-path coverage at 2026-12-27: 17 / 20 verified = 85%** (see §8). Remaining 3 paths were **BLOCKED** pending owner credentials/actions, not skipped or simulated.
+
+> **Latest live status (2026-12-29):** PR #2 merged all audit + master changes to `master@68dd739`; Render deploy `dep-dcpt2u7b9u1s7390dlpg` is live with `X-Frame-Options: DENY` + CSP, `npm run verify` passed (259 tests), and iOS export passed. A new Zoho OAuth `invalid_client` regression dropped live readiness to **65% (`setup_required`)** and requires owner re-authorization in Zoho API Console. See **§9** for full details and the updated BLOCKED list.
 
 ---
 
@@ -159,6 +161,37 @@ No `.env` file, API key, token, or password is committed. `package-lock.json` an
 | 18 | Zoho Books write operation | — | **BLOCKED (B2)** |
 | 19 | Expo Go on physical iPhone | — | **BLOCKED (B1)** |
 | 20 | Live paid AI provider completion | — | **BLOCKED (B4)** |
+
+---
+
+## 9. Post-Merge Live Verification & Updated Blockers (2026-12-29)
+
+### 9.1 Production release
+- `origin/master` commits `7958ed2` (13-provider AI failover, Free Assistant, Flux Workspace, durable Postgres, gateway/proxy/web updates) and `bd9bf8c` (Firebase default DB ID `default`) merged into `fix/360-audit` at `f524f48`; sole conflict in `src/routes/v1-control-center.ts` resolved preserving stricter Secrets Vault probe typing.
+- PR #2 (`fix/360-audit` → `master`) merged as `68dd73950e445f45fe74c302f1fb2200c6d82c1b`; Render auto-deploy `dep-dcpt2u7b9u1s7390dlpg` → **`live`** at `15:31:44Z`.
+- Live retest: `GET /healthz` → `200`, `x-frame-options: DENY`, `content-security-policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'`, HSTS, `nosniff`, valid `x-request-id`; `node reports/audit/360/live-probe.mjs` → 31 endpoint checks + 4 CORS checks; `/readyz` → `proxy.live=true, flux.ok=true`.
+- Full `npm run verify` (259 tests / 0 fail), `npm run typecheck -w apps/mobile`, and `expo export --platform ios` (1118 modules) passed on the merged tree.
+
+### 9.2 New live regression — Zoho OAuth `invalid_client` (A15, **BLOCKED**)
+- `/api/business-os/readiness` now reports **65% / `setup_required`** (`zoho_books: action_needed`): `Zoho (in) returned "invalid_client"`.
+- Direct read-only token-endpoint probes using the three Render credential sets (`ZOHO_*`, `ZOHO_READ_*`, `ZOHO_WRITE_*`) against `accounts.zoho.in`, `.com`, `.eu`, `.com.au` all returned `error=invalid_client`. This is upstream Zoho client rejection, not a code/region selection bug; no secret values were printed.
+- **Owner action:** re-create/verify the Zoho Self-Client in Zoho API Console (with `ZohoBooks.fullaccess.READ`, or `.all` for writes), regenerate its refresh token, and update the corresponding Render env vars; then re-run `/api/business-os/readiness`.
+
+### 9.3 Fixes applied after deploy (pending next release)
+| ID | Area | Result | Evidence |
+|----|------|--------|----------|
+| A16 | `node-forge@1.4.5` high X.509 advisories | **FIXED** — `node-forge@1.5.0` override in `package.json`, `package-lock.json`, `bun.lock`; `npm audit` high count 4 → 3 | `npm.cmd install --ignore-scripts`, `npm audit --json` (18 vulnerabilities: 1 low, 14 moderate, 3 high) |
+| A17 | Google iOS OAuth redirect `400` | **FIXED in code** — `apps/mobile/src/screens/AuthSignInScreen.tsx` now pins `com.googleusercontent.apps.57988316448-l8fe6itv249mofm71ig5mukhpd3ivj14:/oauthredirect` instead of `makeRedirectUri` (which in Expo Go returns `rta-karm://` / `exp://...`, causing `redirect_uri_mismatch`), and surfaces OAuth error guidance; regression test added in `scripts/google-mobile-auth.test.mjs` | `npm run typecheck -w apps/mobile`, `node --test scripts/google-mobile-auth.test.mjs` |
+
+### 9.4 Updated BLOCKED list (supersedes B1–B5 where noted)
+| # | Blocker | Why blocked | Owner action |
+|---|---------|-------------|--------------|
+| B6 | **Zoho OAuth `invalid_client` (P0)** | All 3 credential sets rejected by Zoho across all DC endpoints; readiness 65% | Verify/re-create Zoho Self-Client and refresh token in Zoho API Console, update Render env vars |
+| B7 | **Google Cloud Console OAuth client / consent screen** | Console now redirects to `enable-mfa` for `prathamchouhan73@gmail.com`; assistant cannot complete owner MFA or enter passwords | Complete MFA, verify the iOS client's authorized redirect URI equals the reversed-client-ID URI above, and add the sign-in account as a test user on the OAuth consent screen (Testing mode), then confirm Google sign-in on iPhone |
+| B1 | Expo Go physical-device acceptance | Tunnel providers (ngrok/Expo managed) timed out or failed DNS on this network; LAN Metro served `exp://192.168.31.222:8081` with iOS bundle 7.6 MB, but device acceptance could not be performed by assistant | Scan LAN QR on same Wi-Fi (or retry tunnel after network/DNS recovery) and complete Google/Email sign-in |
+| B2 | Zoho full-access write test | No valid Zoho OAuth client + no owner-authorized write test | After B6, supply `ZohoBooks.fullaccess.all` token in Render and authorize a harmless write acceptance test |
+| B3 | 3 high npm advisories | `css-select@7.0.0` and `domutils@4.1.2` are ESM-only (break CJS `react-native-svg@15.16.0`); `image-size@2.0.3` exports an object (breaks `metro@0.81.5` `getImageSize(content)`) | Accept transitive dev/bundler DoS risk or authorize breaking dependency downgrades |
+| B4/B5 | Live paid AI completion / Flux owner session | No paid calls permitted by zero-cost policy; owner password/session required | Owner performs interactive verification if desired |
 
 ---
 
