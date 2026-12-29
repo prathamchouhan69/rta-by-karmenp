@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gatewaySettings } from './config.mjs';
+import { gatewaySettings, prepareEnvironment } from './config.mjs';
 
 test('production requires an exact public HTTPS origin', () => {
   const settings = gatewaySettings({
@@ -27,4 +27,38 @@ test('production requires an exact public HTTPS origin', () => {
       appOrigin || 'missing origin',
     );
   }
+});
+
+test('live Zoho write mode never inherits read credentials', () => {
+  const base = {
+    ZOHO_MODE: 'live',
+    ZOHO_WRITE_ENABLED: 'true',
+    ZOHO_ORG_ID: '60073102125',
+    ZOHO_CLIENT_ID: '1000.read-client',
+    ZOHO_CLIENT_SECRET: 'read-secret-of-sufficient-length',
+    ZOHO_REFRESH_TOKEN: '1000.read-refresh-token-of-sufficient-length',
+  };
+
+  const inherited = prepareEnvironment({ ...base });
+  assert.equal(inherited.ZOHO_READ_CLIENT_ID, base.ZOHO_CLIENT_ID);
+  assert.equal(inherited.ZOHO_WRITE_ENABLED, 'false');
+  assert.equal(inherited.ZOHO_WRITE_CLIENT_ID, undefined);
+
+  const identical = prepareEnvironment({
+    ...base,
+    ZOHO_WRITE_CLIENT_ID: base.ZOHO_CLIENT_ID,
+    ZOHO_WRITE_CLIENT_SECRET: base.ZOHO_CLIENT_SECRET,
+    ZOHO_WRITE_REFRESH_TOKEN: base.ZOHO_REFRESH_TOKEN,
+  });
+  assert.equal(identical.ZOHO_WRITE_ENABLED, 'false');
+  assert.equal(identical.ZOHO_WRITE_CLIENT_ID, undefined);
+
+  const dedicated = prepareEnvironment({
+    ...base,
+    ZOHO_WRITE_CLIENT_ID: '1000.write-client',
+    ZOHO_WRITE_CLIENT_SECRET: 'write-secret-of-sufficient-length',
+    ZOHO_WRITE_REFRESH_TOKEN: '1000.write-refresh-token-of-sufficient-length',
+  });
+  assert.equal(dedicated.ZOHO_WRITE_ENABLED, 'true');
+  assert.equal(dedicated.ZOHO_WRITE_CLIENT_ID, '1000.write-client');
 });
