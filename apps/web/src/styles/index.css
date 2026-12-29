@@ -63,12 +63,12 @@
   --k-overlay: rgba(11, 12, 29, 0.86);
   --k-scheme: dark;
   color-scheme: var(--k-scheme);
-  /* Typography System — ṚTA by KARM (9 roles) */
-  --font-brand: 'KARM Brand Glyph', 'Bricolage Grotesque', 'Noto Sans Devanagari', system-ui, sans-serif;
-  --font-display: 'KARM Brand Glyph', 'Bricolage Grotesque', 'Noto Sans Devanagari', system-ui, sans-serif;
-  --font-editorial: 'Instrument Serif', Georgia, serif;
-  --font-editorial-body: 'Instrument Serif', 'Noto Sans Devanagari', Georgia, serif;
-  --font-interface: 'KARM Brand Glyph', 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
+  /* Typography System — ṚTA by KARM (three primaries + Devanagari script fallback) */
+  --font-brand: 'KARM Brand Glyph', 'Space Grotesk', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-display: 'Space Grotesk', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-editorial: 'Space Grotesk', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-editorial-body: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-interface: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
   --font-numeric: 'JetBrains Mono', 'Noto Sans Devanagari', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 

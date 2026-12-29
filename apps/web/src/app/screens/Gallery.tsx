@@ -192,7 +192,7 @@ export const GalleryScreen: React.FC = () => {
               See the <em>signal.</em>
             </div>
             <p className="mt-2 text-[12px] text-[var(--k-t3)]">
-              Unbounded mastheads, Bricolage Grotesque headlines, Instrument Serif italic accents, and Noto Sans diacritic support.
+              Space Grotesk display headlines, Inter operational copy, JetBrains Mono tabular figures, and Noto Sans Devanagari script support.
             </p>
           </div>
           <div className="rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] p-4">

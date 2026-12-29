@@ -849,7 +849,7 @@ export const SettingsScreen: React.FC = () => {
                   </div>
                   <div className="flex items-start gap-2">
                     <Palette size={11} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
-                    <span>Types: Unbounded, Syne, Bricolage Grotesque, Instrument Serif, Fraunces, Plus Jakarta Sans, Noto Sans, Noto Sans Devanagari and JetBrains Mono.</span>
+                    <span>Types: Space Grotesk, Inter, JetBrains Mono, plus Noto Sans Devanagari for Hindi script and the KARM Brand Glyph for Ṛ.</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <SlidersHorizontal size={11} className="mt-0.5 shrink-0 text-[var(--k-amber)]" />
