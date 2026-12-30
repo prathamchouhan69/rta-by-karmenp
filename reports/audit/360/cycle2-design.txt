@@ -30,6 +30,7 @@ Full verification (final tree)
 - npm.cmd prune --ignore-scripts; top-level overrides css-select@7.0.0, domutils@4.1.2, css-what@8.1.0, metro->image-size@2.0.4; require('css-select') works on Node 22 and Metro bundles ESM react-native-svg/module path.
 - npm audit --json -> 13 vulnerabilities (1 low, 12 moderate, 0 high, 0 critical), down from 3 high; extraneous @expo/vector-icons/RN 0.76.6 tree pruned.
 - Regression guards: 8/8 pass.
+- PR #5 (61772a5) -> Render deploy dep-dcqhevrncjis739cq7q0 build_failed: "lockfile had changes, but lockfile is frozen / overrides in package.json changed since bun.lock was saved". Root cause: npm override update without bun.lock regeneration. Fix: npx bun@1.5.0 install --lockfile-only --ignore-scripts -> PR #6 (71050d6) merged to master.
 
 Blocked (owner-only)
 - Zoho OAuth invalid_client (65% readiness) and separate Zoho write Self-Client.

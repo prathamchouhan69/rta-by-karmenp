@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const auth = readFileSync(new URL('../apps/web/src/app/auth.tsx', import.meta.url), 'utf8');
+const login = readFileSync(new URL('../apps/web/src/app/screens/Login.tsx', import.meta.url), 'utf8');
+const workspace = readFileSync(new URL('../apps/web/src/app/workspace.tsx', import.meta.url), 'utf8');
+const empty = readFileSync(new URL('../apps/web/src/app/empty-snapshot.ts', import.meta.url), 'utf8');
+
+test('web boot never restores or persists a demo workspace', () => {
+  assert.match(auth, /clearLegacyDemoState\(\)/);
+  assert.match(auth, /localStorage\.removeItem\(LEGACY_DEMO_KEY\)/);
+  assert.equal(/localStorage\.setItem\(DEMO_KEY/.test(auth), false, 'demo must not be persisted');
+  assert.equal(/autostart.*===.*'1'/.test(auth), false, 'demo autostart must be removed');
+  assert.equal(/setMode\('demo'\)/.test(auth), false, 'boot/login must never enter demo mode');
+});
+
+test('login gate offers no demo/sample workspace entry point', () => {
+  assert.equal(/enterDemo/.test(login), false, 'demo entry point must not appear on login');
+  assert.equal(/Explore demo workspace/i.test(login), false);
+  assert.equal(/Sample data is clearly labelled/i.test(login), false);
+});
+
+test('workspace starts from blank live state with no sample financial figures', () => {
+  assert.match(workspace, /EMPTY_LIVE_SNAPSHOT/);
+  assert.match(workspace, /EMPTY_FLUX_GREETING/);
+  assert.equal(/DEMO_SNAPSHOT/.test(workspace), false);
+  assert.equal(/DEMO_FLUX_GREETING/.test(workspace), false);
+  assert.equal(/cashInr:\s*14_100_000/.test(workspace), false, 'no hardcoded sample cash in Flux context');
+  assert.equal(/monthlyTargetInr:\s*21_000_000/.test(workspace), false);
+  assert.equal(/monthlyActualInr:\s*18_600_000/.test(workspace), false);
+  assert.match(empty, /value:\s*'—'/);
+  assert.match(empty, /invoices:\s*\[\]/);
+});

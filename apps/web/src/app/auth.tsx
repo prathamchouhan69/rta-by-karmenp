@@ -27,20 +27,20 @@ interface AuthContextValue {
   loginWithZohoKeys: (input: ZohoKeySignInInput) => Promise<{ organizationName: string; currencyCode?: string | null; dc: string }>;
   disconnectZohoKeys: () => Promise<void>;
   loginWithGoogle: () => Promise<void>;
-  enterDemo: () => void;
   exitDemo: () => void;
   signOut: () => Promise<void>;
   clearError: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-const DEMO_KEY = 'karm_demo_workspace';
+// Legacy demo persistence key. Removed on boot so no prior session can restore sample figures.
+const LEGACY_DEMO_KEY = 'karm_demo_workspace';
 
-function readDemo(): boolean {
+function clearLegacyDemoState(): void {
   try {
-    return localStorage.getItem(DEMO_KEY) === '1';
+    localStorage.removeItem(LEGACY_DEMO_KEY);
   } catch {
-    return false;
+    /* ignore storage restrictions */
   }
 }
 
@@ -62,7 +62,7 @@ async function fetchVerifiedZohoOrg(): Promise<{ connected: boolean; organizatio
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [status, setStatus] = useState<AuthStatus>('booting');
-  const [mode, setMode] = useState<SourceMode>('demo');
+  const [mode, setMode] = useState<SourceMode>('practice');
   const [authMethod, setAuthMethod] = useState<AuthMethod>(null);
   const [organization, setOrganization] = useState<Organization | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,25 +71,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     let cancelled = false;
     const boot = async () => {
-      const autoStartDemo =
-        typeof window !== 'undefined' &&
-        new URLSearchParams(window.location.search).get('autostart') === '1';
-      if (readDemo() || autoStartDemo) {
-        if (autoStartDemo) {
-          try {
-            localStorage.setItem(DEMO_KEY, '1');
-          } catch {
-            /* ignore */
-          }
-        }
-        if (!cancelled) {
-          setMode('demo');
-          setAuthMethod('demo');
-          setOrganization({ name: 'Karm Enterprises', mode: 'demo' });
-          setStatus('authenticated');
-        }
-        return;
-      }
+      // Production web is live-only: never restore a previous demo/sample workspace.
+      clearLegacyDemoState();
 
       const firebaseUser = await waitForFirebaseAuth().catch(() => null);
       if (cancelled) return;
@@ -146,11 +129,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await api.login(setupCode);
       const org = await api.organization();
-      try {
-        localStorage.removeItem(DEMO_KEY);
-      } catch {
-        /* ignore */
-      }
+      clearLegacyDemoState();
       setMode(org.mode === 'live' ? 'live' : 'practice');
       setAuthMethod('setup_code');
       setOrganization(org);
@@ -193,11 +172,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         writeToken(payload.data.access_token);
       }
 
-      try {
-        localStorage.removeItem(DEMO_KEY);
-      } catch {
-        /* ignore */
-      }
+      clearLegacyDemoState();
 
       const orgName = payload.organizationName?.trim() || 'Zoho Books Organization';
       setMode('live');
@@ -259,11 +234,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } catch {
         /* Proceed even if DB profile sync runs later */
       }
-      try {
-        localStorage.removeItem(DEMO_KEY);
-      } catch {
-        /* ignore */
-      }
+      clearLegacyDemoState();
       const zoho = await fetchVerifiedZohoOrg();
       const resolvedMode: SourceMode = zoho.connected ? 'live' : 'practice';
       setMode(resolvedMode);
@@ -282,25 +253,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  const enterDemo = useCallback(() => {
-    try {
-      localStorage.setItem(DEMO_KEY, '1');
-    } catch {
-      /* ignore */
-    }
-    setMode('demo');
-    setAuthMethod('demo');
-    setOrganization({ name: 'Karm Enterprises', mode: 'demo' });
-    setError(null);
-    setStatus('authenticated');
-  }, []);
-
   const exitDemo = useCallback(() => {
-    try {
-      localStorage.removeItem(DEMO_KEY);
-    } catch {
-      /* ignore */
-    }
+    clearLegacyDemoState();
     setMode('practice');
     setAuthMethod(null);
     setOrganization(null);
@@ -310,14 +264,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = useCallback(async () => {
     await api.logout();
     await googleSignOut().catch(() => {});
-    try {
-      localStorage.removeItem(DEMO_KEY);
-    } catch {
-      /* ignore */
-    }
+    clearLegacyDemoState();
     setOrganization(null);
     setAuthMethod(null);
-    setMode('demo');
+    setMode('practice');
     setStatus('anonymous');
   }, []);
 
@@ -335,12 +285,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       loginWithZohoKeys,
       disconnectZohoKeys,
       loginWithGoogle,
-      enterDemo,
       exitDemo,
       signOut,
       clearError,
     }),
-    [status, mode, authMethod, organization, error, busy, login, loginWithZohoKeys, disconnectZohoKeys, loginWithGoogle, enterDemo, exitDemo, signOut, clearError],
+    [status, mode, authMethod, organization, error, busy, login, loginWithZohoKeys, disconnectZohoKeys, loginWithGoogle, exitDemo, signOut, clearError],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

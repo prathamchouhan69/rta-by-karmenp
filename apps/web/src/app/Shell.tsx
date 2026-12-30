@@ -653,7 +653,7 @@ const LiveTicker: React.FC = () => {
     `${snapshot.dispatches.filter((dispatch) => dispatch.status === 'in_transit').length} CONSIGNMENTS IN TRANSIT`,
     `${snapshot.projects.length} LIVE SITES`,
     `${snapshot.gates.filter((gate) => gate.severity === 'critical').length} CRITICAL GATES`,
-    source === 'demo' ? 'DEMO RECORDS · LABELLED' : 'ZOHO LEDGER · SOURCE OF TRUTH',
+    source === 'live' ? 'ZOHO LEDGER · SOURCE OF TRUTH' : 'AWAITING LIVE ZOHO LEDGER',
   ];
   return (
     <div className="k-ticker-wrap flex h-8 items-center overflow-hidden border-b border-[var(--k-line)] bg-[var(--k-bg-2)]/70">

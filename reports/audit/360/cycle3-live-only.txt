@@ -1,0 +1,28 @@
+Cycle 3 — Live deploy verification and web live-only root-cause fix
+
+Live deploy evidence (PR #6, commit 71050d6, deploy dep-dcqhgdmk1f9s738so4bg -> live 14:45:35 UTC):
+- GET / -> 200; bundles index-6QHHVbcG.js, index-BkU9JSP1.css.
+- /fonts/type.css 200 (8 @font-face: KARM Brand Glyph, Space Grotesk, Inter, JetBrains Mono, Noto Sans Devanagari); all 5 WOFF2 assets 200 font/woff2.
+- Live CSS index-BkU9JSP1.css: 0 green hex, 0 green rgb literals.
+- In-app browser DOM: 0 green computed styles, 0 emoji/dingbats, 92 original KARM SVG glyphs.
+- Typography: --font-display Space Grotesk, --font-interface Inter, --font-numeric JetBrains Mono, body Inter + Noto Sans Devanagari.
+- GET /api/health -> 200 {"ok":true,"status":"healthy","service":"karm-app"}.
+- GET /api/business-os/readiness -> 200 scorePct 65, tier setup_required (Zoho OAuth invalid_client; owner-only blocker B6).
+- Note: during Render zero-downtime rollout, one early HTML fetch returned a cached prior bundle (Plus Jakarta Sans / Bricolage Grotesque / Instrument Serif); hard reload after deploy live confirmed new bundles and locked type families.
+
+Root cause found (A25):
+- Browser tab auto-restored demo workspace from persisted localStorage key karm_demo_workspace=1, showing ₹1.41 Cr / DEMO RECORDS · LABELLED on /today without live Zoho data.
+- auth.tsx supported ?autostart=1 and enterDemo() persisted the demo key.
+- Login.tsx exposed "Explore demo workspace" sample-data entry point.
+- workspace.tsx initialised snapshot from DEMO_SNAPSHOT + local ops cache and sent hardcoded sample financials to /api/business-os/ai/qa (cashInr 14_100_000, monthlyTargetInr 21_000_000, monthlyActualInr 18_600_000).
+- Shell.tsx LiveTicker labelled non-live source as "ZOHO LEDGER · SOURCE OF TRUTH".
+
+Fix:
+- auth.tsx: delete DEMO_KEY persistence/readDemo/autostart/enterDemo; clearLegacyDemoState() removes legacy key on boot; initial mode practice.
+- Login.tsx: remove demo entry point and ArrowUpRight import.
+- empty-snapshot.ts (new): EMPTY_LIVE_SNAPSHOT (blank live-only state, no sample figures) and EMPTY_FLUX_GREETING.
+- workspace.tsx: initialise from cloneEmptyLive(); remove demo refresh branch; Flux QA cashInr derived from live snapshot.kpis; remove hardcoded sample target/actual; clearConversation uses EMPTY_FLUX_GREETING.
+- Shell.tsx: ticker says ZOHO LEDGER · SOURCE OF TRUTH only when source === 'live', otherwise AWAITING LIVE ZOHO LEDGER.
+- scripts/web-live-only.test.mjs (new): 3 regression guards for no demo persistence/autostart, no demo login entry, no sample financial constants in initial state or Flux context.
+
+Guards: node --test on web-live-only + green-rule + icon-rule + emoji-rule + master-references + mobile-live-only -> 14/14 pass.

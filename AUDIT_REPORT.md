@@ -213,12 +213,26 @@ No `.env` file, API key, token, or password is committed. `package-lock.json` an
 - `node --test scripts/icon-rule.test.mjs scripts/green-rule.test.mjs scripts/master-references.test.mjs scripts/emoji-rule.test.mjs` → **8/8 pass** (438-count, valid routes against `router.tsx`, live field existence against `LiveWorkspacePayload`/`WorkspaceSnapshot`, web–mobile catalogue parity, zero third-party icon packages, zero green UI literals, zero emoji/dingbat pictographs).
 - `npm.cmd run verify` → **PASS** on the complete tree: typecheck (root/web/proxy/gateway), eslint, 269 tests (69 proxy + 134 flux + 16 gateway + 50 scripts), full build (web 620 modules, PWA precache 76 entries), E2E smoke.
 - `npm audit --json` → **13 vulnerabilities (1 low, 12 moderate, 0 high, 0 critical)**; extraneous `@expo/vector-icons`/React Native 0.76.6 tree pruned.
+- PR #5 (`61772a5`) → first Render deploy `dep-dcqhevrncjis739cq7q0` failed at `bun install --frozen-lockfile`: `lockfile had changes, but lockfile is frozen / overrides in package.json changed since bun.lock was saved`. **Root cause:** `package.json` overrides updated via npm without regenerating `bun.lock`. **Fix:** regenerated `bun.lock` with `bun 1.5.0 install --lockfile-only --ignore-scripts`, merged PR #6 (`71050d6`) to `master`.
 - Live `GET https://karm-os.onrender.com/api/health` → `200 {"ok":true,"status":"healthy","service":"karm-app"}`.
 - Live `GET https://karm-os.onrender.com/api/business-os/readiness` → `200`, `scorePct: 65`, `tier: setup_required` (Zoho OAuth `invalid_client` unchanged — blocker B6).
 - Detailed evidence: `reports/audit/360/cycle2-design.txt`.
 
 ### 10.3 Green rule disclosure
 The supplied Google sign-in mark (`apps/web/src/app/components/GoogleSignInButton.tsx`) remains the only green literal in first-party source (allowlisted by `scripts/green-rule.test.mjs`); it is an unmodified brand mark, not a UI success or primary colour. Every ṚTA/KARM surface uses non-green sky/indigo/violet/amber/rose tokens with icon + text labels for status.
+
+## 11. Cycle 3 — Live Deploy Verification & Web Live-Only Fix (2026-12-30)
+
+| ID | Area | Finding | Status | Fix / Evidence |
+|----|------|---------|--------|----------------|
+| A25 | Web demo auto-restoration & fabricated Flux context | Persisted `karm_demo_workspace=1` and `?autostart=1` auto-restored sample figures (`₹1.41 Cr`, `DEMO RECORDS · LABELLED`) on `/today`; Login offered "Explore demo workspace"; `workspace.tsx` seeded state from `DEMO_SNAPSHOT` and sent hardcoded sample financials (`14_100_000`, `21_000_000`, `18_600_000`) to `/api/business-os/ai/qa`; `LiveTicker` labelled non-live source as Zoho source of truth | **FIXED** | Removed demo persistence/autostart/`enterDemo` from `auth.tsx` with legacy-key cleanup on boot; removed demo entry from `Login.tsx`; added blank `EMPTY_LIVE_SNAPSHOT` / `EMPTY_FLUX_GREETING`; Flux QA context now derives cash from live snapshot; ticker shows `AWAITING LIVE ZOHO LEDGER` until `source === 'live'`; guarded by `scripts/web-live-only.test.mjs` (3 tests) |
+
+### 11.1 Live deploy verification (PR #6, `71050d6`)
+- Deploy `dep-dcqhgdmk1f9s738so4bg` live; bundles `index-6QHHVbcG.js`, `index-BkU9JSP1.css`; `/fonts/type.css` serves 8 self-hosted `@font-face` declarations and all 5 WOFF2 assets return `200 font/woff2`.
+- Browser computed styles: `--font-display` Space Grotesk, `--font-interface` Inter, `--font-numeric` JetBrains Mono; 0 green computed styles, 0 emoji/dingbats, 92 original KARM SVGs; live CSS 0 green hex/rgb literals.
+- During zero-downtime rollout one early HTML fetch served a cached prior bundle; hard reload after deploy live confirmed the new bundle and locked type families.
+- `/api/health` 200 healthy; `/api/business-os/readiness` 200 `65% / setup_required` (Zoho OAuth `invalid_client`, owner-only blocker B6).
+- Detailed evidence: `reports/audit/360/cycle3-live-only.txt`.
 
 ---
 

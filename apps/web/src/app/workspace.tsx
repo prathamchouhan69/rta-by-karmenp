@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { DEMO_FLUX_GREETING, DEMO_SNAPSHOT } from './demo';
+import { EMPTY_FLUX_GREETING, EMPTY_LIVE_SNAPSHOT } from './empty-snapshot';
 import { REFERENCES } from '../data/references';
 import {
   api,
@@ -232,8 +232,8 @@ interface WorkspaceContextValue {
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
-function cloneDemo(): WorkspaceSnapshot {
-  return applyOperationalOverlay(structuredClone(DEMO_SNAPSHOT), readLocalOpsCache());
+function cloneEmptyLive(): WorkspaceSnapshot {
+  return structuredClone(EMPTY_LIVE_SNAPSHOT);
 }
 
 function nowLabel(): string {
@@ -606,18 +606,14 @@ function makeAssistantMessage(
 
 export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { status, mode, authMethod, organization } = useAuth();
-  const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>(cloneDemo);
+  const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>(cloneEmptyLive);
   const [live, setLive] = useState<LiveWorkspacePayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ledgerConnected, setLedgerConnected] = useState(false);
   const [postgresPersisted, setPostgresPersisted] = useState(false);
   const [messages, setMessages] = useState<FluxMessage[]>([
-    makeAssistantMessage(DEMO_FLUX_GREETING, 'high', [
-      'PostgreSQL live workspace',
-      'Server-side Flux Q&A engine',
-      'Zoho Books adapter',
-    ]),
+    makeAssistantMessage(EMPTY_FLUX_GREETING, 'medium', ['Live records only']),
   ]);
   const [asking, setAsking] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -688,24 +684,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const refreshWorkspace = useCallback(async () => {
     if (status !== 'authenticated') return;
-    if (mode === 'demo') {
-      setLoading(true);
-      const base: WorkspaceSnapshot = {
-        ...structuredClone(DEMO_SNAPSHOT),
-        source: 'demo',
-        organization: 'Karm Enterprises',
-        operator: 'Karmen',
-        syncedAt: nowLabel(),
-        references: REFERENCES,
-      };
-      const hydrated = await hydrateFromPostgres(base);
-      setSnapshot(hydrated);
-      setLedgerConnected(false);
-      setLive(null);
-      setLoading(false);
-      setError(null);
-      return;
-    }
 
     if (authMethod === 'google') {
       setLoading(true);
@@ -757,7 +735,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           const summary = payload.summary?.available ? payload.summary : null;
           setLedgerConnected(true);
           const nextBase: WorkspaceSnapshot = {
-            ...structuredClone(DEMO_SNAPSHOT),
+            ...cloneEmptyLive(),
             source: 'live',
             organization: payload.organization.name || resolvedOrg,
             operator: operatorName,
@@ -788,7 +766,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       const base: WorkspaceSnapshot = {
-        ...structuredClone(DEMO_SNAPSHOT),
+        ...cloneEmptyLive(),
         source: resolvedSource,
         organization: resolvedOrg,
         operator: operatorName,
@@ -819,7 +797,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setLedgerConnected(connected);
 
       const nextBase: WorkspaceSnapshot = {
-        ...structuredClone(DEMO_SNAPSHOT),
+        ...cloneEmptyLive(),
         source: mode,
         organization: payload.organization.name || 'Karm Enterprises',
         syncedAt: nowLabel(),
@@ -1056,13 +1034,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             body: JSON.stringify({
               question: trimmed,
               businessName: snapshot.organization,
-              cashInr: 14_100_000,
+              cashInr: snapshot.kpis.find((kpi) => kpi.id === 'cash')?.raw ?? 0,
               receivablesInr: snapshot.invoices.reduce(
                 (sum, inv) => sum + (Number.parseFloat(inv.balance || '0') || 0),
                 0,
               ),
-              monthlyTargetInr: 21_000_000,
-              monthlyActualInr: 18_600_000,
+              monthlyTargetInr: 0,
+              monthlyActualInr: 0,
               invoices: snapshot.invoices.slice(0, 30).map((inv) => ({
                 id: inv.id,
                 customer: inv.customer,
@@ -1171,13 +1149,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         );
       }
     },
-    [asking, authMethod, messages, mode, snapshot.gates, snapshot.insights, snapshot.invoices, snapshot.organization],
+    [asking, authMethod, messages, mode, snapshot.gates, snapshot.insights, snapshot.invoices, snapshot.kpis, snapshot.organization],
   );
 
   const clearConversation = useCallback(() => {
     setMessages([
-      makeAssistantMessage(DEMO_FLUX_GREETING, 'high', [
-        postgresPersisted ? 'PostgreSQL live workspace' : 'Workspace session',
+      makeAssistantMessage(EMPTY_FLUX_GREETING, 'medium', [
+        postgresPersisted ? 'PostgreSQL live workspace' : 'Live records only',
       ]),
     ]);
   }, [postgresPersisted]);
