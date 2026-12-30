@@ -20,6 +20,11 @@ test('Google auth uses provider-specific error guidance', () => {
   assert.match(screen, /googleResponse\?\.type !== 'error'/);
 });
 
+test('Google iOS reversed scheme is declared in Expo configuration', () => {
+  const appJson = readFileSync(new URL('../apps/mobile/app.json', import.meta.url), 'utf8');
+  assert.match(appJson, /com\.googleusercontent\.apps\.57988316448-l8fe6itv249mofm71ig5mukhpd3ivj14/);
+});
+
 test('Google iOS redirect is the exact reversed-client-ID URI', () => {
   assert.match(
     screen,
