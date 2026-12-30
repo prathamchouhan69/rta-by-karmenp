@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 
 const auth = readFileSync(new URL('../apps/web/src/app/auth.tsx', import.meta.url), 'utf8');
 const login = readFileSync(new URL('../apps/web/src/app/screens/Login.tsx', import.meta.url), 'utf8');
@@ -31,4 +31,5 @@ test('workspace starts from blank live state with no sample financial figures', 
   assert.equal(/monthlyActualInr:\s*18_600_000/.test(workspace), false);
   assert.match(empty, /value:\s*'—'/);
   assert.match(empty, /invoices:\s*\[\]/);
+  assert.equal(existsSync(new URL('../apps/web/src/app/demo.ts', import.meta.url)), false, 'sample workspace module must not ship');
 });

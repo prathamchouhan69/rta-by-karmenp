@@ -225,14 +225,17 @@ The supplied Google sign-in mark (`apps/web/src/app/components/GoogleSignInButto
 
 | ID | Area | Finding | Status | Fix / Evidence |
 |----|------|---------|--------|----------------|
-| A25 | Web demo auto-restoration & fabricated Flux context | Persisted `karm_demo_workspace=1` and `?autostart=1` auto-restored sample figures (`₹1.41 Cr`, `DEMO RECORDS · LABELLED`) on `/today`; Login offered "Explore demo workspace"; `workspace.tsx` seeded state from `DEMO_SNAPSHOT` and sent hardcoded sample financials (`14_100_000`, `21_000_000`, `18_600_000`) to `/api/business-os/ai/qa`; `LiveTicker` labelled non-live source as Zoho source of truth | **FIXED** | Removed demo persistence/autostart/`enterDemo` from `auth.tsx` with legacy-key cleanup on boot; removed demo entry from `Login.tsx`; added blank `EMPTY_LIVE_SNAPSHOT` / `EMPTY_FLUX_GREETING`; Flux QA context now derives cash from live snapshot; ticker shows `AWAITING LIVE ZOHO LEDGER` until `source === 'live'`; guarded by `scripts/web-live-only.test.mjs` (3 tests) |
+| A25 | Web demo auto-restoration & fabricated Flux context | Persisted `karm_demo_workspace=1` and `?autostart=1` auto-restored sample figures (`₹1.41 Cr`, `DEMO RECORDS · LABELLED`) on `/today`; Login offered "Explore demo workspace"; `workspace.tsx` seeded state from `DEMO_SNAPSHOT` and sent hardcoded sample financials (`14_100_000`, `21_000_000`, `18_600_000`) to `/api/business-os/ai/qa`; `LiveTicker` labelled non-live source as Zoho source of truth | **FIXED** | Removed demo persistence/autostart/`enterDemo` from `auth.tsx` with legacy-key cleanup on boot; removed demo entry from `Login.tsx`; added blank `EMPTY_LIVE_SNAPSHOT` / `EMPTY_FLUX_GREETING`; Flux QA context now derives cash from live snapshot; ticker shows `AWAITING LIVE ZOHO LEDGER` until `source === 'live'`; guarded by `scripts/web-live-only.test.mjs` |
+| A26 | Unreferenced sample workspace module | 1,400-line `apps/web/src/app/demo.ts` still shipped sample financial records in source | **FIXED** | Deleted unused module; guard added to `scripts/web-live-only.test.mjs` (bundle hash unchanged — already tree-shaken) |
 
 ### 11.1 Live deploy verification (PR #6, `71050d6`)
 - Deploy `dep-dcqhgdmk1f9s738so4bg` live; bundles `index-6QHHVbcG.js`, `index-BkU9JSP1.css`; `/fonts/type.css` serves 8 self-hosted `@font-face` declarations and all 5 WOFF2 assets return `200 font/woff2`.
 - Browser computed styles: `--font-display` Space Grotesk, `--font-interface` Inter, `--font-numeric` JetBrains Mono; 0 green computed styles, 0 emoji/dingbats, 92 original KARM SVGs; live CSS 0 green hex/rgb literals.
 - During zero-downtime rollout one early HTML fetch served a cached prior bundle; hard reload after deploy live confirmed the new bundle and locked type families.
 - `/api/health` 200 healthy; `/api/business-os/readiness` 200 `65% / setup_required` (Zoho OAuth `invalid_client`, owner-only blocker B6).
-- Detailed evidence: `reports/audit/360/cycle3-live-only.txt`.
+- PR #7 (`aa40ca4d`) → Render deploy `dep-dcqih78m7kps739hhpp0` **live** 15:54:56Z; browser reload on `/today?audit=cycle3` shows login gate only, `karm_demo_workspace` cleared (`null`), no `₹1.41 Cr` / `DEMO RECORDS` / demo entry, locked type families, 0 console errors, 0 KARM green styles (only the allowlisted Google "G" mark `rgb(52,168,83)` inside "Sign in with Google").
+- Full `npm.cmd run verify` → **PASS** (272 tests: 69 proxy + 134 flux + 16 gateway + 53 scripts; 0 lint errors/warnings; 620 modules built; E2E smoke PASS); `npm.cmd run typecheck -w apps/mobile` PASS; `npm.cmd run scan:money` → 0 problems; `npm audit` → 0 high, 0 critical (1 low, 12 moderate); `node reports/audit/360/live-probe.mjs` → 31 endpoint checks + 4 CORS checks, security headers HSTS/nosniff/XFO DENY/CSP/valid request ID.
+- Detailed evidence: `reports/audit/360/cycle3-live-only.txt`, `reports/audit/360/live-probes.json`.
 
 ---
 
