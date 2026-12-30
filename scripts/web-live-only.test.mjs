@@ -19,6 +19,7 @@ test('login gate offers no demo/sample workspace entry point', () => {
   assert.equal(/enterDemo/.test(login), false, 'demo entry point must not appear on login');
   assert.equal(/Explore demo workspace/i.test(login), false);
   assert.equal(/Sample data is clearly labelled/i.test(login), false);
+  assert.equal(/open the demo workspace/i.test(login), false, 'offline message must not promise a demo fallback');
 });
 
 test('workspace starts from blank live state with no sample financial figures', () => {

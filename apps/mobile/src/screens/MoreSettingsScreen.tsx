@@ -782,10 +782,10 @@ export const MoreSettingsScreen: React.FC<{
                   }}
                 >
                   <Text style={[styles.metaLabel, { color: palette.amber }]}>
-                    Offline Sample Data Active
+                    Awaiting Live Sync
                   </Text>
                   <Text style={[styles.cardSub, { color: palette.textMuted, fontSize: 12, marginTop: 2 }]}>
-                    Showing bundled sample books until connected and synced with your live server.
+                    No cached or sample records are shown until your live server sync completes.
                   </Text>
                 </View>
               ) : null}
