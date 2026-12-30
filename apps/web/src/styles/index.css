@@ -41,9 +41,9 @@
   --k-amber-soft: rgba(221, 162, 86, 0.13);
   --k-rose: #ff9eb8;
   --k-rose-soft: rgba(217, 99, 124, 0.13);
-  /* Rarest accent: calm desaturated green for minimal true-success moments only */
-  --k-positive: #9cdabb;
-  --k-positive-soft: rgba(47, 111, 98, 0.11);
+  /* Success and positive states: cool ice-blue, never green, always paired with icon and label */
+  --k-positive: #8fd8ff;
+  --k-positive-soft: rgba(143, 216, 255, 0.12);
   --k-info: #a4c5ff;
   --k-info-soft: rgba(110, 168, 229, 0.14);
   --k-btn-primary-from: #c4b4ff;
@@ -63,12 +63,12 @@
   --k-overlay: rgba(11, 12, 29, 0.86);
   --k-scheme: dark;
   color-scheme: var(--k-scheme);
-  /* Typography System — ṚTA by KARM (9 roles) */
-  --font-brand: 'KARM Brand Glyph', 'Bricolage Grotesque', 'Noto Sans Devanagari', system-ui, sans-serif;
-  --font-display: 'KARM Brand Glyph', 'Bricolage Grotesque', 'Noto Sans Devanagari', system-ui, sans-serif;
-  --font-editorial: 'Instrument Serif', Georgia, serif;
-  --font-editorial-body: 'Instrument Serif', 'Noto Sans Devanagari', Georgia, serif;
-  --font-interface: 'KARM Brand Glyph', 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
+  /* Typography System — ṚTA by KARM (three primaries + Devanagari script fallback) */
+  --font-brand: 'KARM Brand Glyph', 'Space Grotesk', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-display: 'Space Grotesk', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-editorial: 'Space Grotesk', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-editorial-body: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-interface: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
   --font-numeric: 'JetBrains Mono', 'Noto Sans Devanagari', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -106,9 +106,9 @@
   --k-amber-soft: rgba(158, 93, 16, 0.10);
   --k-rose: #b42c4e;
   --k-rose-soft: rgba(180, 44, 78, 0.09);
-  /* Rarest accent: calm desaturated green for minimal true-success moments only */
-  --k-positive: #255c51;
-  --k-positive-soft: rgba(37, 92, 81, 0.09);
+  /* Success and positive states: deep sky blue, never green, always paired with icon and label */
+  --k-positive: #1d6fa5;
+  --k-positive-soft: rgba(29, 111, 165, 0.10);
   --k-info: #225ca8;
   --k-info-soft: rgba(34, 92, 168, 0.10);
   --k-btn-primary-from: #583aa1;

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { KarmIcon } from '../design/KarmIcons';
 import {
   triggerImpactHaptic,
   triggerNotificationHaptic,
@@ -98,7 +98,7 @@ export const PinLockScreen: React.FC<{
     >
       <View style={styles.top}>
         <View style={[styles.lockCircle, { backgroundColor: palette.cyanSoft, borderColor: palette.cyan }]}>
-          <Ionicons name="lock-closed" size={26} color={palette.cyan} />
+          <KarmIcon name="lock" size={26} color={palette.cyan} label="Locked" />
         </View>
         <Text style={[styles.eyebrow, { color: palette.cyan, textTransform: 'none' }]}>ṚTA by KARM · Privacy lock</Text>
         <Text style={[styles.title, { color: palette.textPrimary }]}>
@@ -143,7 +143,7 @@ export const PinLockScreen: React.FC<{
               style={[styles.keyBtn, { backgroundColor: palette.surface, borderColor: palette.border }]}
             >
               {key === 'del' ? (
-                <Ionicons name="backspace-outline" size={22} color={palette.textPrimary} />
+                <KarmIcon name="backspace" size={22} color={palette.textPrimary} label="Delete" />
               ) : (
                 <Text style={[styles.keyText, { color: palette.textPrimary }]}>{key}</Text>
               )}

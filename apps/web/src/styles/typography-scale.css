@@ -1,0 +1,200 @@
+/* ==========================================================================
+   ṚTA by KARM · RESPONSIVE TYPE SCALE (UK English)
+   Three primaries: Space Grotesk (display), Inter (interface),
+   JetBrains Mono (technical data). Devanagari fallback: Noto Sans Devanagari.
+   15 levels with mobile / tablet / desktop specifications.
+   ========================================================================== */
+
+:root {
+  --type-display-xl: 2.75rem;   /* 44px */
+  --type-display-l: 2.125rem;   /* 34px */
+  --type-display-m: 1.75rem;    /* 28px */
+  --type-heading-l: 1.375rem;   /* 22px */
+  --type-heading-m: 1.125rem;   /* 18px */
+  --type-heading-s: 0.9375rem;  /* 15px */
+  --type-body-l: 1rem;          /* 16px */
+  --type-body-m: 0.875rem;      /* 14px */
+  --type-body-s: 0.8125rem;     /* 13px */
+  --type-label-l: 0.875rem;     /* 14px */
+  --type-label-m: 0.75rem;      /* 12px */
+  --type-label-s: 0.6875rem;    /* 11px */
+  --type-data-l: 2rem;          /* 32px */
+  --type-data-m: 1.125rem;      /* 18px */
+  --type-data-s: 0.8125rem;     /* 13px */
+  --type-measure: 68ch;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --type-display-xl: 3.5rem;  /* 56px */
+    --type-display-l: 2.5rem;   /* 40px */
+    --type-display-m: 2rem;     /* 32px */
+    --type-heading-l: 1.5rem;   /* 24px */
+    --type-heading-m: 1.1875rem;/* 19px */
+    --type-heading-s: 1rem;     /* 16px */
+    --type-body-l: 1.0625rem;   /* 17px */
+    --type-data-l: 2.25rem;     /* 36px */
+  }
+}
+
+@media (min-width: 1200px) {
+  :root {
+    --type-display-xl: 4rem;    /* 64px */
+    --type-display-l: 2.875rem; /* 46px */
+    --type-display-m: 2.25rem;  /* 36px */
+    --type-heading-l: 1.625rem; /* 26px */
+    --type-heading-m: 1.25rem;  /* 20px */
+    --type-body-l: 1.125rem;    /* 18px */
+    --type-data-l: 2.5rem;      /* 40px */
+    --type-measure: 72ch;
+  }
+}
+
+/* Shared reading hygiene: tabular numbers, Devanagari breathing room, no clipping. */
+.k-type {
+  max-width: var(--type-measure);
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+.k-type:lang(hi),
+.k-type:lang(mr),
+.k-type .k-devanagari {
+  line-height: 1.65;
+  letter-spacing: 0;
+  word-break: normal;
+}
+.k-num {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.k-fin {
+  font-family: var(--font-interface);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+.k-display-xl {
+  font-family: var(--font-display);
+  font-size: var(--type-display-xl);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+  text-transform: none;
+}
+.k-display-l {
+  font-family: var(--font-display);
+  font-size: var(--type-display-l);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+.k-display-m {
+  font-family: var(--font-display);
+  font-size: var(--type-display-m);
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+}
+.k-heading-l {
+  font-family: var(--font-display);
+  font-size: var(--type-heading-l);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+.k-heading-m {
+  font-family: var(--font-display);
+  font-size: var(--type-heading-m);
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+.k-heading-s {
+  font-family: var(--font-display);
+  font-size: var(--type-heading-s);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+.k-body-l {
+  font-family: var(--font-interface);
+  font-size: var(--type-body-l);
+  line-height: 1.6;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.k-body-m {
+  font-family: var(--font-interface);
+  font-size: var(--type-body-m);
+  line-height: 1.55;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.k-body-s {
+  font-family: var(--font-interface);
+  font-size: var(--type-body-s);
+  line-height: 1.5;
+  letter-spacing: 0.005em;
+  font-weight: 400;
+}
+.k-label-l {
+  font-family: var(--font-interface);
+  font-size: var(--type-label-l);
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  font-weight: 600;
+}
+.k-label-m {
+  font-family: var(--font-interface);
+  font-size: var(--type-label-m);
+  line-height: 1.3;
+  letter-spacing: 0.03em;
+  font-weight: 600;
+}
+.k-label-s {
+  font-family: var(--font-interface);
+  font-size: var(--type-label-s);
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.k-data-l {
+  font-family: var(--font-interface);
+  font-size: var(--type-data-l);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.k-data-m {
+  font-family: var(--font-interface);
+  font-size: var(--type-data-m);
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.k-data-s {
+  font-family: var(--font-numeric);
+  font-size: var(--type-data-s);
+  line-height: 1.45;
+  letter-spacing: -0.005em;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Flux inherits the KARM system completely — no separate typeface. */
+.k-flux-response { font-family: var(--font-interface); font-size: var(--type-body-l); line-height: 1.65; max-width: 66ch; }
+.k-flux-guidance { font-family: var(--font-interface); font-size: var(--type-body-m); line-height: 1.6; max-width: 66ch; }
+.k-flux-technical { font-family: var(--font-numeric); font-size: var(--type-data-s); line-height: 1.55; font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .k-type, .k-num, .k-fin { transition: none !important; animation: none !important; }
+}

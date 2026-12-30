@@ -56,11 +56,11 @@ Every motion carries operational meaning and obeys strict comfort and performanc
 
 ## 4. Typography & Iconography
 
-- **Display & Brand Wordmark:** `Syne` / `Bricolage Grotesque` for crisp architectural headings; `ṚTA by KARM` wordmark rendered with restrained letterspacing.
-- **Editorial Context:** `Fraunces` for quiet morning-signal quotes and Atlas field notes.
-- **Operational UI Copy:** `Plus Jakarta Sans` tuned for clean density across tables, cards, and mobile views.
-- **Figures, Codes & Timestamps:** `JetBrains Mono` with `font-variant-numeric: tabular-nums` so ₹ amounts, GSTINs, vehicle plates, and IST timestamps align vertically without jitter.
-- **Iconography:** Crisp `lucide-react` strokes (`1.5–1.75px`) paired with 35 domain-specific matte vector motifs (`VisualGraphic.tsx`) rooted in the physical/biological mechanics of the 169 references.
+- **Display & Brand Wordmark:** Self-hosted `Space Grotesk` (OFL 1.1) for architectural headings, section titles, navigation and capsule titles; `ṚTA by KARM` wordmark uses `KARM Brand Glyph` for the Ṛ diacritic with restrained letterspacing.
+- **Operational UI Copy & Flux Responses:** Self-hosted `Inter` (OFL 1.1) tuned for clean density across tables, cards, forms, mobile views and Flux responses; `Noto Sans Devanagari` (OFL 1.1) supplies Hindi and Devanagari script with generous line height and zero tight tracking.
+- **Figures, Codes & Timestamps:** `JetBrains Mono` with `font-variant-numeric: tabular-nums` so ₹ amounts, GSTINs, vehicle plates, and IST timestamps align vertically without jitter; financial values stay in the Inter tabular role to preserve ₹, lakh and crore formatting verbatim.
+- **Responsive Scale:** 15 levels (`typography-scale.css`) with mobile, tablet and desktop specifications, plus dedicated Flux response, guidance and technical roles inside the same system.
+- **Iconography:** Proprietary KARM SVG icon set derived from the logo geometry (corner radius, stroke weight, 60° notch rhythm), with full states and accessible labels; third-party icon packs are being retired.
 
 ---
 

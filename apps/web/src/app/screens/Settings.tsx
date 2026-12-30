@@ -178,7 +178,7 @@ export const SettingsScreen: React.FC = () => {
       id: 'signal' as const,
       name: 'Signal',
       tagline: 'Midnight navy · aqua cyan & soft violet',
-      detail: 'Hero dark mode built on layered midnight navy surfaces with faint indigo-purple haze, luminous cyan actions, violet highlights, and rare calm green.',
+      detail: 'Hero dark mode built on layered midnight navy surfaces with faint indigo-purple haze, periwinkle actions, violet highlights, and cool sky-blue confirmation states.',
       icon: Signal,
       swatches: ['#0c1018', '#38ccdc', '#9d86f5', '#eef3fc'],
     },
@@ -828,7 +828,7 @@ export const SettingsScreen: React.FC = () => {
                     ['Interface', 'React 18 + TypeScript'],
                     ['Styling', 'Tailwind + semantic CSS'],
                     ['Charts', 'Recharts'],
-                    ['Icons', 'Lucide'],
+                    ['Icons', 'Proprietary KARM SVG'],
                     ['Ledger', 'Zoho Books API'],
                     ['Intelligence', 'Flux layer'],
                   ].map(([label, value]) => (
@@ -849,16 +849,21 @@ export const SettingsScreen: React.FC = () => {
                   </div>
                   <div className="flex items-start gap-2">
                     <Palette size={11} className="mt-0.5 shrink-0 text-[var(--k-cyan)]" />
-                    <span>Types: Unbounded, Syne, Bricolage Grotesque, Instrument Serif, Fraunces, Plus Jakarta Sans, Noto Sans, Noto Sans Devanagari and JetBrains Mono.</span>
+                    <span>Types: Space Grotesk, Inter, JetBrains Mono, plus Noto Sans Devanagari for Hindi script and the KARM Brand Glyph for Ṛ.</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <SlidersHorizontal size={11} className="mt-0.5 shrink-0 text-[var(--k-amber)]" />
-                    <span>Data: demonstration workspace shaped on central-Indian aggregates operations.</span>
+                    <span>
+                      {mode === 'demo'
+                        ? 'Data: explicitly chosen demonstration workspace shaped on central-Indian aggregates operations.'
+                        : 'Data: verbatim Zoho Books records from the connected organisation.'}
+                    </span>
                   </div>
                 </div>
                 <div className="mt-3 border-t border-[var(--k-line)] pt-2.5 k-fineprint">
-                  All company names, invoice numbers and amounts in the demo workspace are illustrative. Live data comes
-                  only from the connected Zoho organisation.
+                  {mode === 'demo'
+                    ? 'All company names, invoice numbers and amounts in the demo workspace are illustrative. Live data comes only from the connected Zoho organisation.'
+                    : 'No sample or cached records replace a failed live sync. Figures come only from the connected Zoho organisation.'}
                 </div>
               </Panel>
 

@@ -1,6 +1,6 @@
 export const ADVISORS = [
   { id: 'growth', title: 'Chief Growth Advisor', scope: 'Business expansion, new revenue streams, customer acquisition, market expansion, growth roadmap, quarterly and annual growth plans', icon: '📈', color: '#00f2fe' },
-  { id: 'financial', title: 'Chief Financial Advisor', scope: 'Profit improvement, cash-flow forecasting, pricing and margin analysis, cost control, working-capital planning, break-even analysis, financial risk warnings', icon: '💰', color: '#10b981' },
+  { id: 'financial', title: 'Chief Financial Advisor', scope: 'Profit improvement, cash-flow forecasting, pricing and margin analysis, cost control, working-capital planning, break-even analysis, financial risk warnings', icon: '💰', color: '#7fd0ff' },
   { id: 'marketing', title: 'Chief Marketing Advisor', scope: 'Brand positioning, digital marketing, lead-generation campaigns, customer retention, local and national plans, content, social media and WhatsApp marketing, budget allocation and ROI tracking', icon: '📣', color: '#a855f7' },
   { id: 'sales', title: 'Chief Sales Advisor', scope: 'Sales pipeline strategy, quotation improvement, follow-up systems, customer conversion, upselling and cross-selling, sales targets and performance tracking', icon: '🤝', color: '#facc15' },
   { id: 'operations', title: 'Chief Operations Advisor', scope: 'Workflow improvement, project delivery planning, vendor and supplier optimisation, inventory planning, transport and logistics efficiency, productivity', icon: '⚙️', color: '#f97316' },

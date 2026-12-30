@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { KarmIcon } from '../design/KarmIcons';
 import {
   triggerImpactHaptic,
   triggerNotificationHaptic,
@@ -242,7 +242,7 @@ export const MeetingsScreen: React.FC<{
                   key={act.id}
                   style={[styles.actionRow, { backgroundColor: palette.inset, borderColor: palette.border }]}
                 >
-                  <Ionicons name="checkbox-outline" size={16} color={palette.cyan} style={{ marginTop: 2 }} />
+                  <KarmIcon name="tasks" size={16} color={palette.cyan} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.actionTitle, { color: palette.textPrimary }]}>{act.title}</Text>
                     <Text style={[styles.actionMeta, { color: palette.textMuted }]}>
@@ -261,7 +261,7 @@ export const MeetingsScreen: React.FC<{
                 <Text style={[styles.bullet, { color: palette.textSecondary }]}>{extracted.followUpDraft}</Text>
                 <SecondaryButton
                   label="Share Draft"
-                  icon="share-outline"
+                  icon="share"
                   palette={palette}
                   onPress={() => void handleShareDraft(extracted.followUpDraft)}
                   style={{ marginTop: 10 }}
@@ -313,7 +313,7 @@ export const MeetingsScreen: React.FC<{
                       accessibilityLabel={`Share recap for ${m.companyName || 'meeting'}`}
                       style={[styles.shareMiniBtn, { backgroundColor: palette.inset, borderColor: palette.border }]}
                     >
-                      <Ionicons name="share-outline" size={17} color={palette.cyan} />
+                      <KarmIcon name="share" size={17} color={palette.cyan} label="Share" />
                     </TouchableOpacity>
                   ) : null}
                 </View>

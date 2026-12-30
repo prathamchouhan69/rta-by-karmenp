@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Invoice } from '../../data/mockData';
 import { IconCheck } from '../common/Icons';
+import { Zap } from '../../components/common/KarmSvgIcons';
 import { formatRupees } from '../../utils/formatters';
 
 export interface ElectricEelPulseProps {
@@ -33,7 +34,7 @@ export const ElectricEelPulse: React.FC<ElectricEelPulseProps> = ({ invoice, onS
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 font-numeric font-bold text-xs">
-            ⚡
+            <Zap size={16} aria-hidden="true" />
           </div>
           <div>
             <div className="flex items-center gap-2">

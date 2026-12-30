@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { KarmIcon } from '../design/KarmIcons';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
 import { MONO_FONT, type AppPalette } from '../theme';
 import { formatMobileAge, type MobileLiveChannelState } from '../lib/useMobileLiveChannel';
@@ -115,7 +115,7 @@ export const MobileLiveHeader: React.FC<MobileLiveHeaderProps> = ({
                 { backgroundColor: palette.violetSoft, borderColor: palette.violet },
               ]}
             >
-              <Ionicons name="sparkles" size={14} color={palette.violet} />
+              <KarmIcon name="sparkles" size={14} color={palette.violet} />
               <Text style={[styles.fluxText, { color: palette.textPrimary }]}>FLUX</Text>
             </TouchableOpacity>
 
@@ -147,7 +147,7 @@ export const MobileLiveHeader: React.FC<MobileLiveHeaderProps> = ({
               accessibilityLabel={`Attention items, ${totalBadge}`}
               style={[styles.iconBtn, { backgroundColor: palette.inset, borderColor: palette.border }]}
             >
-              <Ionicons name="notifications-outline" size={17} color={palette.textPrimary} />
+              <KarmIcon name="notifications" size={17} color={palette.textPrimary} label="Notifications" />
               {totalBadge > 0 ? (
                 <View style={[styles.badge, { backgroundColor: palette.rose }]}>
                   <Text style={[styles.badgeText, { color: palette.onAccent }]}>
@@ -168,7 +168,7 @@ export const MobileLiveHeader: React.FC<MobileLiveHeaderProps> = ({
                 accessibilityLabel="Lock app now"
                 style={[styles.iconBtn, { backgroundColor: palette.inset, borderColor: palette.border }]}
               >
-                <Ionicons name="lock-closed-outline" size={16} color={palette.textPrimary} />
+                <KarmIcon name="lock" size={16} color={palette.textPrimary} label="Lock" />
               </TouchableOpacity>
             ) : null}
           </View>
@@ -194,7 +194,7 @@ export const MobileLiveHeader: React.FC<MobileLiveHeaderProps> = ({
                 {modalMode === 'flux' ? 'FLUX LIVE SCAN' : 'LIVE CHANNEL'}
               </Text>
               <TouchableOpacity onPress={() => setModalMode(null)} accessibilityLabel="Close">
-                <Ionicons name="close" size={20} color={palette.textMuted} />
+                <KarmIcon name="close" size={20} color={palette.textMuted} label="Close" />
               </TouchableOpacity>
             </View>
 
@@ -225,7 +225,7 @@ export const MobileLiveHeader: React.FC<MobileLiveHeaderProps> = ({
                     onOpenFlux();
                   }}
                 >
-                  <Ionicons name="sparkles" size={15} color={palette.onAccent} />
+                  <KarmIcon name="sparkles" size={15} color={palette.onAccent} />
                   <Text style={[styles.primaryBtnText, { color: palette.onAccent }]}>Open Flux AI</Text>
                 </TouchableOpacity>
               </View>
@@ -253,7 +253,7 @@ export const MobileLiveHeader: React.FC<MobileLiveHeaderProps> = ({
                     setModalMode(null);
                   }}
                 >
-                  <Ionicons name="refresh" size={15} color={palette.onAccent} />
+                  <KarmIcon name="refresh" size={15} color={palette.onAccent} />
                   <Text style={[styles.primaryBtnText, { color: palette.onAccent }]}>Recheck Live Channel</Text>
                 </TouchableOpacity>
               </View>

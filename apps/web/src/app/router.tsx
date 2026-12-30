@@ -42,6 +42,11 @@ const VALID: RouteKey[] = [
   'login',
 ];
 
+export const VALID_ROUTE_KEYS: readonly RouteKey[] = VALID;
+export function isRouteKey(value: string): value is RouteKey {
+  return (VALID as string[]).includes(value);
+}
+
 function parseSegments(raw: string): RouteState {
   const cleaned = raw.replace(/^[#/]+/, '').split('?')[0];
   const segments = cleaned.split('/').filter(Boolean);

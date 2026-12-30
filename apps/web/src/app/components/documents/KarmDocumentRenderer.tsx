@@ -472,7 +472,7 @@ export const KarmDocumentRenderer: React.FC<Props> = ({
     minHeight: '297mm',
     backgroundColor: '#FFFFFF',
     color: KARM_COLOR_TOKENS.deepNavy.hex,
-    fontFamily: "'Plus Jakarta Sans', 'Noto Sans', 'Noto Sans Devanagari', 'Segoe UI', Arial, sans-serif",
+    fontFamily: "'Inter', 'Noto Sans Devanagari', 'Segoe UI', Arial, sans-serif",
     padding: '10mm 11mm 8mm 11mm',
     position: 'relative',
     display: 'flex',
@@ -602,7 +602,7 @@ export const KarmDocumentRenderer: React.FC<Props> = ({
                 fontSize: '8.8px',
               }}
             >
-              <strong>⚠ ATTENTION REQUIRED: </strong>
+              <strong>ATTENTION REQUIRED: </strong>
               {[
                 evaluation.isExpired ? `Validity expired on ${doc.validTill}.` : null,
                 evaluation.isOverdue ? `Invoice payment overdue since ${doc.dueDate}.` : null,

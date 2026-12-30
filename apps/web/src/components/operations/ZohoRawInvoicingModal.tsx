@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { IconCheck, IconAlert, IconZohoBooks, IconFlux } from '../common/Icons';
+import { X } from '../common/KarmSvgIcons';
 
 interface ZohoRawInvoicingModalProps {
   isOpen: boolean;
@@ -151,7 +152,7 @@ export const ZohoRawInvoicingModal: React.FC<ZohoRawInvoicingModalProps> = ({
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-slate-400 hover:text-white"
           >
-            ✕
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
 

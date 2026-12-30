@@ -424,7 +424,7 @@ export const FreeAssistantPanel: React.FC<FreeAssistantPanelProps> = ({ notify }
       {
         id: tempUserId,
         role: 'user',
-        text: activeAttachment ? `${text}\n📎 ${activeAttachment.name}` : text,
+        text: activeAttachment ? `${text}\n[Attachment: ${activeAttachment.name}]` : text,
         language,
         createdAt: nowIso,
       },

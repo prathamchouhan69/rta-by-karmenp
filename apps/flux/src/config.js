@@ -61,8 +61,14 @@ export function loadConfig(env = process.env) {
   const creds = (p) => ({ clientId: env[`ZOHO_${p}_CLIENT_ID`] || '', clientSecret: env[`ZOHO_${p}_CLIENT_SECRET`] || '', refreshToken: env[`ZOHO_${p}_REFRESH_TOKEN`] || '' });
   const complete = (c) => c.clientId && c.clientSecret && c.refreshToken;
   const writeEnabled = flag(env.ZOHO_WRITE_ENABLED);
+  const read = creds('READ');
   const write = creds('WRITE');
   if (writeEnabled && !complete(write)) errors.push('ZOHO_WRITE_ENABLED is on but the separate ZOHO_WRITE_* credentials are incomplete');
+  if (writeEnabled && complete(write) && complete(read) &&
+      write.clientId === read.clientId && write.clientSecret === read.clientSecret &&
+      write.refreshToken === read.refreshToken) {
+    errors.push('ZOHO_WRITE_* credentials must belong to a separate Self-Client from ZOHO_READ_*');
+  }
   if (writeEnabled && !env.ZOHO_ORG_ID) errors.push('ZOHO_ORG_ID is required for Zoho writes');
 
   const costPolicy = env.FLUX_COST_POLICY || 'free-only';
@@ -79,7 +85,7 @@ export function loadConfig(env = process.env) {
       orgId: env.ZOHO_ORG_ID || '',
       accountsBase: env.ZOHO_ACCOUNTS_BASE || `https://accounts.zoho.${dc}`,
       apiBase: env.ZOHO_API_BASE || `https://www.zohoapis.${dc}/books/v3`,
-      read: Object.freeze(creds('READ')), readConfigured: !!(env.ZOHO_ORG_ID && complete(creds('READ'))),
+      read: Object.freeze(read), readConfigured: !!(env.ZOHO_ORG_ID && complete(read)),
       write: Object.freeze(write), writeEnabled: writeEnabled && Boolean(complete(write)),
     }),
     providers: Object.freeze({

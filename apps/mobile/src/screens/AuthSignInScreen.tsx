@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { KarmIcon } from '../design/KarmIcons';
 import { MOBILE_TYPOGRAPHY, type AppPalette } from '../theme';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
@@ -145,7 +145,7 @@ export const AuthSignInScreen: React.FC<{
           keyboardShouldPersistTaps="handled"
         >
           <View style={[styles.badge, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-            <Ionicons name="shield-checkmark" size={28} color={palette.cyan} />
+            <KarmIcon name="shieldCheck" size={28} color={palette.cyan} label="Secure sign-in" />
           </View>
 
           <Text style={[styles.title, { color: palette.textPrimary }]}>ṚTA by KARM</Text>
@@ -206,7 +206,7 @@ export const AuthSignInScreen: React.FC<{
                   { borderColor: palette.border, backgroundColor: palette.bg, opacity: !googleRequest || busy ? 0.65 : 1 },
                 ]}
               >
-                <Ionicons name="logo-google" size={18} color={palette.textPrimary} />
+                <KarmIcon name="google" size={18} color={palette.textPrimary} label="Google" />
                 <Text style={[styles.googleText, { color: palette.textPrimary }]}>Continue with Google</Text>
               </TouchableOpacity>
             ) : null}
@@ -258,14 +258,14 @@ export const AuthSignInScreen: React.FC<{
 
             {error ? (
               <View style={[styles.alertBox, { borderColor: palette.rose, backgroundColor: `${palette.rose}18` }]}>
-                <Ionicons name="alert-circle" size={16} color={palette.rose} />
+                <KarmIcon name="error" size={16} color={palette.rose} state="error" label="Error" />
                 <Text style={[styles.alertText, { color: palette.rose }]}>{error}</Text>
               </View>
             ) : null}
 
             {info ? (
               <View style={[styles.alertBox, { borderColor: palette.emerald, backgroundColor: `${palette.emerald}18` }]}>
-                <Ionicons name="checkmark-circle" size={16} color={palette.emerald} />
+                <KarmIcon name="success" size={16} color={palette.emerald} state="success" label="Success" />
                 <Text style={[styles.alertText, { color: palette.emerald }]}>{info}</Text>
               </View>
             ) : null}

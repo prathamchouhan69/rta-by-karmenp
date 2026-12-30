@@ -12,6 +12,7 @@ import {
   IconNature,
   IconFlux
 } from '../common/Icons';
+import { X } from '../common/KarmSvgIcons';
 
 export const StarfishRadialFan: React.FC = () => {
   const { currentScreen, navigateTo, isStarfishOpen, setIsStarfishOpen } = useApp();
@@ -109,7 +110,7 @@ export const StarfishRadialFan: React.FC = () => {
         aria-label="Toggle Starfish Radial Navigation"
       >
         {isStarfishOpen ? (
-          <span className="text-xl font-bold leading-none">✕</span>
+          <X size={20} aria-hidden="true" />
         ) : (
           <div className="w-8 h-8 flex items-center justify-center">
             <img 

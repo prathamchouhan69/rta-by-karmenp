@@ -75,9 +75,10 @@ export function prepareEnvironment(env = process.env) {
   env.FLUX_TRUST_PROXY = 'true';
   if (!env.ZOHO_WRITE_ENABLED) env.ZOHO_WRITE_ENABLED = 'false';
 
-  // Flux reads (and optionally writes when ZOHO_WRITE_ENABLED=true) through its credential
-  // slots. In live mode, reuse the proxy's 4 Zoho codes when dedicated Flux credentials
-  // are not supplied so single-account setups work smoothly without duplicate keys.
+  // Flux reads through its credential slots. In live mode, reuse the proxy's 4 Zoho codes
+  // for READ when dedicated Flux credentials are not supplied, so single-account setups
+  // work without duplicate keys. Writes never inherit the read credentials: Zoho WRITE
+  // needs a separate Self-Client scoped to the minimum CREATE permissions.
   if (env.FLUX_ZOHO_READ_FROM_PROXY !== 'false' && env.ZOHO_MODE === 'live') {
     const readPairs = [
       ['ZOHO_READ_CLIENT_ID', 'ZOHO_CLIENT_ID'],
@@ -88,13 +89,17 @@ export function prepareEnvironment(env = process.env) {
       if (!env[target] && env[source]) env[target] = env[source];
     }
     if (/^(1|true|yes|on)$/i.test(String(env.ZOHO_WRITE_ENABLED || '').trim())) {
-      const writePairs = [
-        ['ZOHO_WRITE_CLIENT_ID', 'ZOHO_CLIENT_ID'],
-        ['ZOHO_WRITE_CLIENT_SECRET', 'ZOHO_CLIENT_SECRET'],
-        ['ZOHO_WRITE_REFRESH_TOKEN', 'ZOHO_REFRESH_TOKEN'],
-      ];
-      for (const [target, source] of writePairs) {
-        if (!env[target] && env[source]) env[target] = env[source];
+      const writeKeys = ['ZOHO_WRITE_CLIENT_ID', 'ZOHO_WRITE_CLIENT_SECRET', 'ZOHO_WRITE_REFRESH_TOKEN'];
+      const dedicated = writeKeys.every((key) => !isUnconfiguredSecret(env[key]));
+      const sameAsRead = (
+        env.ZOHO_WRITE_CLIENT_ID === env.ZOHO_READ_CLIENT_ID &&
+        env.ZOHO_WRITE_CLIENT_SECRET === env.ZOHO_READ_CLIENT_SECRET &&
+        env.ZOHO_WRITE_REFRESH_TOKEN === env.ZOHO_READ_REFRESH_TOKEN
+      );
+      if (!dedicated || sameAsRead) {
+        if (sameAsRead) for (const key of writeKeys) delete env[key];
+        env.ZOHO_WRITE_ENABLED = 'false';
+        console.warn('[gateway] ZOHO_WRITE_ENABLED disabled: provide dedicated ZOHO_WRITE_* credentials that differ from the read account.');
       }
     }
   }

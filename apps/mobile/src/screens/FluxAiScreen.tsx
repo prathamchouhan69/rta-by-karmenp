@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { KarmIcon } from '../design/KarmIcons';
 import { triggerNotificationHaptic } from '../lib/haptics';
 import { formatInrCompactMobile, MOBILE_TYPOGRAPHY, MONO_FONT, type AppPalette } from '../theme';
 import {
@@ -281,7 +281,7 @@ export const FluxAiScreen: React.FC<{
                     <Text style={[styles.metaLabel, { color: palette.textMuted }]}>Recommended next steps</Text>
                     {qaResult.recommendedActions.map((act) => (
                       <View key={act} style={styles.recRow}>
-                        <Ionicons name="checkmark-circle" size={15} color={palette.cyan} style={{ marginTop: 2 }} />
+                        <KarmIcon name="success" size={15} color={palette.cyan} state="success" label="Completed" />
                         <Text style={[styles.recText, { color: palette.textSecondary }]}>{act}</Text>
                       </View>
                     ))}
@@ -325,7 +325,7 @@ export const FluxAiScreen: React.FC<{
               {gstinError ? <Text style={[styles.errorText, { color: palette.rose }]}>{gstinError}</Text> : null}
               <PrimaryButton
                 label="Verify GSTIN"
-                icon="shield-checkmark-outline"
+                icon="shieldCheck"
                 loading={gstinBusy}
                 palette={palette}
                 onPress={() => void handleCheckGstin()}
@@ -377,7 +377,7 @@ export const FluxAiScreen: React.FC<{
               {fuelError ? <Text style={[styles.errorText, { color: palette.rose }]}>{fuelError}</Text> : null}
               <PrimaryButton
                 label="Calculate Trip Margin"
-                icon="calculator-outline"
+                icon="finance"
                 loading={fuelBusy}
                 palette={palette}
                 onPress={() => void handleCalcFuel()}
@@ -445,7 +445,7 @@ export const FluxAiScreen: React.FC<{
               ) : null}
               <SecondaryButton
                 label={loadingBrief ? 'Refreshing…' : 'Refresh Briefing & Audit'}
-                icon="refresh-outline"
+                icon="refresh"
                 disabled={loadingBrief}
                 palette={palette}
                 onPress={() => void refreshBriefingAndAudit()}

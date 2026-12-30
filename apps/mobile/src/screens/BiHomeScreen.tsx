@@ -12,7 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { KarmIcon } from '../design/KarmIcons';
 import {
   triggerImpactHaptic,
   triggerNotificationHaptic,
@@ -149,7 +149,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
               {syncing ? (
                 <ActivityIndicator size="small" color={palette.cyan} />
               ) : (
-                <Ionicons name="sync-outline" size={20} color={palette.cyan} />
+                <KarmIcon name="sync" size={20} color={palette.cyan} state={syncing ? 'loading' : 'default'} label="Sync" />
               )}
               {data.queuedSyncCount > 0 ? (
                 <View style={[styles.badgeDot, { backgroundColor: palette.amber }]} />
@@ -191,10 +191,10 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Ionicons name="key-outline" size={16} color={palette.cyan} />
+              <KarmIcon name="key" size={16} color={palette.cyan} />
               <Text style={{ fontSize: 12.5, fontWeight: '600', color: palette.textPrimary }}>Zoho Status</Text>
             </View>
-            <Ionicons name="chevron-forward" size={14} color={palette.textMuted} />
+            <KarmIcon name="forward" size={14} color={palette.textMuted} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -220,10 +220,10 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Ionicons name="sparkles-outline" size={16} color={palette.violet} />
+              <KarmIcon name="sparkles" size={16} color={palette.violet} />
               <Text style={{ fontSize: 12.5, fontWeight: '600', color: palette.textPrimary }}>Flux Copilot</Text>
             </View>
-            <Ionicons name="chevron-forward" size={14} color={palette.textMuted} />
+            <KarmIcon name="forward" size={14} color={palette.textMuted} />
           </TouchableOpacity>
         </View>
 
@@ -374,10 +374,11 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
                 },
               ]}
             >
-              <Ionicons
+              <KarmIcon
                 name="add"
                 size={22}
                 color={taskDraft.trim().length >= 3 ? palette.onAccent : palette.textSecondary}
+                label="Add task"
               />
             </TouchableOpacity>
           </View>
@@ -405,10 +406,12 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
                     accessibilityState={{ checked: task.completed }}
                     style={styles.taskCheckArea}
                   >
-                    <Ionicons
-                      name={task.completed ? 'checkmark-circle' : 'ellipse-outline'}
+                    <KarmIcon
+                      name={task.completed ? 'success' : 'info'}
                       size={22}
                       color={task.completed ? palette.emerald : palette.textMuted}
+                      state={task.completed ? 'success' : 'default'}
+                      label={task.completed ? 'Completed' : 'Not completed'}
                     />
                     <View style={{ flex: 1 }}>
                       <Text
@@ -434,7 +437,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
                     accessibilityLabel={`Delete task ${task.title}`}
                     style={styles.deleteBtn}
                   >
-                    <Ionicons name="trash-outline" size={17} color={palette.textMuted} />
+                    <KarmIcon name="trash" size={17} color={palette.textMuted} label="Delete task" />
                   </TouchableOpacity>
                 </View>
               ))
@@ -481,14 +484,14 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
                 accessibilityLabel={`Risk flag on ${d.companyName}. Tap to open Pipeline.`}
                 style={[styles.alertRow, { backgroundColor: palette.inset, borderColor: palette.border }]}
               >
-                <Ionicons name="warning-outline" size={18} color={palette.amber} />
+                <KarmIcon name="warning" size={18} color={palette.amber} state="warning" label="Risk alert" />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.alertTitle, { color: palette.textPrimary }]}>{d.companyName}</Text>
                   <Text style={[styles.alertDesc, { color: palette.textSecondary }]}>
                     {d.riskFlag || `Stalling in ${d.stage}`} · {formatInrCompactMobile(d.valueInr)}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={16} color={palette.textMuted} />
+                <KarmIcon name="forward" size={16} color={palette.textMuted} />
               </TouchableOpacity>
             ))
           )}
@@ -504,7 +507,7 @@ export const BiHomeScreen: React.FC<BiHomeScreenProps> = ({
           />
           <SecondaryButton
             label="Extract Meeting"
-            icon="document-text-outline"
+            icon="documents"
             palette={palette}
             onPress={() => onJumpToTab('Meetings')}
             style={{ flex: 1 }}

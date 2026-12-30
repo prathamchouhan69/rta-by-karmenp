@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { FONT, typeStyle } from './design/typography';
 
 export type ThemePreference = 'system' | 'signal' | 'studio' | 'classic';
 
@@ -66,8 +66,8 @@ export const SIGNAL_PALETTE: AppPalette = {
   amberSoft: 'rgba(251, 191, 104, 0.11)',
   rose: '#ff9eb8',
   roseSoft: 'rgba(251, 113, 133, 0.11)',
-  emerald: '#9cdabb',
-  emeraldSoft: 'rgba(47, 111, 98, 0.11)',
+  emerald: '#8fd8ff',
+  emeraldSoft: 'rgba(143, 216, 255, 0.12)',
   cream: '#F3EAD9',
   tabBarBg: '#101228',
   statusBarStyle: 'light',
@@ -103,8 +103,8 @@ export const STUDIO_PALETTE: AppPalette = {
   amberSoft: 'rgba(180, 83, 9, 0.10)',
   rose: '#AE123C',
   roseSoft: 'rgba(190, 18, 60, 0.09)',
-  emerald: '#255c51',
-  emeraldSoft: 'rgba(37, 92, 81, 0.09)',
+  emerald: '#1d6fa5',
+  emeraldSoft: 'rgba(29, 111, 165, 0.10)',
   cream: '#FFF6E7',
   tabBarBg: '#eeeafa',
   statusBarStyle: 'dark',
@@ -189,123 +189,32 @@ export function resolvePalette(
   return systemScheme === 'light' ? STUDIO_PALETTE : SIGNAL_PALETTE;
 }
 
-export const MONO_FONT = Platform.select({
-  ios: 'Menlo',
-  android: 'monospace',
-  default: 'monospace',
-});
+/** Self-hosted OFL fonts, loaded by Expo config (`app.json` fonts). */
+export const MONO_FONT = FONT.mono;
+export const EDITORIAL_FONT = FONT.display;
+export const DISPLAY_FONT = FONT.display;
+export const BODY_FONT = FONT.body;
 
-export const EDITORIAL_FONT = Platform.select({
-  ios: 'Georgia',
-  android: 'serif',
-  default: 'serif',
-});
-
-export const DISPLAY_FONT = Platform.select({
-  ios: 'AvenirNext-Bold',
-  android: 'sans-serif-medium',
-  default: 'System',
-});
-
-export const BODY_FONT = Platform.select({
-  ios: 'AvenirNext-Regular',
-  android: 'sans-serif',
-  default: 'System',
-});
-
+/**
+ * All mobile type roles derive from the 15-level responsive KARM scale so
+ * compact phones, tablets and expanded iPad layouts share one typographic law.
+ * Financial and technical values keep tabular lining figures and ₹/lakh/crore.
+ */
 export const MOBILE_TYPOGRAPHY = {
-  eyebrow: {
-    fontFamily: MONO_FONT,
-    fontSize: 12,
-    fontWeight: '700' as const,
-    letterSpacing: 1.25,
-    textTransform: 'uppercase' as const,
-  },
-  pageTitle: {
-    fontFamily: DISPLAY_FONT,
-    fontSize: 29,
-    fontWeight: '800' as const,
-    lineHeight: 35,
-    letterSpacing: -0.7,
-  },
-  editorialAccent: {
-    fontFamily: EDITORIAL_FONT,
-    fontStyle: 'italic' as const,
-    fontWeight: '500' as const,
-    letterSpacing: -0.3,
-  },
-  sectionTitle: {
-    fontFamily: DISPLAY_FONT,
-    fontSize: 17,
-    fontWeight: '700' as const,
-    lineHeight: 22,
-    letterSpacing: -0.35,
-  },
-  cardTitle: {
-    fontFamily: DISPLAY_FONT,
-    fontSize: 15,
-    fontWeight: '700' as const,
-    lineHeight: 20,
-    letterSpacing: -0.2,
-  },
-  body: {
-    fontFamily: BODY_FONT,
-    fontSize: 14.5,
-    fontWeight: '400' as const,
-    lineHeight: 21,
-  },
-  supporting: {
-    fontFamily: BODY_FONT,
-    fontSize: 14,
-    fontWeight: '500' as const,
-    lineHeight: 21,
-  },
-  cta: {
-    fontFamily: DISPLAY_FONT,
-    fontSize: 14,
-    fontWeight: '700' as const,
-    letterSpacing: -0.1,
-  },
-  navLabel: {
-    fontFamily: BODY_FONT,
-    fontSize: 10.5,
-    fontWeight: '600' as const,
-    letterSpacing: 0.05,
-  },
-  metricHero: {
-    fontFamily: MONO_FONT,
-    fontSize: 22,
-    fontWeight: '800' as const,
-    letterSpacing: -0.7,
-    fontVariant: ['tabular-nums'] as ('tabular-nums')[],
-  },
-  metricInline: {
-    fontFamily: MONO_FONT,
-    fontSize: 15.5,
-    fontWeight: '800' as const,
-    letterSpacing: -0.4,
-    fontVariant: ['tabular-nums'] as ('tabular-nums')[],
-  },
-  metadata: {
-    fontFamily: MONO_FONT,
-    fontSize: 12,
-    fontWeight: '600' as const,
-    letterSpacing: 0.5,
-    fontVariant: ['tabular-nums'] as ('tabular-nums')[],
-  },
-  stateTitle: {
-    fontFamily: EDITORIAL_FONT,
-    fontStyle: 'italic' as const,
-    fontSize: 15.5,
-    fontWeight: '500' as const,
-    lineHeight: 22,
-  },
-  stateError: {
-    fontFamily: BODY_FONT,
-    fontSize: 14,
-    fontWeight: '600' as const,
-    lineHeight: 21,
-  },
+  eyebrow: { ...typeStyle('labelS'), fontFamily: MONO_FONT, letterSpacing: 1.1 },
+  pageTitle: typeStyle('displayL'),
+  editorialAccent: { ...typeStyle('headingM'), fontStyle: 'italic' as const },
+  sectionTitle: typeStyle('headingL'),
+  cardTitle: typeStyle('headingS'),
+  body: typeStyle('bodyM'),
+  supporting: { ...typeStyle('bodyS'), fontWeight: '500' as const },
+  cta: { ...typeStyle('labelL'), fontFamily: DISPLAY_FONT },
+  navLabel: typeStyle('labelS'),
+  metricHero: { ...typeStyle('dataL'), fontFamily: BODY_FONT },
+  metricInline: { ...typeStyle('dataM'), fontFamily: BODY_FONT },
+  metadata: { ...typeStyle('dataS'), fontFamily: MONO_FONT },
+  stateTitle: { ...typeStyle('headingS'), fontStyle: 'italic' as const },
+  stateError: { ...typeStyle('bodyM'), fontWeight: '600' as const },
 };
 
 export function formatInrCompactMobile(value: number): string {

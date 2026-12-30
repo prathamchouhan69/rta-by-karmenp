@@ -26,6 +26,13 @@ test('config refuses weak or duplicate secrets and incomplete Zoho write setup',
   assert.throws(() => loadConfig({}), /at least 32/);
   assert.throws(() => loadConfig({ ...env, FLUX_AUDIT_KEY: S('a') }), /all be different/);
   assert.throws(() => loadConfig({ ...env, ZOHO_WRITE_ENABLED: 'true' }), /credentials are incomplete/);
+  assert.throws(() => loadConfig({
+    ...env,
+    ZOHO_ORG_ID: '1',
+    ZOHO_READ_CLIENT_ID: 'same-client', ZOHO_READ_CLIENT_SECRET: 'same-secret', ZOHO_READ_REFRESH_TOKEN: 'same-refresh',
+    ZOHO_WRITE_ENABLED: 'true',
+    ZOHO_WRITE_CLIENT_ID: 'same-client', ZOHO_WRITE_CLIENT_SECRET: 'same-secret', ZOHO_WRITE_REFRESH_TOKEN: 'same-refresh',
+  }), /separate Self-Client/);
   assert.throws(() => loadConfig({ ...env, FLUX_COST_POLICY: 'anything' }), /free-only or paid-per-use/);
 });
 test('config: writes are off by default and describeConfig never exposes secrets', () => {
