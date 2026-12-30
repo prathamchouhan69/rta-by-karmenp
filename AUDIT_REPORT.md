@@ -221,6 +221,19 @@ No `.env` file, API key, token, or password is committed. `package-lock.json` an
 ### 10.3 Green rule disclosure
 The supplied Google sign-in mark (`apps/web/src/app/components/GoogleSignInButton.tsx`) remains the only green literal in first-party source (allowlisted by `scripts/green-rule.test.mjs`); it is an unmodified brand mark, not a UI success or primary colour. Every ṚTA/KARM surface uses non-green sky/indigo/violet/amber/rose tokens with icon + text labels for status.
 
+## 11. Cycle 3 — Live Deploy Verification & Web Live-Only Fix (2026-12-30)
+
+| ID | Area | Finding | Status | Fix / Evidence |
+|----|------|---------|--------|----------------|
+| A25 | Web demo auto-restoration & fabricated Flux context | Persisted `karm_demo_workspace=1` and `?autostart=1` auto-restored sample figures (`₹1.41 Cr`, `DEMO RECORDS · LABELLED`) on `/today`; Login offered "Explore demo workspace"; `workspace.tsx` seeded state from `DEMO_SNAPSHOT` and sent hardcoded sample financials (`14_100_000`, `21_000_000`, `18_600_000`) to `/api/business-os/ai/qa`; `LiveTicker` labelled non-live source as Zoho source of truth | **FIXED** | Removed demo persistence/autostart/`enterDemo` from `auth.tsx` with legacy-key cleanup on boot; removed demo entry from `Login.tsx`; added blank `EMPTY_LIVE_SNAPSHOT` / `EMPTY_FLUX_GREETING`; Flux QA context now derives cash from live snapshot; ticker shows `AWAITING LIVE ZOHO LEDGER` until `source === 'live'`; guarded by `scripts/web-live-only.test.mjs` (3 tests) |
+
+### 11.1 Live deploy verification (PR #6, `71050d6`)
+- Deploy `dep-dcqhgdmk1f9s738so4bg` live; bundles `index-6QHHVbcG.js`, `index-BkU9JSP1.css`; `/fonts/type.css` serves 8 self-hosted `@font-face` declarations and all 5 WOFF2 assets return `200 font/woff2`.
+- Browser computed styles: `--font-display` Space Grotesk, `--font-interface` Inter, `--font-numeric` JetBrains Mono; 0 green computed styles, 0 emoji/dingbats, 92 original KARM SVGs; live CSS 0 green hex/rgb literals.
+- During zero-downtime rollout one early HTML fetch served a cached prior bundle; hard reload after deploy live confirmed the new bundle and locked type families.
+- `/api/health` 200 healthy; `/api/business-os/readiness` 200 `65% / setup_required` (Zoho OAuth `invalid_client`, owner-only blocker B6).
+- Detailed evidence: `reports/audit/360/cycle3-live-only.txt`.
+
 ---
 
 *No secrets in this report. All evidence in `reports/audit/360/` and `reports/audit/env-usage.json`.*

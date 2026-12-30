@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
-  ArrowUpRight,
   Check,
   Eye,
   EyeOff,
@@ -22,7 +21,7 @@ import { ZohoKeySignInForm } from '../components/ZohoKeySignInForm';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 
 export const LoginScreen: React.FC = () => {
-  const { login, loginWithZohoKeys, loginWithGoogle, enterDemo, error, busy, clearError } = useAuth();
+  const { login, loginWithZohoKeys, loginWithGoogle, error, busy, clearError } = useAuth();
   const { navigate } = useRouter();
   const { isOnline } = useNetworkStatus();
   const { themeMode, setThemeMode, reducedMotion } = useApp();
@@ -398,31 +397,6 @@ export const LoginScreen: React.FC = () => {
                   }}
                 />
               </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  enterDemo();
-                  navigate('today');
-                }}
-                className={cx(
-                  'group flex w-full items-center justify-between rounded-[13px] border px-4 py-3.5 text-left transition-[transform,opacity,background-color,border-color,color,box-shadow]',
-                  studio
-                    ? 'border-[#0f172a]/12 bg-[#ffffff]/90 hover:border-[#5a42c4]/35 hover:bg-[#ffffff]'
-                    : 'border-white/12 bg-[#090a0f]/65 hover:border-[#9d86f5]/38 hover:bg-[#171c2c]/80',
-                )}
-              >
-                <div>
-                  <div className={cx('text-[13px] font-bold tracking-[-0.01em]', studio ? 'text-[#0f172a]' : 'text-[#eef3fc]')}>Explore demo workspace</div>
-                  <div className={cx('mt-0.5 text-[11.5px]', studio ? 'text-[#526079]' : 'text-[#7e8ca6]')}>
-                    Sample data is clearly labelled throughout.
-                  </div>
-                </div>
-                <ArrowUpRight
-                  size={16}
-                  className={cx('transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5', studio ? 'text-[#5a42c4]' : 'text-[#9d86f5]')}
-                />
-              </button>
 
               <div className={cx('mt-6 flex items-start gap-2 text-[11.5px] leading-[1.6]', studio ? 'text-[#526079]' : 'text-[#5f6d87]')}>
                 <Waves size={13} className="mt-0.5 shrink-0" />
