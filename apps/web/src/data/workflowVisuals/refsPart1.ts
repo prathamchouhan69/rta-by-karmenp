@@ -258,7 +258,7 @@ export const REFS_PART_1: WorkflowReference[] = [
     name: 'Planarian Regeneration',
     shortName: 'Planarian Regeneration',
     category: 'Regeneration',
-    accent: '#357a67',
+    accent: '#5b8fd6',
     metaphor: 'Clean team splitting for new site launches',
     businessRole: 'Split experienced engineers across newly awarded sites without losing SOP discipline.',
     visualCue: 'Balanced dual-node division maintaining identical core symmetry.',

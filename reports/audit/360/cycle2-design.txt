@@ -1,0 +1,37 @@
+Cycle 2 — typography, iconography, 438-reference UI wiring (2026-12-30)
+
+Root causes fixed
+- Web shipped 185 Lucide glyphs across 86 files and declared lucide-react@1.77.0.
+- Mobile shipped @expo/vector-icons (Ionicons) and system platform fonts.
+- 438-reference catalogue existed as data only, with generic verify strings and no UI rendering or live field checks.
+- Mobile typography roles used hard-coded sizes/weights rather than the 15-level responsive scale.
+
+Fixes
+1. apps/web/src/components/common/KarmSvgIcons.tsx: 185 original KARM organic-tech SVG glyph exports + LucideIcon type, built from >=90 authored path primitives, state/accessibility aware.
+2. apps/web/vite.config.ts + apps/web/tsconfig.json: alias legacy 'lucide-react' specifier to first-party KarmSvgIcons.tsx; remove lucide-react from optimizeDeps/manualChunks.
+3. apps/web/package.json, apps/mobile/package.json, package-lock.json, bun.lock: remove lucide-react and @expo/vector-icons declarations/lock entries.
+4. apps/mobile/App.tsx: KarmIcon tab bar + offline/empty states, expo-font useFonts gate loading four self-hosted OFL TTF assets.
+5. apps/mobile/src/theme.ts + apps/mobile/src/design/typography.ts: MOBILE_TYPOGRAPHY derived from 15-level responsive scale, tabular figures, Devanagari companion, no green success tokens.
+6. apps/web/src/data/masterReferences.ts (+ byte-identical apps/mobile/src/data/masterReferences.ts): exact 438 entries (60/60/60/60/60/69/69) with liveBinding, exact liveField, action, valid route, textFallback and machine-verifiable verify string.
+7. apps/web/src/app/components/ReferenceRegistry.tsx mounted in Gallery.tsx: 7 original SVG motif families, search/filter, live-data-only binding values, text fallback, working route click action, honest "no cached figures" state.
+8. apps/mobile/src/components/ReferenceFieldGuide.tsx mounted in MoreSettingsScreen.tsx ("438 Refs" segment, liveReady from App.tsx): original react-native-svg motifs, 15-level scale, reduced-motion aware, live-data-only values, text fallback, tab navigation click action.
+
+9. Emoji/dingbat removal: 12 remaining pictographs replaced with KARM SVG glyphs (X, Star, Zap, Lock, MapPin) or plain text labels across DocumentStudioModal, KarmDocumentRenderer, FreeAssistantPanel, MapTiles, ElectricEelPulse, StarfishRadialFan, ZohoRawInvoicingModal, LockScreen, NatureLibraryScreen and SelfTestScreen.
+
+Regression guards
+- scripts/icon-rule.test.mjs (3 tests): zero third-party icon packages in declarations/source/lockfiles, all 185 import specifiers resolve to proprietary exports, mobile KarmIcon states/accessibility.
+- scripts/green-rule.test.mjs (1 test): zero green UI colour literals outside allowlisted GoogleSignInButton.
+- scripts/master-references.test.mjs (3 tests): 438 counts/names, valid routes against router VALID_ROUTE_KEYS, liveField existence against LiveWorkspacePayload/WorkspaceSnapshot, web/mobile catalogue parity and UI mounting.
+- scripts/emoji-rule.test.mjs (1 test): zero emoji/dingbat pictographs in first-party source (arrows and keyboard symbols remain typography).
+
+Full verification (final tree)
+- npm.cmd run verify -> PASS (typecheck root/web/proxy/gateway; eslint; 69 proxy + 134 flux + 16 gateway + 50 script tests = 269 passing; full build incl. web 620 modules and PWA 76 precache entries; E2E smoke pass)
+- npm.cmd run typecheck -w apps/mobile -> exit 0
+- npm.cmd prune --ignore-scripts; top-level overrides css-select@7.0.0, domutils@4.1.2, css-what@8.1.0, metro->image-size@2.0.4; require('css-select') works on Node 22 and Metro bundles ESM react-native-svg/module path.
+- npm audit --json -> 13 vulnerabilities (1 low, 12 moderate, 0 high, 0 critical), down from 3 high; extraneous @expo/vector-icons/RN 0.76.6 tree pruned.
+- Regression guards: 8/8 pass.
+
+Blocked (owner-only)
+- Zoho OAuth invalid_client (65% readiness) and separate Zoho write Self-Client.
+- Google Cloud Console MFA / redirect / test-user setup; physical iPhone sign-in acceptance.
+- Flux owner session/password and any live paid-AI completion (zero-cost policy).

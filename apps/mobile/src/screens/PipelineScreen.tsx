@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { KarmIcon } from '../design/KarmIcons';
 import {
   triggerImpactHaptic,
   triggerNotificationHaptic,
@@ -176,7 +176,7 @@ export const PipelineScreen: React.FC<{
                 accessibilityLabel="Add new deal"
                 style={[styles.addBtn, { backgroundColor: palette.cyan }]}
               >
-                <Ionicons name="add" size={24} color={palette.onAccent} />
+                <KarmIcon name="add" size={24} color={palette.onAccent} label="New deal" />
               </TouchableOpacity>
             ) : null
           }
@@ -202,7 +202,7 @@ export const PipelineScreen: React.FC<{
         {view === 'deals' ? (
           <>
             <View style={[styles.searchBox, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-              <Ionicons name="search-outline" size={16} color={palette.textMuted} />
+              <KarmIcon name="search" size={16} color={palette.textMuted} />
               <TextInput
                 value={search}
                 onChangeText={setSearch}
@@ -218,7 +218,7 @@ export const PipelineScreen: React.FC<{
                   accessibilityLabel="Clear search"
                   style={styles.clearBtn}
                 >
-                  <Ionicons name="close-circle" size={19} color={palette.textMuted} />
+                  <KarmIcon name="closeCircle" size={19} color={palette.textMuted} label="Clear search" />
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -290,7 +290,7 @@ export const PipelineScreen: React.FC<{
 
                   {deal.riskFlag ? (
                     <View style={[styles.riskBox, { backgroundColor: palette.amberSoft }]}>
-                      <Ionicons name="warning-outline" size={14} color={palette.amber} />
+                      <KarmIcon name="warning" size={14} color={palette.amber} state="warning" label="Risk" />
                       <Text style={[styles.riskText, { color: palette.amber }]}>{deal.riskFlag}</Text>
                     </View>
                   ) : null}
@@ -351,7 +351,7 @@ export const PipelineScreen: React.FC<{
                           <Text style={[styles.miniBtnText, { color: palette.cyan }]}>
                             {deal.stage === 'lost' ? 'Reopen' : 'Advance'}
                           </Text>
-                          <Ionicons name="arrow-forward" size={14} color={palette.cyan} />
+                          <KarmIcon name="forward" size={14} color={palette.cyan} />
                         </TouchableOpacity>
                       ) : (
                         <Text style={[styles.wonText, { color: palette.emerald }]}>Closed Won</Text>
@@ -417,7 +417,7 @@ export const PipelineScreen: React.FC<{
                   accessibilityLabel="Refresh live Zoho Books invoices"
                   style={[styles.miniBtn, { borderColor: palette.borderStrong }]}
                 >
-                  <Ionicons name="refresh" size={14} color={palette.cyan} />
+                  <KarmIcon name="refresh" size={14} color={palette.cyan} />
                   <Text style={[styles.miniBtnText, { color: palette.cyan }]}>
                     {zohoLoading ? 'Syncing' : 'Sync'}
                   </Text>
@@ -528,7 +528,7 @@ export const PipelineScreen: React.FC<{
                 </>
               ) : (
                 <View style={[styles.riskBox, { backgroundColor: palette.amberSoft }]}>
-                  <Ionicons name="cloud-offline-outline" size={16} color={palette.amber} />
+                  <KarmIcon name="cloudOffline" size={16} color={palette.amber} state="warning" label="No deals" />
                   <Text style={[styles.riskText, { color: palette.amber }]}>
                     {zohoSnap?.message ||
                       'Zoho Books live feed is not verified yet. Update your permanent refresh token in AI Studio Secrets, then tap Sync.'}

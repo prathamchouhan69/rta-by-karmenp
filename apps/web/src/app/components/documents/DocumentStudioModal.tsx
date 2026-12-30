@@ -428,7 +428,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                   border: `1px solid ${KARM_COLOR_TOKENS.red.borderHex}`,
                 }}
               >
-                <ShieldAlert size={12} /> ⚠ BLOCKED: {err}
+                <ShieldAlert size={12} /> BLOCKED: {err}
               </span>
             ))}
             {evaluation.warnings.map((w, i) => (
@@ -455,7 +455,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                 border: `1px solid ${KARM_COLOR_TOKENS.teal.borderHex}`,
               }}
             >
-              <CheckCircle2 size={12} /> ✓ All checks clear — HSNs verified, numbering unique, clauses complete
+              <CheckCircle2 size={12} /> All checks clear — HSNs verified, numbering unique, clauses complete
             </span>
           </div>
         )}
@@ -731,7 +731,7 @@ export const DocumentStudioModal: React.FC<Props> = ({
                               border: `1px solid ${hsnRes.verified ? KARM_COLOR_TOKENS.teal.borderHex : KARM_COLOR_TOKENS.amber.borderHex}`,
                             }}
                           >
-                            {hsnRes.verified ? '✓ HSN VERIFIED' : '! HSN UNCERTAIN'}
+                            {hsnRes.verified ? 'HSN VERIFIED' : 'HSN UNCERTAIN'}
                           </span>
                           {!isLocked && draft.lines.length > 1 ? (
                             <button

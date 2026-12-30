@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
 import { IconLock, IconUnlock } from '../common/Icons';
+import { Lock } from '../common/KarmSvgIcons';
 
 export const LockScreen: React.FC = () => {
   const { 
@@ -151,7 +152,7 @@ export const LockScreen: React.FC = () => {
         {isLockedOut && (
           <div className="p-4 rounded-xl bg-rose-950/50 border border-rose-500/30 text-center space-y-2">
             <div className="flex items-center justify-center gap-2 text-rose-400">
-              <span className="text-lg">🔒</span>
+              <Lock size={18} aria-hidden="true" />
               <span className="font-bold">Too many failed attempts</span>
             </div>
             <p className="text-sm text-slate-300">

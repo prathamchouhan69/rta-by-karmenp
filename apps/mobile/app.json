@@ -8,6 +8,12 @@
     "scheme": "rta-karm",
     "icon": "./assets/app-icon.png",
     "backgroundColor": "#11132a",
+    "fonts": {
+      "SpaceGrotesk": "./assets/fonts/SpaceGrotesk.ttf",
+      "Inter": "./assets/fonts/Inter.ttf",
+      "JetBrainsMono": "./assets/fonts/JetBrainsMono.ttf",
+      "NotoSansDevanagari": "./assets/fonts/NotoSansDevanagari.ttf"
+    },
     "plugins": [
       [
         "expo-splash-screen",

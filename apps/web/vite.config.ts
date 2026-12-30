@@ -8,10 +8,12 @@ export default defineConfig({
   resolve: {
     alias: {
       '@karm/shared': resolve(__dirname, '../../packages/shared/src/index.ts'),
+      // Legacy import specifier resolves to first-party proprietary KARM SVG glyphs.
+      'lucide-react': resolve(__dirname, 'src/components/common/KarmSvgIcons.tsx'),
     },
   },
   optimizeDeps: {
-    include: ['react', 'react-dom', 'react/jsx-runtime', 'lucide-react', 'recharts', 'zod'],
+    include: ['react', 'react-dom', 'react/jsx-runtime', 'recharts', 'zod'],
   },
   plugins: [
     react(),
@@ -115,9 +117,6 @@ export default defineConfig({
           }
           if (id.includes('/framer-motion/')) {
             return 'vendor-motion';
-          }
-          if (id.includes('/lucide-react/')) {
-            return 'vendor-icons';
           }
           return undefined;
         },

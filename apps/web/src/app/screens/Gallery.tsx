@@ -21,6 +21,7 @@ import {
   WaitingLoader,
   ZohoSyncLoader,
 } from '../../motion/Loaders';
+import { ReferenceRegistry } from '../components/ReferenceRegistry';
 
 export const GalleryScreen: React.FC = () => {
   const { navigate } = useRouter();
@@ -209,6 +210,10 @@ export const GalleryScreen: React.FC = () => {
             </p>
           </div>
         </div>
+      </Panel>
+
+      <Panel className="p-5">
+        <ReferenceRegistry />
       </Panel>
     </div>
   );

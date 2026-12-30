@@ -4,7 +4,8 @@ import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-nati
 import { DarkTheme, DefaultTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
+import { useFonts } from 'expo-font';
+import { KarmIcon, type KarmIconName } from './src/design/KarmIcons';
 import {
   DEFAULT_HAPTIC_PREFERENCES,
   loadHapticPreferences,
@@ -84,6 +85,12 @@ class MobileErrorBoundary extends React.Component<
 }
 
 export default function App() {
+  const [fontsLoaded] = useFonts({
+    SpaceGrotesk: require('./assets/fonts/SpaceGrotesk.ttf'),
+    Inter: require('./assets/fonts/Inter.ttf'),
+    JetBrainsMono: require('./assets/fonts/JetBrainsMono.ttf'),
+    NotoSansDevanagari: require('./assets/fonts/NotoSansDevanagari.ttf'),
+  });
   const systemScheme = useColorScheme();
   const [themePref, setThemePref] = useState<ThemePreference>('signal');
   const [hapticPrefs, setHapticPrefs] = useState<HapticPreferences>(DEFAULT_HAPTIC_PREFERENCES);
@@ -427,6 +434,17 @@ export default function App() {
           },
         };
 
+  if (!fontsLoaded) {
+    return (
+      <View style={[styles.errorShell, { backgroundColor: palette.bg }]}>
+        <ActivityIndicator color={palette.cyan} />
+        <Text style={[styles.errorBody, { color: palette.textMuted, marginTop: 12 }]}>
+          Loading ṚTA by KARM…
+        </Text>
+      </View>
+    );
+  }
+
   return (
     <MobileErrorBoundary>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
@@ -446,7 +464,7 @@ export default function App() {
               </View>
             ) : workspaceError ? (
               <View style={[styles.workspaceState, { backgroundColor: palette.bg }]}>
-                <Ionicons name="cloud-offline-outline" size={38} color={palette.rose} />
+                <KarmIcon name="cloudOffline" size={38} color={palette.rose} />
                 <Text style={[styles.errorHeading, { color: palette.textPrimary, marginTop: 14 }]}>Live workspace unavailable</Text>
                 <Text style={[styles.errorBody, { color: palette.textMuted }]}>{workspaceError}</Text>
                 <TouchableOpacity
@@ -462,7 +480,7 @@ export default function App() {
               </View>
             ) : workspaceEmpty ? (
               <View style={[styles.workspaceState, { backgroundColor: palette.bg }]}>
-                <Ionicons name="file-tray-outline" size={38} color={palette.cyan} />
+                <KarmIcon name="files" size={38} color={palette.cyan} />
                 <Text style={[styles.errorHeading, { color: palette.textPrimary, marginTop: 14 }]}>Karm Enterprises workspace is empty</Text>
                 <Text style={[styles.errorBody, { color: palette.textMuted }]}>Connected to live server. No saved business records were found, so no demo figures are shown.</Text>
                 <TouchableOpacity
@@ -512,16 +530,22 @@ export default function App() {
                   borderTopWidth: 1,
                   paddingTop: 8,
                 },
-                tabBarLabelStyle: { ...MOBILE_TYPOGRAPHY.navLabel },
+                tabBarLabelStyle: {
+                  fontFamily: MOBILE_TYPOGRAPHY.navLabel.fontFamily,
+                  fontSize: MOBILE_TYPOGRAPHY.navLabel.fontSize,
+                  fontWeight: MOBILE_TYPOGRAPHY.navLabel.fontWeight,
+                  letterSpacing: MOBILE_TYPOGRAPHY.navLabel.letterSpacing,
+                  lineHeight: MOBILE_TYPOGRAPHY.navLabel.lineHeight,
+                },
                 tabBarIcon: ({ color, size, focused }) => {
-                  const iconMap: Record<keyof RootTabParamList, keyof typeof Ionicons.glyphMap> = {
-                    BIHome: focused ? 'analytics' : 'analytics-outline',
-                    FluxAI: focused ? 'sparkles' : 'sparkles-outline',
-                    Pipeline: focused ? 'briefcase' : 'briefcase-outline',
-                    Meetings: focused ? 'document-text' : 'document-text-outline',
-                    More: focused ? 'options' : 'options-outline',
+                  const iconMap: Record<keyof RootTabParamList, KarmIconName> = {
+                    BIHome: 'analytics',
+                    FluxAI: 'flux',
+                    Pipeline: 'projects',
+                    Meetings: 'documents',
+                    More: 'settings',
                   };
-                  return <Ionicons name={iconMap[route.name]} size={size} color={color} />;
+                  return <KarmIcon name={iconMap[route.name]} size={size} color={color} state={focused ? 'selected' : 'default'} />;
                 },
               })}
               screenListeners={{
@@ -621,6 +645,7 @@ export default function App() {
                     onResetDemoData={() => void handleResetDemoData()}
                     onSetPin={handleSetPin}
                     onLockNow={handleSignOut}
+                    liveReady={workspaceReady && !workspaceError && !workspaceEmpty}
                   />
                 )}
               </Tab.Screen>

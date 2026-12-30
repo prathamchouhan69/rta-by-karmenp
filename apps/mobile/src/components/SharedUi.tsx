@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { KarmIcon, IONICON_TO_KARM, type KarmIconName } from '../design/KarmIcons';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../lib/haptics';
 import { MOBILE_TYPOGRAPHY, MONO_FONT, type AppPalette } from '../theme';
 
@@ -101,7 +101,7 @@ export const PrimaryButton: React.FC<{
   label: string;
   onPress: () => void;
   palette: AppPalette;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: KarmIconName;
   loading?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
@@ -127,7 +127,7 @@ export const PrimaryButton: React.FC<{
       <ActivityIndicator size="small" color={palette.onAccent} />
     ) : (
       <>
-        {icon ? <Ionicons name={icon} size={16} color={palette.onAccent} /> : null}
+        {icon ? <KarmIcon name={IONICON_TO_KARM[icon] ?? icon} size={16} color={palette.onAccent} /> : null}
         <Text numberOfLines={1} style={[styles.primaryBtnText, { color: palette.onAccent }]}>
           {label}
         </Text>
@@ -140,7 +140,7 @@ export const SecondaryButton: React.FC<{
   label: string;
   onPress: () => void;
   palette: AppPalette;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: KarmIconName;
   disabled?: boolean;
   destructive?: boolean;
   accessibilityLabel?: string;
@@ -168,7 +168,7 @@ export const SecondaryButton: React.FC<{
         style,
       ]}
     >
-      {icon ? <Ionicons name={icon} size={16} color={fg} /> : null}
+      {icon ? <KarmIcon name={IONICON_TO_KARM[icon] ?? icon} size={16} color={fg} /> : null}
       <Text numberOfLines={1} style={[styles.secondaryBtnText, { color: fg }]}>
         {label}
       </Text>
@@ -199,21 +199,21 @@ export const FeedbackBanner: React.FC<{
         : tone === 'error'
           ? palette.roseSoft
           : palette.cyanSoft;
-  const icon: keyof typeof Ionicons.glyphMap =
+  const icon: KarmIconName =
     tone === 'success'
-      ? 'checkmark-circle'
+      ? 'success'
       : tone === 'warning'
-        ? 'warning-outline'
+        ? 'warning'
         : tone === 'error'
-          ? 'alert-circle-outline'
-          : 'information-circle-outline';
+          ? 'error'
+          : 'info';
 
   return (
     <View
       accessibilityRole="alert"
       style={[styles.banner, { backgroundColor: bg, borderColor: color }]}
     >
-      <Ionicons name={icon} size={17} color={color} />
+      <KarmIcon name={icon} size={17} color={color} state={tone === 'success' ? 'success' : tone === 'error' ? 'error' : tone === 'warning' ? 'warning' : 'default'} />
       <Text style={[styles.bannerText, { color: palette.textPrimary }]}>{message}</Text>
       <TouchableOpacity
         onPress={onDismiss}
@@ -221,7 +221,7 @@ export const FeedbackBanner: React.FC<{
         accessibilityLabel="Dismiss notice"
         style={styles.bannerClose}
       >
-        <Ionicons name="close" size={16} color={palette.textSecondary} />
+        <KarmIcon name="close" size={16} color={palette.textSecondary} label="Dismiss notice" />
       </TouchableOpacity>
     </View>
   );
@@ -241,7 +241,7 @@ export const OfflineSyncStrip: React.FC<{
       accessibilityLabel={`${queuedCount} offline changes queued. Tap to sync now.`}
       style={[styles.offlineStrip, { backgroundColor: palette.amberSoft, borderColor: palette.amber }]}
     >
-      <Ionicons name="cloud-offline-outline" size={16} color={palette.amber} />
+      <KarmIcon name="cloudOffline" size={16} color={palette.amber} state="warning" label="Offline changes queued" />
       <Text style={[styles.offlineText, { color: palette.textPrimary }]}>
         {queuedCount} offline change{queuedCount === 1 ? '' : 's'} queued · Tap to sync
       </Text>

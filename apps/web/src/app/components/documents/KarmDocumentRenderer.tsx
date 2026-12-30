@@ -602,7 +602,7 @@ export const KarmDocumentRenderer: React.FC<Props> = ({
                 fontSize: '8.8px',
               }}
             >
-              <strong>⚠ ATTENTION REQUIRED: </strong>
+              <strong>ATTENTION REQUIRED: </strong>
               {[
                 evaluation.isExpired ? `Validity expired on ${doc.validTill}.` : null,
                 evaluation.isOverdue ? `Invoice payment overdue since ${doc.dueDate}.` : null,

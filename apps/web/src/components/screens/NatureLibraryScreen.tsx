@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { REFERENCES } from '../../data/references';
 import { IconNature, IconSearch } from '../common/Icons';
+import { Star } from '../common/KarmSvgIcons';
 
 export const NatureLibraryScreen: React.FC = () => {
   const { savedSelections, toggleSaveReference, navigateTo } = useApp();
@@ -98,7 +99,7 @@ export const NatureLibraryScreen: React.FC = () => {
                   className={`text-sm transition-transform active:scale-125 ${isSaved ? 'text-amber-400' : 'text-slate-600 hover:text-white'}`}
                   aria-label={isSaved ? 'Remove from saved selections' : 'Save reference selection'}
                 >
-                  ★
+                  <Star size={16} aria-hidden="true" />
                 </button>
               </div>
 

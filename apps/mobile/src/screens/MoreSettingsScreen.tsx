@@ -14,7 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { KarmIcon } from '../design/KarmIcons';
 import {
   HAPTIC_INTENSITY_OPTIONS,
   HAPTIC_TOGGLE_OPTIONS,
@@ -51,6 +51,7 @@ import {
   SecondaryButton,
   SegmentBar,
 } from '../components/SharedUi';
+import { ReferenceFieldGuide } from '../components/ReferenceFieldGuide';
 
 export const MoreSettingsScreen: React.FC<{
   data: MobileAppData;
@@ -69,6 +70,7 @@ export const MoreSettingsScreen: React.FC<{
   onResetDemoData: () => void;
   onSetPin: (pin: string | null) => void;
   onLockNow: () => void;
+  liveReady?: boolean;
 }> = ({
   data,
   apiBaseUrl,
@@ -86,8 +88,9 @@ export const MoreSettingsScreen: React.FC<{
   onResetDemoData,
   onSetPin,
   onLockNow,
+  liveReady = false,
 }) => {
-  const [section, setSection] = useState<'theme' | 'server' | 'secrets' | 'ops'>('theme');
+  const [section, setSection] = useState<'theme' | 'server' | 'secrets' | 'ops' | 'references'>('theme');
 
   // Server state
   const [urlDraft, setUrlDraft] = useState(apiBaseUrl);
@@ -336,6 +339,7 @@ export const MoreSettingsScreen: React.FC<{
             { key: 'server', label: 'Server' },
             { key: 'secrets', label: 'Secrets' },
             { key: 'ops', label: 'Ops & PIN' },
+            { key: 'references', label: '438 Refs' },
           ]}
           value={section}
           onChange={setSection}
@@ -377,7 +381,7 @@ export const MoreSettingsScreen: React.FC<{
                       </View>
                       <View style={styles.rowBetween}>
                         <Text style={[styles.themeName, { color: palette.textPrimary }]}>{opt.label}</Text>
-                        {active ? <Ionicons name="checkmark-circle" size={16} color={palette.cyan} /> : null}
+                        {active ? <KarmIcon name="success" size={16} color={palette.cyan} state="success" label="Selected" /> : null}
                       </View>
                     </TouchableOpacity>
                   );
@@ -477,7 +481,7 @@ export const MoreSettingsScreen: React.FC<{
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <SecondaryButton
                   label="Test Tap"
-                  icon="radio-outline"
+                  icon="pulse"
                   disabled={!hapticPrefs.enabled}
                   palette={palette}
                   onPress={() => previewHapticIntensity(hapticPrefs.intensity)}
@@ -485,7 +489,7 @@ export const MoreSettingsScreen: React.FC<{
                 />
                 <SecondaryButton
                   label="Test Alert"
-                  icon="notifications-outline"
+                  icon="notifications"
                   disabled={!hapticPrefs.enabled}
                   palette={palette}
                   onPress={() => previewHapticNotification('success')}
@@ -555,7 +559,7 @@ export const MoreSettingsScreen: React.FC<{
               />
               <SecondaryButton
                 label={probing ? 'Checking Live Backend…' : 'Test Live Connection'}
-                icon="wifi-outline"
+                icon="sync"
                 disabled={probing}
                 palette={palette}
                 onPress={() => void handleTestConnection()}
@@ -573,20 +577,20 @@ export const MoreSettingsScreen: React.FC<{
               </Text>
               <SecondaryButton
                 label={syncing ? 'Syncing…' : 'Flush Sync Queue Now'}
-                icon="cloud-upload-outline"
+                icon="upload"
                 disabled={syncing}
                 palette={palette}
                 onPress={onFlushQueue}
               />
               <SecondaryButton
                 label="Export Backup JSON"
-                icon="download-outline"
+                icon="download"
                 palette={palette}
                 onPress={() => void handleExportBackup()}
               />
               <SecondaryButton
                 label="Clear Local Data & Reload Live"
-                icon="refresh-outline"
+                icon="refresh"
                 destructive
                 palette={palette}
                 onPress={confirmResetDemo}
@@ -612,7 +616,7 @@ export const MoreSettingsScreen: React.FC<{
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <SecondaryButton
                 label={loadingSecrets ? 'Checking…' : 'Refresh'}
-                icon="refresh-outline"
+                icon="refresh"
                 disabled={loadingSecrets}
                 palette={palette}
                 onPress={() => void loadSecrets()}
@@ -620,7 +624,7 @@ export const MoreSettingsScreen: React.FC<{
               />
               <PrimaryButton
                 label={zohoTestBusy ? 'Testing…' : 'Test Zoho'}
-                icon="wifi-outline"
+                icon="sync"
                 loading={zohoTestBusy}
                 palette={palette}
                 onPress={() => void handleTestZoho()}
@@ -713,13 +717,13 @@ export const MoreSettingsScreen: React.FC<{
               />
               <PrimaryButton
                 label={pinEnabled ? 'Update PIN' : 'Enable PIN Lock'}
-                icon="lock-closed-outline"
+                icon="lock"
                 palette={palette}
                 onPress={handleSavePin}
               />
               {pinEnabled ? (
                 <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <SecondaryButton label="Lock Now" icon="lock-closed" palette={palette} onPress={onLockNow} style={{ flex: 1 }} />
+                  <SecondaryButton label="Lock Now" icon="lock" palette={palette} onPress={onLockNow} style={{ flex: 1 }} />
                   <SecondaryButton
                     label="Remove PIN"
                     destructive
@@ -794,6 +798,10 @@ export const MoreSettingsScreen: React.FC<{
               </Text>
             </Card>
           </>
+        ) : null}
+
+        {section === 'references' ? (
+          <ReferenceFieldGuide data={data} palette={palette} liveReady={liveReady} />
         ) : null}
       </ScrollView>
     </KeyboardAvoidingView>

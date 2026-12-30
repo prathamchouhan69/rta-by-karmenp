@@ -34,7 +34,7 @@ The mobile client remains live-only (no cached/demo fallback on startup), blocks
 | A06 | Secrets canary | Low | TS narrowing error in `src/routes/v1-control-center.ts` canary probe | **FIXED** | `npm run typecheck` exit 0 | `c0bad11` |
 | A07 | AI routing regression gap | Medium | No automated test for 10-provider priority, key rotation, skipped optional keys, or 429/413/5xx failover | **FIXED** | `reports/audit/360/test-final.txt` (5 new tests) | `11e6aa6` — `scripts/ten-provider-router.test.mjs` |
 | A08 | Mobile live-only regression gap | Medium | No automated guard for no-demo startup, `cashBalanceInr: null`, or cache/queue invalidation on host change | **FIXED** | `reports/audit/360/test-final.txt` (3 new tests) | `d3a85b0` — `scripts/mobile-live-only.test.mjs` |
-| A09 | Transitive high advisories | High | `npm audit`: `css-select`, `domutils` (via `react-native-svg@15.16.0`; suggested fix `10.0.0` semver-major) and `image-size@1.2.1` (via `metro@0.81.5`; `2.4.0` changes export shape from function to object and breaks `metro/src/Assets.js`) | **BLOCKED** | `reports/audit/360/npm-audit.txt`; verified `require('image-size')` returns object under `2.4.0` | Requires owner decision on breaking Expo/Metro/chart dependencies |
+| A09 | Transitive high advisories | High | `npm audit`: `css-select`, `domutils` (via `react-native-svg@15.16.0`) and `image-size@1.2.1` (via `metro@0.81.5`) | **FIXED (A24)** | `reports/audit/360/npm-audit.txt`, `reports/audit/360/cycle2-design.txt` | Top-level overrides `css-select@7.0.0`, `domutils@4.1.2`, `css-what@8.1.0`, `metro`→`image-size@2.0.4`; 0 high |
 | A10 | Transitive moderate/low advisories | Low–Moderate | 14 moderate + 1 low (minimatch via `@expo/fingerprint`, esbuild via `drizzle-kit`, uuid via `@expo/ngrok`) | **BLOCKED** | `npm audit --json` | Upstream/breaking upgrades; no safe non-breaking fix |
 | A11 | Zoho write execution | High | `ZOHO_WRITE_ENABLED=true` applied in Render, but live write scope of refresh token and owner-authorized write test unverified | **BLOCKED** | `/api/business-os/readiness` (read connector only); no write performed | Owner must supply write-scoped `ZohoBooks.fullaccess.all` token in Render and authorize a safe test |
 | A12 | Expo Go physical device | High | Metro tunnel reachable (`exps://silrous-anonymous-8083.exp.direct`), but Expo Go rejected QR: signed in as `pratham_chouhan73`, Expo CLI not signed in | **BLOCKED** | User device error; `apps/mobile` tunnel script `expo start --tunnel ngrok` | Owner completes `npm.cmd exec --package=expo -- expo login` (or `EXPO_TOKEN`), then scans QR |
@@ -106,7 +106,7 @@ No `.env` file, API key, token, or password is committed. `package-lock.json` an
 | `npm run verify` | 0 | Full chain (typecheck → lint → test → build → e2e) passed | `reports/audit/360/verify.txt` |
 | `npm run predev` | 0 | Cross-platform shared build guard works | terminal |
 | `npm.cmd exec --yes --package=bun -- bun install --frozen-lockfile --ignore-scripts` | 0 | `1180 packages installed` (Render Dockerfile parity) | terminal |
-| `npm audit --json` | 1 (advisories) | **`0 critical`, 3 high, 14 moderate, 1 low** (down from 2 critical, 7 high) | `reports/audit/360/npm-audit.txt` |
+| `npm audit --json` | 1 (advisories) | **`0 critical`, 0 high, 12 moderate, 1 low** (down from 2 critical, 7 high; superseded by §10 A24) | `reports/audit/360/npm-audit.txt` |
 | `node reports/audit/360/live-probe.mjs` | 0 | 31 endpoint checks + 4 CORS checks logged | `reports/audit/360/live-probes.json` |
 | `node reports/audit/env-inventory.mjs` | 0 | 88 env vars used / 137 in `.env.example` / 103 in `render.yaml` | `reports/audit/env-usage.json` |
 | Render `list_deploys` / `/healthz` | — | `dep-dcnvjfh5efls73e8au00` (`3f70eaa`) = `live`; `/healthz` 200 healthy | Render MCP + live probes |
@@ -119,7 +119,7 @@ No `.env` file, API key, token, or password is committed. `package-lock.json` an
 |---|---------|-------------|----------------------|
 | B1 | **Expo Go physical-device verification** | Device showed `signed in to Expo Go as "pratham_chouhan73", but not signed in to Expo CLI`; assistant cannot enter the user's Expo password/token. Earlier assistant background tunnels ended with `Shell.NotFoundError`; current QR is from the owner's own CMD session (`exps://silrous-anonymous-8083.exp.direct`, Metro 8083). | Run `npm.cmd exec --package=expo -- expo login` (or set `EXPO_TOKEN` in the same terminal), then `npm.cmd --prefix apps\mobile run tunnel`, scan QR, and confirm live workspace loads with no demo figures. |
 | B2 | **Zoho full-access write setup & test** | Owner asked to "set Zoho all by yourself / provide auth"; paired browser was `connected:false` (`paired-offline`), and no write-scoped refresh token was supplied. `ZOHO_WRITE_ENABLED=true` is applied but scope remains unverified. No real Zoho write performed. | Provide/authorize a `ZohoBooks.fullaccess.all` refresh token in Render (`ZOHO_WRITE_*` / `ZOHO_REFRESH_TOKEN`) through the Dashboard (not in chat), then authorize a harmless read/write acceptance test. |
-| B3 | **3 remaining high npm advisories** | Fixing `css-select`/`domutils` requires downgrading `react-native-svg` from 15.16.0 to 10.0.0 (semver-major, breaks Expo Go charts). Fixing `image-size` via `2.4.0` changes its export from function to object and breaks `metro@0.81.5` bundling. | Decide whether to accept breaking Expo/Metro dependency changes or accept the transitive risk. |
+| B3 | ~~3 remaining high npm advisories~~ **RESOLVED (A24)** | Fixed without breaking changes via top-level overrides; see §10. | None |
 | B4 | **Live AI provider completion calls** | No provider API keys supplied for live probing; optional keys are intentionally skipped at boot. | Supply keys in Render Secrets Vault (never in chat/Git) to run live provider/rotation checks. |
 | B5 | **Flux owner login / write approvals** | Requires `FLUX_OWNER_PASSWORD` (production-safe, ≥12 chars) and owner session. | Owner performs interactive login in their browser/device. |
 
@@ -129,7 +129,7 @@ No `.env` file, API key, token, or password is committed. `package-lock.json` an
 
 1. **P0 — Zoho write capability unverified (B2).** Read connector is live, but full-access write scope is unknown; do not rely on automated writes until an owner-authorized write test passes.
 2. **P0 — Mobile live flow not yet confirmed on a real iPhone in Expo Go (B1).** Static/regression checks pass, but runtime Firebase session, AsyncStorage, and QR tunnel need device confirmation.
-3. **P1 — Transitive high advisories in mobile bundler/SVG stack (B3).** Dev/bundler DoS advisories; no exploit path found in production server, but `npm audit` remains non-zero.
+3. ~~**P1 — Transitive high advisories in mobile bundler/SVG stack (B3).**~~ **Resolved in Cycle 2 (A24):** 0 high advisories remain; 12 moderate + 1 low transitive dev/bundler advisories stay upstream.
 4. **P1 — Clickjacking headers fixed locally but not yet deployed.** `fix/360-audit` must be merged to `master` (owner decision) to make `712cec4` live; retest `/healthz` for `XFO: DENY` + CSP after deploy.
 5. **P2 — Free-tier single-instance 502 cold starts (A13).** Intermittent 502s during restart; consider a paid plan or health-check warm-up if uptime matters.
 6. **P2 — Auth kill-switch & ephemeral auto-generated secrets (A14).** Keep `ENFORCE_BUSINESS_OS_AUTH=true` and stable production secrets in Render.
@@ -190,8 +190,35 @@ No `.env` file, API key, token, or password is committed. `package-lock.json` an
 | B7 | **Google Cloud Console OAuth client / consent screen** | Console now redirects to `enable-mfa` for `prathamchouhan73@gmail.com`; assistant cannot complete owner MFA or enter passwords | Complete MFA, verify the iOS client's authorized redirect URI equals the reversed-client-ID URI above, and add the sign-in account as a test user on the OAuth consent screen (Testing mode), then confirm Google sign-in on iPhone |
 | B1 | Expo Go physical-device acceptance | Tunnel providers (ngrok/Expo managed) timed out or failed DNS on this network; LAN Metro served `exp://192.168.31.222:8081` with iOS bundle 7.6 MB, but device acceptance could not be performed by assistant | Scan LAN QR on same Wi-Fi (or retry tunnel after network/DNS recovery) and complete Google/Email sign-in |
 | B2 | Zoho full-access write test | No valid Zoho OAuth client + no owner-authorized write test | After B6, supply `ZohoBooks.fullaccess.all` token in Render and authorize a harmless write acceptance test |
-| B3 | 3 high npm advisories | `css-select@7.0.0` and `domutils@4.1.2` are ESM-only (break CJS `react-native-svg@15.16.0`); `image-size@2.0.3` exports an object (breaks `metro@0.81.5` `getImageSize(content)`) | Accept transitive dev/bundler DoS risk or authorize breaking dependency downgrades |
+| B3 | ~~3 high npm advisories~~ **RESOLVED (A24)** | Top-level overrides install patched `css-select@7.0.0`/`domutils@4.1.2`/`css-what@8.1.0` and `image-size@2.0.4` (CJS-compatible with Metro); `npm audit` now 0 high | No owner action; see §10 |
 | B4/B5 | Live paid AI completion / Flux owner session | No paid calls permitted by zero-cost policy; owner password/session required | Owner performs interactive verification if desired |
+
+---
+
+## 10. Cycle 2 — Typography, Proprietary Iconography & 438-Reference UI (2026-12-30)
+
+### 10.1 Root causes and fixes
+| ID | Area | Finding | Status | Fix / Evidence |
+|----|------|---------|--------|----------------|
+| A18 | Third-party web icons | 185 Lucide glyphs imported across 86 web files; `lucide-react@1.77.0` declared and bundled | **FIXED** | `apps/web/src/components/common/KarmSvgIcons.tsx` (185 original KARM SVG glyph exports, >=90 authored path primitives); Vite + TS alias maps legacy specifier to first-party icons; dependency and both lockfiles cleaned |
+| A19 | Third-party mobile icons & fonts | `@expo/vector-icons` (Ionicons) in `App.tsx`; system platform fonts despite self-hosted OFL assets | **FIXED** | `KarmIcon` tab bar + offline/empty states; `useFonts` loading Space Grotesk, Inter, JetBrains Mono, Noto Sans Devanagari; `apps/mobile/package.json` and lockfiles cleaned |
+| A20 | Mobile type scale drift | `MOBILE_TYPOGRAPHY` used hard-coded sizes/weights instead of the 15-level responsive scale | **FIXED** | `apps/mobile/src/theme.ts` derives every role from `typeStyle()` in `apps/mobile/src/design/typography.ts` (tabular figures, Devanagari companion, no green success) |
+| A21 | 438 references not applied | Catalogue existed only as data with generic `verify` strings and no rendered UI | **FIXED** | Exact 438 entries (60/60/60/60/60/69/69) now carry exact `liveField`, valid `route`, `action`, `textFallback` and `route=…;field=…;no-demo-fallback` verification; mounted in web `Gallery.tsx` (`ReferenceRegistry`) and mobile `MoreSettingsScreen.tsx` (`ReferenceFieldGuide`); 7 original SVG motif families, live-data-only values, working click actions, honest no-cached state |
+| A22 | Regression coverage | No guards for third-party icons or catalogue/live-field integrity | **FIXED** | `scripts/icon-rule.test.mjs`, `scripts/master-references.test.mjs`, expanded `scripts/green-rule.test.mjs`, `scripts/emoji-rule.test.mjs` |
+| A23 | Emoji/dingbat pictographs | 12 remaining pictographs in web/mobile UI text | **FIXED** | Replaced with proprietary KARM SVG glyphs (`X`, `Star`, `Zap`, `Lock`, `MapPin`) or plain text labels; guarded by `scripts/emoji-rule.test.mjs` |
+| A24 | Transitive high npm advisories (B3 resolved) | `css-select@5.2.2`, `domutils@3.2.2` (via `react-native-svg@15.16.0`) and `image-size@1.2.1` (via `metro@0.81.5`) | **FIXED** | Top-level safe overrides `css-select@7.0.0`, `domutils@4.1.2`, `css-what@8.1.0`, `metro`→`image-size@2.0.4` (CJS export compatible with Metro; `require('css-select')` verified on Node 22); `npm prune --ignore-scripts`; `npm audit`: 0 high, 0 critical (1 low, 12 moderate) |
+
+### 10.2 Verification evidence
+- `npm.cmd run typecheck -w apps/mobile` → exit 0; `npm.cmd run -w apps/web typecheck` → exit 0.
+- `node --test scripts/icon-rule.test.mjs scripts/green-rule.test.mjs scripts/master-references.test.mjs scripts/emoji-rule.test.mjs` → **8/8 pass** (438-count, valid routes against `router.tsx`, live field existence against `LiveWorkspacePayload`/`WorkspaceSnapshot`, web–mobile catalogue parity, zero third-party icon packages, zero green UI literals, zero emoji/dingbat pictographs).
+- `npm.cmd run verify` → **PASS** on the complete tree: typecheck (root/web/proxy/gateway), eslint, 269 tests (69 proxy + 134 flux + 16 gateway + 50 scripts), full build (web 620 modules, PWA precache 76 entries), E2E smoke.
+- `npm audit --json` → **13 vulnerabilities (1 low, 12 moderate, 0 high, 0 critical)**; extraneous `@expo/vector-icons`/React Native 0.76.6 tree pruned.
+- Live `GET https://karm-os.onrender.com/api/health` → `200 {"ok":true,"status":"healthy","service":"karm-app"}`.
+- Live `GET https://karm-os.onrender.com/api/business-os/readiness` → `200`, `scorePct: 65`, `tier: setup_required` (Zoho OAuth `invalid_client` unchanged — blocker B6).
+- Detailed evidence: `reports/audit/360/cycle2-design.txt`.
+
+### 10.3 Green rule disclosure
+The supplied Google sign-in mark (`apps/web/src/app/components/GoogleSignInButton.tsx`) remains the only green literal in first-party source (allowlisted by `scripts/green-rule.test.mjs`); it is an unmodified brand mark, not a UI success or primary colour. Every ṚTA/KARM surface uses non-green sky/indigo/violet/amber/rose tokens with icon + text labels for status.
 
 ---
 

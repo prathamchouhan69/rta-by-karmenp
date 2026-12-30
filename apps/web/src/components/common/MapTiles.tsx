@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { IconMapPin } from './Icons';
 
 interface MapTileNode {
   id: string;
@@ -236,7 +237,7 @@ export const MapTiles: React.FC<MapTilesProps> = ({
                     : '0 4px 16px rgba(0,0,0,0.2)',
                 }}
               >
-                <span className="text-2xl">📍</span>
+                <IconMapPin size={22} aria-hidden="true" />
                 {node.active && !isReducedMotion && (
                   <div
                     className="absolute inset-0 rounded-2xl animate-ping opacity-75"

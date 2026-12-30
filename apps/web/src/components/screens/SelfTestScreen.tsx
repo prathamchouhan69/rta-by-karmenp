@@ -136,7 +136,7 @@ export const SelfTestScreen: React.FC = () => {
 
   const handleShare = async () => {
     const text = Object.entries(results)
-      .map(([cat, tests]) => `${cat}\n${tests.map(t => `${t.status === 'pass' ? '✅' : t.status === 'fail' ? '❌' : '⏭️'} ${t.name}${t.message ? ` - ${t.message}` : ''}`).join('\n')}`)
+      .map(([cat, tests]) => `${cat}\n${tests.map(t => `${t.status === 'pass' ? 'PASS' : t.status === 'fail' ? 'FAIL' : 'NOT RUN'}: ${t.name}${t.message ? ` - ${t.message}` : ''}`).join('\n')}`)
       .join('\n\n');
 
     if (navigator.share) {
