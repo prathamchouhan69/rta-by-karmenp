@@ -28,6 +28,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.karmenterprises.rta",
+      "scheme": "com.googleusercontent.apps.57988316448-l8fe6itv249mofm71ig5mukhpd3ivj14",
       "userInterfaceStyle": "automatic",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
