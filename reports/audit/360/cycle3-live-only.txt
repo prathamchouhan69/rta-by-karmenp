@@ -26,3 +26,9 @@ Fix:
 - scripts/web-live-only.test.mjs (new): 3 regression guards for no demo persistence/autostart, no demo login entry, no sample financial constants in initial state or Flux context.
 
 Guards: node --test on web-live-only + green-rule + icon-rule + emoji-rule + master-references + mobile-live-only -> 14/14 pass.
+
+A26: deleted unreferenced 1,400-line apps/web/src/app/demo.ts sample workspace module; added existence guard to scripts/web-live-only.test.mjs. Bundle hash unchanged (index-0gSzJV7g.js) confirming tree-shaking.
+
+PR #7 (aa40ca4d) -> Render deploy dep-dcqih78m7kps739hhpp0 live 15:54:56Z.
+Live browser /today?audit=cycle3: login gate only, no demo figures or demo entry, karm_demo_workspace=null, Space Grotesk/Inter/JetBrains Mono/Noto Sans Devanagari/KARM Brand Glyph loaded, 0 console errors, 0 KARM green computed styles (only allowlisted Google G mark rgb(52,168,83)).
+Full verify: 272 tests / 0 fail, lint 0 warnings, build 620 modules, E2E smoke PASS; mobile typecheck PASS; scan:money 0 problems; npm audit 0 high/0 critical (1 low, 12 moderate); live-probe 31 endpoint + 4 CORS checks, HSTS/nosniff/XFO DENY/CSP/valid request ID.
