@@ -12,11 +12,7 @@ import {
   View,
 } from 'react-native';
 import { KarmIcon } from '../design/KarmIcons';
-import {
-  triggerImpactHaptic,
-  triggerNotificationHaptic,
-  triggerSelectionHaptic,
-} from '../lib/haptics';
+import { triggerImpactHaptic, triggerNotificationHaptic } from '../lib/haptics';
 import { MOBILE_TYPOGRAPHY, type AppPalette } from '../theme';
 import {
   runMobileMeetingExtract,
@@ -31,12 +27,6 @@ import {
   SecondaryButton,
 } from '../components/SharedUi';
 
-const SAMPLE = `Reviewed Package 4 with Dilip Buildcon procurement team:
-- Confirmed Fe500D TMT steel specs and precast kerbstone delivery schedule.
-- Risk: Crane mobilization delayed unless retention invoice is cleared by Wednesday.
-- Send revised GST-inclusive landed BOQ today by 5 PM.
-- Call accounts manager tomorrow morning regarding ₹18.4L retention release.`;
-
 export const MeetingsScreen: React.FC<{
   data: MobileAppData;
   apiBaseUrl: string;
@@ -46,7 +36,7 @@ export const MeetingsScreen: React.FC<{
     extraction: MobileMeetingExtraction,
   ) => void;
 }> = ({ data, apiBaseUrl, palette, onApproveActions }) => {
-  const [company, setCompany] = useState('Dilip Buildcon Ltd');
+  const [company, setCompany] = useState('');
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,21 +127,6 @@ export const MeetingsScreen: React.FC<{
           titlePrefix="Action"
           titleAccent="Extractor"
           palette={palette}
-          right={
-            <TouchableOpacity
-              activeOpacity={0.72}
-              onPress={() => {
-                triggerSelectionHaptic();
-                setNotes(SAMPLE);
-                setError(null);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Load sample meeting notes"
-              style={[styles.sampleBtn, { backgroundColor: palette.surface, borderColor: palette.border }]}
-            >
-              <Text style={[styles.sampleText, { color: palette.cyan }]}>Sample</Text>
-            </TouchableOpacity>
-          }
         />
 
         <FeedbackBanner
@@ -327,8 +302,6 @@ export const MeetingsScreen: React.FC<{
 };
 
 const styles = StyleSheet.create({
-  sampleBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, justifyContent: 'center' },
-  sampleText: { ...MOBILE_TYPOGRAPHY.cta, fontSize: 12.5 },
   fieldLabel: { ...MOBILE_TYPOGRAPHY.metadata, marginBottom: 6 },
   singleInput: { ...MOBILE_TYPOGRAPHY.body, minHeight: 44, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12 },
   notesInput: {

@@ -257,7 +257,7 @@ export const LoginScreen: React.FC = () => {
               </div>
 
               <p className="text-sm leading-relaxed text-[var(--k-t2)]">
-                {!isOnline ? 'You’re offline. Sign-in needs a connection. You can still open the demo workspace on this device.' : authTab === 'zoho'
+                {!isOnline ? 'You’re offline. Sign-in needs a connection; no cached or sample records are shown until you reconnect.' : authTab === 'zoho'
                   ? 'Sign in directly with your Zoho Books API keys to verify your organization and unlock the live ledger immediately.'
                   : 'Use the owner setup code supplied by your organisation, or switch to Zoho keys to connect your live books.'}
               </p>
