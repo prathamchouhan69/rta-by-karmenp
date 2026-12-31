@@ -6,6 +6,8 @@ const auth = readFileSync(new URL('../apps/web/src/app/auth.tsx', import.meta.ur
 const login = readFileSync(new URL('../apps/web/src/app/screens/Login.tsx', import.meta.url), 'utf8');
 const workspace = readFileSync(new URL('../apps/web/src/app/workspace.tsx', import.meta.url), 'utf8');
 const empty = readFileSync(new URL('../apps/web/src/app/empty-snapshot.ts', import.meta.url), 'utf8');
+const main = readFileSync(new URL('../apps/web/src/main.tsx', import.meta.url), 'utf8');
+const firebase = readFileSync(new URL('../apps/web/src/lib/firebase.ts', import.meta.url), 'utf8');
 
 test('web boot never restores or persists a demo workspace', () => {
   assert.match(auth, /clearLegacyDemoState\(\)/);
@@ -33,4 +35,17 @@ test('workspace starts from blank live state with no sample financial figures', 
   assert.match(empty, /value:\s*'—'/);
   assert.match(empty, /invoices:\s*\[\]/);
   assert.equal(existsSync(new URL('../apps/web/src/app/demo.ts', import.meta.url)), false, 'sample workspace module must not ship');
+});
+
+test('service worker updates auto-apply when safe so stale demo bundles cannot persist', () => {
+  assert.match(main, /const applyUpdate = \(\) => \{/);
+  assert.match(main, /if \(!reg\.waiting \|\| hasUnsavedInput\(\)\) return false/);
+  assert.match(main, /reg\.waiting\.postMessage\(\{ type: 'SKIP_WAITING' \}\)/);
+  assert.match(main, /notifyUpdate = \(\) => \{[\s\S]*?applyUpdate\(\)/);
+});
+
+test('Google sign-in falls back to redirect when popups are blocked', () => {
+  assert.match(firebase, /POPUP_BLOCKED_CODE = 'auth\/popup-blocked'/);
+  assert.match(firebase, /signInWithRedirect\(auth, workspaceProvider\)/);
+  assert.match(firebase, /getRedirectResult\(auth\)/);
 });

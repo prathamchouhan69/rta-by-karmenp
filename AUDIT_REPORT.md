@@ -239,4 +239,26 @@ The supplied Google sign-in mark (`apps/web/src/app/components/GoogleSignInButto
 
 ---
 
+## 12. Cycle 4 — Zoho Live Connection Resolved & Returning-Client Safety (2026-12-31)
+
+### 12.1 Owner-account connection resolved (B6)
+- Created a fresh Zoho Self Client in `api-console.zoho.in` while the owner was signed in, generated a 3-minute `ZohoBooks.fullaccess.all` grant code, and exchanged it immediately at `accounts.zoho.in/oauth/v2/token` for a permanent refresh token.
+- **Root cause of prior `invalid_code`:** self-client grant codes are single-use and expire in 3 minutes; the old "Generated Code" popup retained a previously consumed code until closed and reopened. Exchanging a freshly generated code immediately succeeded.
+- Queried `GET /books/v3/organizations` with the resulting access token and confirmed the sole organisation is `Karm Enterprises` (`organization_id: 60073102125`, INR · IN); read-only checks on `/books/v3/invoices` and `/books/v3/contacts` returned `code: 0` with live records.
+- Updated Render `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN`, `ZOHO_DC=in`, `ZOHO_ORG_ID=60073102125`, `ZOHO_MODE=live` (merged, no duplicate `ZOHO_READ_*`/`ZOHO_WRITE_*`; writes remain disabled). Deploy `dep-dcqu41nb9u1s73b8o790` live.
+- Live `GET /api/business-os/readiness` → **97% / `production_ready`**, `zoho_books: ready` ("Connected live to Zoho Books organization "Karm Enterprises" (INR · IN)"). `maps_spatial` remains `configured` with interactive fallback maps (zero-cost policy, no paid Maps billing).
+
+### 12.2 Returning-browser defects found and fixed
+| ID | Area | Finding | Status | Fix / Evidence |
+|----|------|---------|--------|----------------|
+| A27 | Stale PWA bundle on returning browsers | With `registerType: 'prompt'`, a waiting Workbox service worker was never applied while the user stayed in the tab; a returning browser kept running an old cached bundle that still showed `DEMO WORKSPACE` and `₹1.41 Cr` even though the live bundle removed demo state | **FIXED** | `apps/web/src/main.tsx` auto-applies a waiting service worker (`SKIP_WAITING` + reload on `controllerchange`) whenever `hasUnsavedInput()` is false; `SwUpdateToast` still defers with a clear prompt when a form has unsaved input. Guard in `scripts/web-live-only.test.mjs`. |
+| A28 | Google sign-in popup blocked | Pressing "Sign in with Google" in a popup-blocking browser failed with raw `Firebase: Error (auth/popup-blocked)` | **FIXED** | `apps/web/src/lib/firebase.ts` falls back to `signInWithRedirect` on `auth/popup-blocked` and restores the OAuth access token via `getRedirectResult` on return; guard in `scripts/web-live-only.test.mjs`. |
+
+### 12.3 Live verification evidence
+- Live probe (`node reports/audit/360/live-probe.mjs`): 31 endpoint checks + 4 CORS checks; only `GET /health/ready -> 307` (expected redirect); HSTS, `nosniff`, `XFO: DENY`, CSP and valid request ID present.
+- Live bundle `index-BLUGYrdw.js` / `index-BtzcJJs5.css`: no `DEMO WORKSPACE`, no `₹1.41 Cr`; after service-worker activation `karm_demo_workspace` cleared to `null`, login gate only, 5 locked font families loaded, 0 green computed styles, 0 demo text.
+- `GET /api/health` → `200 healthy`; login gate displays "Zoho Books connected".
+
+---
+
 *No secrets in this report. All evidence in `reports/audit/360/` and `reports/audit/env-usage.json`.*
