@@ -58,8 +58,20 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker
       .register('/sw.js', { type: 'classic', updateViaCache: 'none' })
       .then((reg) => {
+        let requestedUpdate = false;
+        const applyUpdate = () => {
+          if (!reg.waiting || hasUnsavedInput()) return false;
+          requestedUpdate = true;
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          return true;
+        };
         const notifyUpdate = () => {
           window.dispatchEvent(new CustomEvent('rta-sw-update-ready'));
+          // Live-only safety: a returning browser must never stay on a stale cached
+          // bundle that can still contain removed demo state. Apply automatically
+          // when no form has unsaved input; otherwise SwUpdateToast lets the user
+          // save first.
+          applyUpdate();
         };
         if (reg.waiting) notifyUpdate();
         reg.addEventListener('updatefound', () => {
@@ -71,13 +83,8 @@ if ('serviceWorker' in navigator) {
             }
           });
         });
-        let requestedUpdate = false;
         let lastUpdateCheck = Date.now();
-        window.addEventListener('rta-sw-apply-update', () => {
-          if (!reg.waiting || hasUnsavedInput()) return;
-          requestedUpdate = true;
-          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-        });
+        window.addEventListener('rta-sw-apply-update', applyUpdate);
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (requestedUpdate && !hasUnsavedInput()) window.location.reload();
           requestedUpdate = false;

@@ -2,8 +2,10 @@ import { getApps, initializeApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
+  getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   type User,
 } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
@@ -52,6 +54,26 @@ basicGoogleProvider.setCustomParameters({
 
 let isSigningIn = false;
 let cachedAccessToken: string | null = null;
+
+const POPUP_BLOCKED_CODE = 'auth/popup-blocked';
+
+function isPopupBlocked(err: unknown): boolean {
+  return Boolean(err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === POPUP_BLOCKED_CODE);
+}
+
+// Restore OAuth access tokens after a popup-blocked sign-in falls back to redirect.
+async function resolveRedirectResult(): Promise<void> {
+  try {
+    const result = await getRedirectResult(auth);
+    if (!result) return;
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (credential?.accessToken) cachedAccessToken = credential.accessToken;
+    emitGoogleAuthChange();
+  } catch {
+    /* Auth state is still restored by onAuthStateChanged. */
+  }
+}
+void resolveRedirectResult();
 
 export const OAUTH_CLIENT_ID = firebaseConfig.oAuthClientId;
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
@@ -147,7 +169,18 @@ export function initGoogleAuth(
 export async function googleSignIn(): Promise<{ user: User; accessToken: string }> {
   try {
     isSigningIn = true;
-    const result = await signInWithPopup(auth, workspaceProvider);
+    let result;
+    try {
+      result = await signInWithPopup(auth, workspaceProvider);
+    } catch (err) {
+      if (isPopupBlocked(err)) {
+        await signInWithRedirect(auth, workspaceProvider);
+        // Wait for the browser to navigate to Google; the redirect result is
+        // restored by resolveRedirectResult() on the return trip.
+        return await new Promise<{ user: User; accessToken: string }>(() => {});
+      }
+      throw err;
+    }
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('Google sign-in did not return an OAuth access token.');
@@ -163,7 +196,16 @@ export async function googleSignIn(): Promise<{ user: User; accessToken: string 
 export async function googleSignInBasic(): Promise<User> {
   try {
     isSigningIn = true;
-    const result = await signInWithPopup(auth, basicGoogleProvider);
+    let result;
+    try {
+      result = await signInWithPopup(auth, basicGoogleProvider);
+    } catch (err) {
+      if (isPopupBlocked(err)) {
+        await signInWithRedirect(auth, basicGoogleProvider);
+        return await new Promise<User>(() => {});
+      }
+      throw err;
+    }
     emitGoogleAuthChange();
     return result.user;
   } finally {
