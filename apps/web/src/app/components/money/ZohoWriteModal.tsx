@@ -181,14 +181,14 @@ export const ZohoWriteModal: React.FC<ZohoWriteModalProps> = ({
       open={open}
       onClose={onClose}
       title={title}
-      eyebrow={isLiveConnected ? 'Direct Zoho Books write' : 'Practice ledger write'}
+      eyebrow={isLiveConnected ? 'Zoho Books write approval' : 'Practice ledger blocked'}
       subtitle="Totals, CGST/SGST/IGST, and invoice numbering remain strictly owned by Zoho Books."
       width={540}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <Chip tone={isLiveConnected ? 'cyan' : 'amber'} dot>
-            {isLiveConnected ? 'Writes to live Zoho Books' : 'Zoho not verified yet · practice/blocked'}
+            {isLiveConnected ? 'Write approval required · server guard active' : 'Zoho not verified yet · write blocked'}
           </Chip>
           <span className="inline-flex items-center gap-1 text-[11px] text-[var(--k-t3)]">
             <ShieldCheck size={12} className="text-[var(--k-cyan)]" /> Idempotent preview & approve
