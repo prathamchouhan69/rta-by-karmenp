@@ -255,6 +255,9 @@ The supplied Google sign-in mark (`apps/web/src/app/components/GoogleSignInButto
 | A28 | Google sign-in popup blocked | Pressing "Sign in with Google" in a popup-blocking browser failed with raw `Firebase: Error (auth/popup-blocked)` | **FIXED** | `apps/web/src/lib/firebase.ts` falls back to `signInWithRedirect` on `auth/popup-blocked` and restores the OAuth access token via `getRedirectResult` on return; guard in `scripts/web-live-only.test.mjs`. |
 
 ### 12.3 Live verification evidence
+- Full `npm.cmd run verify` **PASS**: 275 tests (69 proxy + 134 flux + 16 gateway + 56 scripts), 0 lint errors/warnings, 620-module web build, E2E smoke PASS.
+- Merged PR #11 (`b7946b10`) → Render deploy `dep-dcqugbcs728c73b09ui0` **live** (`index-CZuNO8AQ.js`); live bundle contains `auth/popup-blocked` redirect fallback and `SKIP_WAITING` auto-apply, with zero `DEMO WORKSPACE` / `₹1.41 Cr` strings.
+- Google sign-in in a popup-blocking browser now redirects to Google's account chooser (verified live); in-app embedded browser blocks Firebase's third-party redirect handler storage, so full OAuth completion must be confirmed in Safari/Chrome on iPhone.
 - Live probe (`node reports/audit/360/live-probe.mjs`): 31 endpoint checks + 4 CORS checks; only `GET /health/ready -> 307` (expected redirect); HSTS, `nosniff`, `XFO: DENY`, CSP and valid request ID present.
 - Live bundle `index-BLUGYrdw.js` / `index-BtzcJJs5.css`: no `DEMO WORKSPACE`, no `₹1.41 Cr`; after service-worker activation `karm_demo_workspace` cleared to `null`, login gate only, 5 locked font families loaded, 0 green computed styles, 0 demo text.
 - `GET /api/health` → `200 healthy`; login gate displays "Zoho Books connected".
