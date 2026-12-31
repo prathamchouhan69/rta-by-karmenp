@@ -161,6 +161,18 @@ describe('KARM production gateway', () => {
     assert.equal(chat.status, 200);
     assert.equal(chat.body.data.engine.name, 'deterministic-fallback');
     assert.ok(typeof chat.body.data.answer === 'string' && chat.body.data.answer.length > 10);
+
+    const sourcing = await call('/api/v1/flux/ask', {
+      method: 'POST',
+      headers: auth(),
+      body: {
+        message: 'Find me best vendor for MS nut bolt',
+        scope: 'india',
+        history: [{ role: 'assistant', content: 'Live sourcing context' }],
+      },
+    });
+    assert.notEqual(sourcing.status, 422, sourcing.text);
+    assert.notEqual(sourcing.status, 400, sourcing.text);
   });
 
   it('protects Prometheus metrics with a token', async () => {
