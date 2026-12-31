@@ -46,7 +46,9 @@ function clearLegacyDemoState(): void {
 
 async function fetchVerifiedZohoOrg(): Promise<{ connected: boolean; organizationName: string | null }> {
   try {
-    const res = await fetch('/api/business-os/secrets/status');
+    const res = await fetch('/api/business-os/secrets/status', {
+      headers: { accept: 'application/json', ...(api.readToken() ? { authorization: `Bearer ${api.readToken()}` } : {}) },
+    });
     if (!res.ok) return { connected: false, organizationName: null };
     const data = (await res.json()) as {
       zohoConnection?: { connected?: boolean; organizationName?: string | null };
@@ -60,9 +62,12 @@ async function fetchVerifiedZohoOrg(): Promise<{ connected: boolean; organizatio
   }
 }
 
+// Production web is live-only: never fall back to a practice/sample workspace.
+const LIVE_ZOHO_REQUIRED = 'Live Zoho Books connection is required. Sign in with an authorised Owner account or verified Zoho keys.';
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [status, setStatus] = useState<AuthStatus>('booting');
-  const [mode, setMode] = useState<SourceMode>('practice');
+  const [mode, setMode] = useState<SourceMode>('live');
   const [authMethod, setAuthMethod] = useState<AuthMethod>(null);
   const [organization, setOrganization] = useState<Organization | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,20 +85,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const idToken = await firebaseUser.getIdToken();
           await api.bridgeGoogleSession(idToken);
-        } catch {
-          /* Fall back gracefully to status-only check if owner allowlist blocks or bridge is unavailable */
+          const zoho = await fetchVerifiedZohoOrg();
+          if (!zoho.connected) throw new Error(LIVE_ZOHO_REQUIRED);
+          if (cancelled) return;
+          setMode('live');
+          setAuthMethod('google');
+          setOrganization({
+            name: zoho.organizationName || (firebaseUser.displayName ? `${firebaseUser.displayName} · KARM` : 'Karm Enterprises'),
+            mode: 'live',
+          });
+          setStatus('authenticated');
+          return;
+        } catch (err) {
+          writeToken(null);
+          if (!cancelled) setError(err instanceof Error ? err.message : LIVE_ZOHO_REQUIRED);
         }
-        const zoho = await fetchVerifiedZohoOrg();
-        if (cancelled) return;
-        const resolvedMode: SourceMode = zoho.connected ? 'live' : 'practice';
-        setMode(resolvedMode);
-        setAuthMethod('google');
-        setOrganization({
-          name: zoho.organizationName || (firebaseUser.displayName ? `${firebaseUser.displayName} · KARM` : 'Karm Enterprises'),
-          mode: resolvedMode,
-        });
-        setStatus('authenticated');
-        return;
       }
 
       try {
@@ -102,14 +108,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (session.authenticated) {
           const org = await api.organization();
           if (cancelled) return;
-          setMode(org.mode === 'live' ? 'live' : 'practice');
+          if (org.mode !== 'live') throw new Error(LIVE_ZOHO_REQUIRED);
+          setMode('live');
           setAuthMethod('setup_code');
           setOrganization(org);
           setStatus('authenticated');
           return;
         }
-      } catch {
+      } catch (err) {
         writeToken(null);
+        if (!cancelled) setError(err instanceof Error ? err.message : LIVE_ZOHO_REQUIRED);
       }
 
       if (!cancelled) {
@@ -129,8 +137,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await api.login(setupCode);
       const org = await api.organization();
+      if (org.mode !== 'live') throw new Error(LIVE_ZOHO_REQUIRED);
       clearLegacyDemoState();
-      setMode(org.mode === 'live' ? 'live' : 'practice');
+      setMode('live');
       setAuthMethod('setup_code');
       setOrganization(org);
       setStatus('authenticated');
@@ -207,41 +216,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!res.ok || !payload?.ok) {
       throw new Error(payload?.error || 'Could not clear in-app Zoho keys.');
     }
-    setMode('practice');
-    if (authMethod === 'zoho_keys') {
-      setAuthMethod(null);
-      setOrganization(null);
-      writeToken(null);
-      setStatus('anonymous');
-    } else if (organization) {
-      setOrganization({ ...organization, mode: 'practice' });
-    }
-  }, [authMethod, organization]);
+    // Live-only: disconnecting Zoho closes the workspace rather than reverting to practice data.
+    writeToken(null);
+    setAuthMethod(null);
+    setOrganization(null);
+    setError(LIVE_ZOHO_REQUIRED);
+    setMode('live');
+    setStatus('anonymous');
+  }, []);
 
   const loginWithGoogle = useCallback(async () => {
     setBusy(true);
     setError(null);
     try {
       const { user } = await googleSignIn();
-      try {
-        const idToken = await user.getIdToken();
-        await api.bridgeGoogleSession(idToken);
-      } catch {
-        /* Allow sign-in to proceed while surfacing Zoho status honestly */
-      }
+      const idToken = await user.getIdToken();
+      await api.bridgeGoogleSession(idToken);
+      const zoho = await fetchVerifiedZohoOrg();
+      if (!zoho.connected) throw new Error(LIVE_ZOHO_REQUIRED);
       try {
         await dbWorkspace.syncMe();
       } catch {
         /* Proceed even if DB profile sync runs later */
       }
       clearLegacyDemoState();
-      const zoho = await fetchVerifiedZohoOrg();
-      const resolvedMode: SourceMode = zoho.connected ? 'live' : 'practice';
-      setMode(resolvedMode);
+      setMode('live');
       setAuthMethod('google');
       setOrganization({
         name: zoho.organizationName || (user.displayName ? `${user.displayName} · KARM` : 'Karm Enterprises'),
-        mode: resolvedMode,
+        mode: 'live',
       });
       setStatus('authenticated');
     } catch (err) {
@@ -255,7 +258,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const exitDemo = useCallback(() => {
     clearLegacyDemoState();
-    setMode('practice');
+    setMode('live');
     setAuthMethod(null);
     setOrganization(null);
     setStatus('anonymous');
@@ -267,7 +270,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     clearLegacyDemoState();
     setOrganization(null);
     setAuthMethod(null);
-    setMode('practice');
+    setMode('live');
     setStatus('anonymous');
   }, []);
 

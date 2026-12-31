@@ -49,3 +49,20 @@ test('Google sign-in falls back to redirect when popups are blocked', () => {
   assert.match(firebase, /signInWithRedirect\(auth, workspaceProvider\)/);
   assert.match(firebase, /getRedirectResult\(auth\)/);
 });
+
+test('authentication fails closed when live Zoho session is unavailable', () => {
+  assert.equal(/catch \{\s*\/\* Allow sign-in to proceed/.test(auth), false, 'Google bridge failure must not be swallowed');
+  assert.match(auth, /if \(!zoho\.connected\) throw new Error\(LIVE_ZOHO_REQUIRED\)/);
+  assert.match(auth, /if \(org\.mode !== 'live'\) throw new Error\(LIVE_ZOHO_REQUIRED\)/);
+  assert.equal(/setMode\('practice'\)/.test(auth), false, 'auth must never fall back to practice mode');
+  assert.match(main, /void reg\.update\(\)\.then\(\(\) => \{\s*if \(reg\.waiting\) applyUpdate\(\)/);
+});
+
+test('workspace API calls carry the live session bearer token', () => {
+  const calls = [...workspace.matchAll(/fetch\('\/api\/business-os\/[^']+'/g)];
+  assert.ok(calls.length >= 5, 'expected raw business-os fetches to guard');
+  for (const call of calls) {
+    const window = workspace.slice(call.index - 60, call.index + 460);
+    assert.match(window, /readToken\(\)/, `missing bearer token near ${call[0]}`);
+  }
+});
