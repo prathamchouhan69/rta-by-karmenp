@@ -11,6 +11,7 @@ import { EMPTY_FLUX_GREETING, EMPTY_LIVE_SNAPSHOT } from './empty-snapshot';
 import { REFERENCES } from '../data/references';
 import {
   api,
+  readToken,
   isSubstantiveInvoice,
   loadLiveWorkspace,
   type FluxBriefing,
@@ -131,9 +132,14 @@ async function flushOfflineOpQueue(): Promise<number> {
     const remaining: QueuedOpMutation[] = [];
     for (const item of list) {
       try {
+        const token = readToken();
         const res = await fetch('/api/business-os/operations/upsert', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          credentials: 'include',
           body: JSON.stringify(item),
         });
         if (!res.ok) remaining.push(item);
@@ -628,7 +634,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const hydrateFromPostgres = useCallback(async (baseSnapshot: WorkspaceSnapshot): Promise<WorkspaceSnapshot> => {
     await flushOfflineOpQueue();
     try {
-      const res = await fetch('/api/business-os/operations');
+      const token = readToken();
+      const res = await fetch('/api/business-os/operations', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
+      });
       if (!res.ok) throw new Error('Operations endpoint unavailable');
       const data = (await res.json()) as {
         ok?: boolean;
@@ -667,9 +677,14 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         actor,
       };
       try {
+        const token = readToken();
         const res = await fetch('/api/business-os/operations/upsert', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          credentials: 'include',
           body: JSON.stringify(mutation),
         });
         if (!res.ok) throw new Error('Server sync failed');
@@ -695,7 +710,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       let zohoConnected = false;
 
       try {
-        const res = await fetch('/api/business-os/secrets/status');
+        const token = readToken();
+        const res = await fetch('/api/business-os/secrets/status', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          credentials: 'include',
+        });
         if (res.ok) {
           const data = (await res.json()) as {
             zohoConnection?: {
@@ -1028,9 +1047,14 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       // Live server-side grounded Q&A across ALL workspace modes (demo, Google, setup_code)
       if (mode === 'demo' || authMethod === 'google') {
         try {
+          const qaToken = readToken();
           const qaRes = await fetch('/api/business-os/ai/qa', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(qaToken ? { Authorization: `Bearer ${qaToken}` } : {}),
+            },
             body: JSON.stringify({
               question: trimmed,
               businessName: snapshot.organization,

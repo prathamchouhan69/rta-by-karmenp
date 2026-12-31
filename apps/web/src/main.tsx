@@ -74,6 +74,11 @@ if ('serviceWorker' in navigator) {
           applyUpdate();
         };
         if (reg.waiting) notifyUpdate();
+        // Chrome does not always emit `updatefound` for a worker that was already
+        // installed in a previous session; check explicitly after registration.
+        void reg.update().then(() => {
+          if (reg.waiting) applyUpdate();
+        }).catch(() => {});
         reg.addEventListener('updatefound', () => {
           const worker = reg.installing;
           if (!worker) return;
@@ -92,7 +97,9 @@ if ('serviceWorker' in navigator) {
         document.addEventListener('visibilitychange', () => {
           if (document.hidden || !navigator.onLine || Date.now() - lastUpdateCheck < 60_000) return;
           lastUpdateCheck = Date.now();
-          void reg.update().catch(() => {});
+          void reg.update().then(() => {
+            if (reg.waiting) applyUpdate();
+          }).catch(() => {});
         });
       })
       .catch((err) => {
