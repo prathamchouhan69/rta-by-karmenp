@@ -58,6 +58,14 @@ test('authentication fails closed when live Zoho session is unavailable', () => 
   assert.match(main, /void reg\.update\(\)\.then\(\(\) => \{\s*if \(reg\.waiting\) applyUpdate\(\)/);
 });
 
+test('Zoho UI clearly distinguishes read connection from write approval', () => {
+  const writeModal = readFileSync(new URL('../apps/web/src/app/components/money/ZohoWriteModal.tsx', import.meta.url), 'utf8');
+  const zohoForm = readFileSync(new URL('../apps/web/src/app/components/ZohoKeySignInForm.tsx', import.meta.url), 'utf8');
+  assert.match(writeModal, /Write approval required · server guard active/);
+  assert.match(zohoForm, /server requires separate owner-authorised write credentials/);
+  assert.doesNotMatch(writeModal, /Writes to live Zoho Books/);
+});
+
 test('workspace API calls carry the live session bearer token', () => {
   const calls = [...workspace.matchAll(/fetch\('\/api\/business-os\/[^']+'/g)];
   assert.ok(calls.length >= 5, 'expected raw business-os fetches to guard');

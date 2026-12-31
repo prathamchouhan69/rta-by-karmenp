@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { gatewaySettings, prepareEnvironment } from './config.mjs';
 
 test('production requires an exact public HTTPS origin', () => {
@@ -61,4 +62,12 @@ test('live Zoho write mode never inherits read credentials', () => {
   });
   assert.equal(dedicated.ZOHO_WRITE_ENABLED, 'true');
   assert.equal(dedicated.ZOHO_WRITE_CLIENT_ID, '1000.write-client');
+});
+
+test('browser Zoho key connection cannot promote read credentials into writes', async () => {
+  const source = await readFile(new URL('../../../src/routes/business-os.ts', import.meta.url), 'utf8');
+  assert.match(source, /dedicatedWriteClient !== clientId/);
+  assert.match(source, /dedicatedWriteSecret !== clientSecret/);
+  assert.match(source, /dedicatedWriteRefresh !== refreshToken/);
+  assert.match(source, /ZOHO_WRITE_ENABLED = enableWrites && writeCredentialsDiffer \? 'true' : 'false'/);
 });

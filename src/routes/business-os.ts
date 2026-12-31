@@ -1433,7 +1433,22 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
     process.env.ZOHO_REFRESH_TOKEN = refreshToken;
     process.env.ZOHO_DC = dc;
     process.env.ZOHO_MODE = 'live';
-    process.env.ZOHO_WRITE_ENABLED = enableWrites ? 'true' : 'false';
+
+    // Live writes can only use separately provisioned write credentials. A
+    // read credential, including one entered in the browser, must never be
+    // promoted into a write credential. Browser `enableWrites` is therefore
+    // treated as a request, never as a grant.
+    const dedicatedWriteClient = String(process.env.ZOHO_WRITE_CLIENT_ID || '').trim();
+    const dedicatedWriteSecret = String(process.env.ZOHO_WRITE_CLIENT_SECRET || '').trim();
+    const dedicatedWriteRefresh = String(process.env.ZOHO_WRITE_REFRESH_TOKEN || '').trim();
+    const writeCredentialsDiffer =
+      Boolean(dedicatedWriteClient) &&
+      Boolean(dedicatedWriteSecret) &&
+      Boolean(dedicatedWriteRefresh) &&
+      dedicatedWriteClient !== clientId &&
+      dedicatedWriteSecret !== clientSecret &&
+      dedicatedWriteRefresh !== refreshToken;
+    process.env.ZOHO_WRITE_ENABLED = enableWrites && writeCredentialsDiffer ? 'true' : 'false';
     runtimeZohoConnected = true;
     lastZohoProbe = verification;
     lastZohoProbeAt = Date.now();

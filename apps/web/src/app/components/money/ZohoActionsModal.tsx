@@ -148,7 +148,7 @@ export const ZohoActionsModal: React.FC<ZohoActionsModalProps> = ({
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <Chip tone={isLiveConnected ? 'cyan' : 'amber'} dot>
-            {isLiveConnected ? 'Writes to live Zoho Books' : 'Not verified live yet'}
+            {isLiveConnected ? 'Write approval required · server guard active' : 'Not verified live yet'}
           </Chip>
           <span className="inline-flex items-center gap-1 text-[11px] text-[var(--k-t3)]">
             <ShieldCheck size={12} className="text-[var(--k-cyan)]" /> Duplicate-safe

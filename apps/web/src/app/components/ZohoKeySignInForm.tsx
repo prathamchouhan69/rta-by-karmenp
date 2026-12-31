@@ -259,7 +259,7 @@ export const ZohoKeySignInForm: React.FC<{
           onChange={(e) => setEnableWrites(e.target.checked)}
           className="h-3.5 w-3.5 accent-[#6e4ce0]"
         />
-        <span>Allow creating &amp; editing drafts (leave off for read-only safe mode)</span>
+        <span>Request draft-write capability (server requires separate owner-authorised write credentials; otherwise read-only mode remains active)</span>
       </label>
 
       {error ? (
