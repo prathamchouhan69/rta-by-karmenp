@@ -62,8 +62,8 @@ function istTimestamp(date = new Date()) {
 }
 
 const MAX_JSON_DEPTH = 12;
-const ALLOWED_ASK_KEYS = new Set(['message', 'context', 'deep', 'verify', 'imageBase64', 'imageMimeType']);
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'is_admin', 'admin', 'role', 'roles', 'organization_id', 'org_id']);
+const ALLOWED_ASK_KEYS = new Set(['message', 'context', 'history', 'scope', 'deep', 'verify', 'imageBase64', 'imageMimeType']);
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'is_admin', 'admin', 'roles', 'organization_id', 'org_id']);
 
 function exceedsJsonDepth(root, maxDepth = MAX_JSON_DEPTH) {
   const stack = [{ node: root, depth: 0 }];
@@ -411,7 +411,17 @@ export async function startGateway({ env = process.env, logger = console } = {})
       if (message.length > 500) {
         return sendError(res, 422, 'INVALID_MESSAGE', 'message must contain 500 characters or fewer');
       }
-      const context = body.context && typeof body.context === 'object' ? body.context : null;
+      const context = body.context && typeof body.context === 'object' && !Array.isArray(body.context) ? body.context : null;
+      const history = Array.isArray(body.history)
+        ? body.history
+            .slice(-8)
+            .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+            .map((item) => ({
+              role: item.role === 'assistant' ? 'assistant' : 'user',
+              content: typeof item.content === 'string' ? item.content.slice(0, 500) : '',
+            }))
+            .filter((item) => item.content)
+        : [];
 
       const measurement = message ? convertMeasurementText(message) : null;
       if (measurement) return sendJson(res, 200, { ok: true, data: measurementAnswer(measurement) });
@@ -446,6 +456,8 @@ export async function startGateway({ env = process.env, logger = console } = {})
           const fluxBody = JSON.stringify({
             message,
             context: context ? { screen: context.page || context.screen || null, recordId: context.recordId || null } : null,
+            history,
+            scope: ['india', 'global', 'both'].includes(body.scope) ? body.scope : 'both',
             deep: Boolean(body.deep),
             verify: Boolean(body.verify),
           });
