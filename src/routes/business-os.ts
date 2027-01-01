@@ -1481,12 +1481,16 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
       }
     }
 
+    const effectiveWriteEnabled = process.env.ZOHO_WRITE_ENABLED === 'true';
     res.json({
       ok: true,
       connected: true,
       mode: 'live',
       runtimeConnected: true,
-      writeEnabled: Boolean(enableWrites),
+      writeEnabled: effectiveWriteEnabled,
+      writeApprovalNote: effectiveWriteEnabled
+        ? null
+        : 'Live reads are connected. Draft writes remain off until separate owner-authorised ZOHO_WRITE_* credentials are provisioned on the server.',
       dc: verification.dc,
       organizationMatched: true,
       organizationName: verification.organizationName,

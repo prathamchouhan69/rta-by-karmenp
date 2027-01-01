@@ -66,6 +66,15 @@ test('Zoho UI clearly distinguishes read connection from write approval', () => 
   assert.doesNotMatch(writeModal, /Writes to live Zoho Books/);
 });
 
+test('connect-zoho reports effective write state rather than the browser request', () => {
+  const routes = readFileSync(new URL('../src/routes/business-os.ts', import.meta.url), 'utf8');
+  const connect = routes.slice(routes.indexOf("router.post('/secrets/connect-zoho'"), routes.indexOf("router.post('/secrets/disconnect-zoho'"));
+  assert.match(connect, /process\.env\.ZOHO_WRITE_ENABLED = enableWrites && writeCredentialsDiffer \? 'true' : 'false'/);
+  assert.match(connect, /const effectiveWriteEnabled = process\.env\.ZOHO_WRITE_ENABLED === 'true'/);
+  assert.match(connect, /writeEnabled: effectiveWriteEnabled/);
+  assert.doesNotMatch(connect, /writeEnabled: Boolean\(enableWrites\)/);
+});
+
 test('workspace API calls carry the live session bearer token', () => {
   const calls = [...workspace.matchAll(/fetch\('\/api\/business-os\/[^']+'/g)];
   assert.ok(calls.length >= 5, 'expected raw business-os fetches to guard');
