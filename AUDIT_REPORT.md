@@ -264,4 +264,27 @@ The supplied Google sign-in mark (`apps/web/src/app/components/GoogleSignInButto
 
 ---
 
+## 13. Cycle 5 – Live Auth Hardening, Flux Gateway Fix & Zoho Write Guard (2026-12-31 to 2027-01-01)
+
+### 13.1 Fixes merged to `master`
+| ID | Area | Finding | Status | Fix / Evidence |
+|----|------|---------|--------|----------------|
+| A29 | Live auth fail-open | Sign-in bridge failures could be swallowed and the web client could enter a practice fallback | **FIXED** | `apps/web/src/app/auth.tsx` fails closed with `LIVE_ZOHO_REQUIRED`; raw `/api/business-os/*` fetches in `apps/web/src/app/workspace.tsx` carry bearer token; `apps/web/src/main.tsx` explicitly checks `reg.update()` for a waiting worker. PR #13 (`121a921` → `6cf82d5`), Render deploy `dep-dcqutnuk1f9s739gupo0` live. |
+| A30 | Flux "Find me best vendor for MS nut bolt" | `Request JSON exceeds allowed nesting depth (12) or contains restricted keys` from `/api/v1/flux/ask` | **FIXED** | Exact root cause: `history` and `scope` were absent from gateway allowlist, while `role` was wrongly in `FORBIDDEN_KEYS` despite `history[i].role` being chat data. `apps/gateway/src/server.mjs` now accepts bounded `history`/`scope` and still blocks `roles`, `admin` and org privilege keys; regression in `apps/gateway/src/server.test.mjs`. PR #14 (`22cc1a7` → `2e1b94aa`), Render deploy `dep-dcqv9ouk1f9s739hbou0` live. |
+| A31 | Browser write promotion | `/secrets/connect-zoho` `enableWrites` could treat read credentials as write-capable | **FIXED** | `src/routes/business-os.ts` requires dedicated `ZOHO_WRITE_CLIENT_ID/SECRET/REFRESH_TOKEN` that differ from read credentials; UI copy in `ZohoKeySignInForm.tsx`, `ZohoWriteModal.tsx`, `ZohoActionsModal.tsx` distinguishes live read connection from write approval; guards in `apps/gateway/src/config.test.mjs` and `scripts/web-live-only.test.mjs`. PR #15 (`413105e` → `a2f5417`), Render deploy `dep-dcr00p3rjlhs73cdfr9g` live. |
+| A32 | Misleading write-status response | `/secrets/connect-zoho` echoed the browser request checkbox as `writeEnabled` even when the server kept writes off | **FIXED** | Response now reports the effective `ZOHO_WRITE_ENABLED === 'true'` state plus `writeApprovalNote` when dedicated owner-authorised write credentials are absent; regression guard in `scripts/web-live-only.test.mjs`. PR #16 (`39239a3` → `7e3cd031`), Render deploy `dep-dcrtrq6k1f9s73bk7eq0` live. |
+
+### 13.2 Verification evidence
+- `npm.cmd run verify` **PASS** after each PR: 278 tests (69 proxy + 134 flux + 17 gateway + 58 scripts), 0 lint errors/warnings, typecheck (root/web/proxy/gateway), 620-module web build (PWA precache 76 entries), E2E smoke PASS.
+- `npm.cmd run scan:money` **0 problems**; `npm.cmd run typecheck -w apps/mobile` **PASS**; focused gateway and web guard tests **18/18 pass**.
+- Live `GET /api/health` **200 healthy**; `GET /api/business-os/readiness` **200 `97% / production_ready`**, `zoho_books: ready` ("Connected live to Zoho Books organization \"Karm Enterprises\" (INR · IN)"); `maps_spatial` remains `configured` with interactive fallback maps under the zero-cost policy.
+- `node reports/audit/360/live-probe.mjs`: 31 endpoint checks + 4 CORS checks; only `GET /health/ready -> 307` (expected redirect); HSTS, `nosniff`, `XFO: DENY`, CSP and valid request ID present.
+- Live bundle `index-Cks_HTYP.js` and `dist/sw.js` precache match; `GET /api/v1/auth/session` anonymous until sign-in.
+- Free-tier cold starts occasionally returned a transient Render 502 before `/healthz` warm-up; after warm-up `/healthz`, `/api/health`, readiness and `/` all returned `200`, with no server-failure event recorded.
+
+### 13.3 Remaining owner-only item (B2)
+Live Zoho writes remain intentionally off. Render has no `ZOHO_WRITE_ENABLED`, `ZOHO_WRITE_CLIENT_ID`, `ZOHO_WRITE_CLIENT_SECRET`, `ZOHO_WRITE_REFRESH_TOKEN`, `ZOHO_WRITE_DC`, or `ZOHO_WRITE_ORG_ID`. Activating writes requires the Zoho account owner to authorise a separate Self-Client with `ZohoBooks.fullaccess.all` and set those values in the Render Dashboard (never identical to read credentials), followed by one harmless live draft-write/void/delete acceptance test. Full Google OAuth completion and physical iPhone Google/Email sign-in also remain owner-confirmation items.
+
+---
+
 *No secrets in this report. All evidence in `reports/audit/360/` and `reports/audit/env-usage.json`.*
