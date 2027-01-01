@@ -75,6 +75,7 @@ describe('practice API', () => {
       service: 'karm-proxy',
       authenticated: false,
       zohoConfigured: false,
+      writeEnabled: false,
     });
 
     const session = await app.request('/api/v1/auth/session');

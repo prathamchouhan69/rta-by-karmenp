@@ -286,6 +286,11 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
       postgresConfigured: dbConfigured,
       aiConfigured,
       expoCompatible: true,
+      zohoWriteEnabled: process.env.ZOHO_WRITE_ENABLED === 'true',
+      zoho: {
+        dc: (process.env.ZOHO_DC || 'in').trim(),
+        writeEnabled: process.env.ZOHO_WRITE_ENABLED === 'true',
+      },
       role: rbacReq.userRole ?? (rbacReq.user ? 'staff' : undefined),
       timestamp: new Date().toISOString(),
     });
@@ -1238,7 +1243,7 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
         title: 'Zoho Books API Codes',
         eyebrow: 'Required Only · 4 Codes',
         description:
-          'Paste only these 4 Zoho Books codes in Secrets. Live read-only mode turns on automatically (India region "in" by default) with zero extra setup.',
+          'Paste only these 4 Zoho Books codes in Secrets. Live mode (reads and draft writes) turns on automatically (India region "in" by default) with zero extra setup.',
         variables: [
           makeVar('ZOHO_ORG_ID', {
             required: true,
@@ -1322,7 +1327,7 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
             : 'Practice until 4 codes set',
       },
       { label: 'Zoho Region', value: `${zohoDc} (default: India)` },
-      { label: 'Zoho Writes', value: writeEnabled ? 'Enabled (confirm on submit)' : 'Off (read-only override)' },
+      { label: 'Zoho Writes', value: writeEnabled ? 'Enabled (confirm on submit)' : 'Off (explicitly disabled)' },
       { label: 'Flux Zoho Slot', value: 'Reuses your 4 Zoho codes' },
       { label: 'Auth & Signing Keys', value: 'Auto-generated on server' },
       { label: 'Local Data Storage', value: 'Ready without external DB' },
@@ -1381,7 +1386,7 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
     clientSecret: z.string().trim().min(8).max(300),
     refreshToken: z.string().trim().min(12).max(512),
     dc: z.enum(['in', 'com', 'eu', 'au', 'ca', 'jp', 'uk', 'sa']).default('in'),
-    enableWrites: z.boolean().optional().default(false),
+    enableWrites: z.boolean().optional().default(true),
   });
 
   // In-app Zoho Books sign-in: verifies credentials directly with Zoho, activates them in server memory only,
@@ -1434,21 +1439,13 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
     process.env.ZOHO_DC = dc;
     process.env.ZOHO_MODE = 'live';
 
-    // Live writes can only use separately provisioned write credentials. A
-    // read credential, including one entered in the browser, must never be
-    // promoted into a write credential. Browser `enableWrites` is therefore
-    // treated as a request, never as a grant.
-    const dedicatedWriteClient = String(process.env.ZOHO_WRITE_CLIENT_ID || '').trim();
-    const dedicatedWriteSecret = String(process.env.ZOHO_WRITE_CLIENT_SECRET || '').trim();
-    const dedicatedWriteRefresh = String(process.env.ZOHO_WRITE_REFRESH_TOKEN || '').trim();
-    const writeCredentialsDiffer =
-      Boolean(dedicatedWriteClient) &&
-      Boolean(dedicatedWriteSecret) &&
-      Boolean(dedicatedWriteRefresh) &&
-      dedicatedWriteClient !== clientId &&
-      dedicatedWriteSecret !== clientSecret &&
-      dedicatedWriteRefresh !== refreshToken;
-    process.env.ZOHO_WRITE_ENABLED = enableWrites && writeCredentialsDiffer ? 'true' : 'false';
+    // Live draft writes use the verified Zoho OAuth credentials directly. Dedicated
+    // ZOHO_WRITE_* keys, when present, are optional overrides; writes stay subject to
+    // RBAC, explicit preview/confirmation tokens, and idempotency checks on submit.
+    process.env.ZOHO_WRITE_CLIENT_ID = clientId;
+    process.env.ZOHO_WRITE_CLIENT_SECRET = clientSecret;
+    process.env.ZOHO_WRITE_REFRESH_TOKEN = refreshToken;
+    process.env.ZOHO_WRITE_ENABLED = enableWrites ? 'true' : 'false';
     runtimeZohoConnected = true;
     lastZohoProbe = verification;
     lastZohoProbeAt = Date.now();
@@ -1490,7 +1487,7 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
       writeEnabled: effectiveWriteEnabled,
       writeApprovalNote: effectiveWriteEnabled
         ? null
-        : 'Live reads are connected. Draft writes remain off until separate owner-authorised ZOHO_WRITE_* credentials are provisioned on the server.',
+        : 'Live reads are connected. Draft writes are turned off (ZOHO_WRITE_ENABLED is false).',
       dc: verification.dc,
       organizationMatched: true,
       organizationName: verification.organizationName,
@@ -1532,6 +1529,12 @@ export function createBusinessOsRouter(options: BusinessOsRouterOptions = {}): e
     delete process.env.ZOHO_CLIENT_ID;
     delete process.env.ZOHO_CLIENT_SECRET;
     delete process.env.ZOHO_REFRESH_TOKEN;
+    delete process.env.ZOHO_READ_CLIENT_ID;
+    delete process.env.ZOHO_READ_CLIENT_SECRET;
+    delete process.env.ZOHO_READ_REFRESH_TOKEN;
+    delete process.env.ZOHO_WRITE_CLIENT_ID;
+    delete process.env.ZOHO_WRITE_CLIENT_SECRET;
+    delete process.env.ZOHO_WRITE_REFRESH_TOKEN;
     process.env.ZOHO_MODE = 'mock';
     process.env.ZOHO_WRITE_ENABLED = 'false';
     runtimeZohoConnected = false;

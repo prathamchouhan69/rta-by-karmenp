@@ -177,7 +177,13 @@ function prepareServerRuntimeEnv(gatewayPort: number, fluxPort: number): NodeJS.
   const rawZohoMode = (process.env.ZOHO_MODE || '').trim().toLowerCase();
   const explicitPractice = rawZohoMode === 'mock' || rawZohoMode === 'practice';
   const rawWriteFlag = (process.env.ZOHO_WRITE_ENABLED || '').trim().toLowerCase();
-  if (!rawWriteFlag) {
+  const canWriteLive = !explicitPractice && missingZoho.length === 0;
+  if (!canWriteLive) {
+    process.env.ZOHO_WRITE_ENABLED = 'false';
+  } else if (!rawWriteFlag || /^(true|1|yes|on)$/.test(rawWriteFlag)) {
+    // Live draft writes default to ON with the 4 Zoho codes unless explicitly disabled.
+    process.env.ZOHO_WRITE_ENABLED = 'true';
+  } else {
     process.env.ZOHO_WRITE_ENABLED = 'false';
   }
   if (!explicitPractice && missingZoho.length === 0) {

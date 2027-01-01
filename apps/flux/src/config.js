@@ -59,16 +59,24 @@ export function loadConfig(env = process.env) {
 
   const dc = env.ZOHO_DC || 'in';
   const creds = (p) => ({ clientId: env[`ZOHO_${p}_CLIENT_ID`] || '', clientSecret: env[`ZOHO_${p}_CLIENT_SECRET`] || '', refreshToken: env[`ZOHO_${p}_REFRESH_TOKEN`] || '' });
+  const baseCreds = { clientId: env.ZOHO_CLIENT_ID || '', clientSecret: env.ZOHO_CLIENT_SECRET || '', refreshToken: env.ZOHO_REFRESH_TOKEN || '' };
   const complete = (c) => c.clientId && c.clientSecret && c.refreshToken;
-  const writeEnabled = flag(env.ZOHO_WRITE_ENABLED);
-  const read = creds('READ');
-  const write = creds('WRITE');
-  if (writeEnabled && !complete(write)) errors.push('ZOHO_WRITE_ENABLED is on but the separate ZOHO_WRITE_* credentials are incomplete');
-  if (writeEnabled && complete(write) && complete(read) &&
-      write.clientId === read.clientId && write.clientSecret === read.clientSecret &&
-      write.refreshToken === read.refreshToken) {
-    errors.push('ZOHO_WRITE_* credentials must belong to a separate Self-Client from ZOHO_READ_*');
-  }
+  const readCreds = creds('READ');
+  const read = {
+    clientId: readCreds.clientId || baseCreds.clientId || '',
+    clientSecret: readCreds.clientSecret || baseCreds.clientSecret || '',
+    refreshToken: readCreds.refreshToken || baseCreds.refreshToken || '',
+  };
+  const writeCreds = creds('WRITE');
+  const write = {
+    clientId: writeCreds.clientId || baseCreds.clientId || read.clientId || '',
+    clientSecret: writeCreds.clientSecret || baseCreds.clientSecret || read.clientSecret || '',
+    refreshToken: writeCreds.refreshToken || baseCreds.refreshToken || read.refreshToken || '',
+  };
+  // Writes default to ON whenever Zoho org + credentials exist; set ZOHO_WRITE_ENABLED=false to opt out.
+  // ZOHO_WRITE_* keys are optional overrides; by default writes reuse the Zoho OAuth credentials.
+  const writeEnabled = flag(env.ZOHO_WRITE_ENABLED, Boolean(env.ZOHO_ORG_ID && complete(write)));
+  if (writeEnabled && !complete(write)) errors.push('ZOHO_WRITE_ENABLED is on but Zoho write credentials are incomplete');
   if (writeEnabled && !env.ZOHO_ORG_ID) errors.push('ZOHO_ORG_ID is required for Zoho writes');
 
   const costPolicy = env.FLUX_COST_POLICY || 'free-only';

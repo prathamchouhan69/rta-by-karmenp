@@ -26,18 +26,27 @@ test('config refuses weak or duplicate secrets and incomplete Zoho write setup',
   assert.throws(() => loadConfig({}), /at least 32/);
   assert.throws(() => loadConfig({ ...env, FLUX_AUDIT_KEY: S('a') }), /all be different/);
   assert.throws(() => loadConfig({ ...env, ZOHO_WRITE_ENABLED: 'true' }), /credentials are incomplete/);
-  assert.throws(() => loadConfig({
+  assert.throws(() => loadConfig({ ...env, ZOHO_WRITE_ENABLED: 'true', ZOHO_ORG_ID: '1' }), /credentials are incomplete/);
+  const shared = loadConfig({
     ...env,
     ZOHO_ORG_ID: '1',
     ZOHO_READ_CLIENT_ID: 'same-client', ZOHO_READ_CLIENT_SECRET: 'same-secret', ZOHO_READ_REFRESH_TOKEN: 'same-refresh',
     ZOHO_WRITE_ENABLED: 'true',
     ZOHO_WRITE_CLIENT_ID: 'same-client', ZOHO_WRITE_CLIENT_SECRET: 'same-secret', ZOHO_WRITE_REFRESH_TOKEN: 'same-refresh',
-  }), /separate Self-Client/);
+  });
+  assert.equal(shared.zoho.writeEnabled, true);
+  assert.equal(shared.zoho.write.clientId, 'same-client');
   assert.throws(() => loadConfig({ ...env, FLUX_COST_POLICY: 'anything' }), /free-only or paid-per-use/);
 });
-test('config: writes are off by default and describeConfig never exposes secrets', () => {
+test('config: writes default on with Zoho credentials, honor explicit opt-out, and describeConfig never exposes secrets', () => {
   const c = loadConfig({ ...env, ZOHO_ORG_ID: '1', ZOHO_READ_CLIENT_ID: 'x', ZOHO_READ_CLIENT_SECRET: 'y', ZOHO_READ_REFRESH_TOKEN: 'z', OPENROUTER_API_KEY: 'sk-secret-key-value' });
-  assert.equal(c.zoho.writeEnabled, false); assert.equal(c.costPolicy, 'free-only'); assert.equal(c.zoho.readConfigured, true);
+  assert.equal(c.zoho.writeEnabled, true); assert.equal(c.costPolicy, 'free-only'); assert.equal(c.zoho.readConfigured, true);
+  assert.equal(c.zoho.write.clientId, 'x');
+  const cOff = loadConfig({ ...env, ZOHO_WRITE_ENABLED: 'false', ZOHO_ORG_ID: '1', ZOHO_READ_CLIENT_ID: 'x', ZOHO_READ_CLIENT_SECRET: 'y', ZOHO_READ_REFRESH_TOKEN: 'z' });
+  assert.equal(cOff.zoho.writeEnabled, false);
+  const cBase = loadConfig({ ...env, ZOHO_MODE: 'live', ZOHO_ORG_ID: '1', ZOHO_CLIENT_ID: 'bc', ZOHO_CLIENT_SECRET: 'bs', ZOHO_REFRESH_TOKEN: 'br' });
+  assert.equal(cBase.zoho.writeEnabled, true); assert.equal(cBase.zoho.readConfigured, true);
+  assert.equal(cBase.zoho.write.clientId, 'bc'); assert.equal(cBase.zoho.read.clientId, 'bc');
   const d = JSON.stringify(describeConfig(c));
   assert.ok(!d.includes('sk-secret') && !d.includes(S('a')));
   assert.equal(c.zoho.apiBase, 'https://www.zohoapis.in/books/v3');

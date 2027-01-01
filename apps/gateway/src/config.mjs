@@ -73,36 +73,40 @@ export function prepareEnvironment(env = process.env) {
   if (!env.FLUX_ALLOWED_ORIGINS && env.APP_ORIGIN) env.FLUX_ALLOWED_ORIGINS = env.APP_ORIGIN;
   // Flux is only reachable on loopback behind this gateway, so the gateway may set the client IP.
   env.FLUX_TRUST_PROXY = 'true';
-  if (!env.ZOHO_WRITE_ENABLED) env.ZOHO_WRITE_ENABLED = 'false';
-
-  // Flux reads through its credential slots. In live mode, reuse the proxy's 4 Zoho codes
-  // for READ when dedicated Flux credentials are not supplied, so single-account setups
-  // work without duplicate keys. Writes never inherit the read credentials: Zoho WRITE
-  // needs a separate Self-Client scoped to the minimum CREATE permissions.
-  if (env.FLUX_ZOHO_READ_FROM_PROXY !== 'false' && env.ZOHO_MODE === 'live') {
+  // Flux and the proxy share the Zoho Books connection. In live mode, reuse the 4 Zoho codes
+  // for READ and WRITE slots when dedicated ZOHO_READ_* / ZOHO_WRITE_* keys are not supplied.
+  // Writes default to ON in live mode once credentials exist; set ZOHO_WRITE_ENABLED=false to opt out.
+  const liveZohoMode = String(env.ZOHO_MODE || '').trim().toLowerCase() === 'live';
+  if (env.FLUX_ZOHO_READ_FROM_PROXY !== 'false' && liveZohoMode) {
     const readPairs = [
       ['ZOHO_READ_CLIENT_ID', 'ZOHO_CLIENT_ID'],
       ['ZOHO_READ_CLIENT_SECRET', 'ZOHO_CLIENT_SECRET'],
       ['ZOHO_READ_REFRESH_TOKEN', 'ZOHO_REFRESH_TOKEN'],
     ];
     for (const [target, source] of readPairs) {
-      if (!env[target] && env[source]) env[target] = env[source];
-    }
-    if (/^(1|true|yes|on)$/i.test(String(env.ZOHO_WRITE_ENABLED || '').trim())) {
-      const writeKeys = ['ZOHO_WRITE_CLIENT_ID', 'ZOHO_WRITE_CLIENT_SECRET', 'ZOHO_WRITE_REFRESH_TOKEN'];
-      const dedicated = writeKeys.every((key) => !isUnconfiguredSecret(env[key]));
-      const sameAsRead = (
-        env.ZOHO_WRITE_CLIENT_ID === env.ZOHO_READ_CLIENT_ID &&
-        env.ZOHO_WRITE_CLIENT_SECRET === env.ZOHO_READ_CLIENT_SECRET &&
-        env.ZOHO_WRITE_REFRESH_TOKEN === env.ZOHO_READ_REFRESH_TOKEN
-      );
-      if (!dedicated || sameAsRead) {
-        if (sameAsRead) for (const key of writeKeys) delete env[key];
-        env.ZOHO_WRITE_ENABLED = 'false';
-        console.warn('[gateway] ZOHO_WRITE_ENABLED disabled: provide dedicated ZOHO_WRITE_* credentials that differ from the read account.');
-      }
+      if (isUnconfiguredSecret(env[target]) && !isUnconfiguredSecret(env[source])) env[target] = env[source];
     }
   }
+  const writePairs = [
+    ['ZOHO_WRITE_CLIENT_ID', 'ZOHO_CLIENT_ID'],
+    ['ZOHO_WRITE_CLIENT_SECRET', 'ZOHO_CLIENT_SECRET'],
+    ['ZOHO_WRITE_REFRESH_TOKEN', 'ZOHO_REFRESH_TOKEN'],
+  ];
+  for (const [target, source] of writePairs) {
+    if (isUnconfiguredSecret(env[target]) && !isUnconfiguredSecret(env[source])) env[target] = env[source];
+  }
+  const writeFlag = String(env.ZOHO_WRITE_ENABLED || '').trim().toLowerCase();
+  const writeCredsComplete = Boolean(
+    !isUnconfiguredSecret(env.ZOHO_WRITE_CLIENT_ID) &&
+    !isUnconfiguredSecret(env.ZOHO_WRITE_CLIENT_SECRET) &&
+    !isUnconfiguredSecret(env.ZOHO_WRITE_REFRESH_TOKEN)
+  );
+  env.ZOHO_WRITE_ENABLED =
+    liveZohoMode &&
+    writeCredsComplete &&
+    !/^(0|false|no|off)$/.test(writeFlag)
+      ? 'true'
+      : 'false';
 
   if (!/^[a-z0-9._-]{3,40}$/.test(env.FLUX_OWNER_ID)) {
     throw new Error('FLUX_OWNER_ID must be 3 to 40 characters: lower-case letters, digits, dot, dash or underscore');

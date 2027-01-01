@@ -167,7 +167,7 @@ export const SecretsManagementPanel: React.FC<{
           id: 'zoho',
           title: 'Zoho Books API Codes',
           eyebrow: 'Required Only · 4 Codes',
-          description: 'Paste only these 4 Zoho Books codes in Secrets. Live read-only mode turns on automatically.',
+          description: 'Paste only these 4 Zoho Books codes in Secrets. Live mode (reads and draft writes) turns on automatically.',
           variables: status.variables,
         },
       ];
@@ -993,7 +993,7 @@ export const SecretsManagementPanel: React.FC<{
           <li className="flex items-start gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5">
             <span className="k-mono mt-0.5 font-bold text-[var(--k-cyan)]">02</span>
             <span>
-              Paste the values inside <strong className="text-[var(--k-t1)]">AI Studio → Settings → Secrets</strong> (or your server <span className="k-mono">.env</span>). Live read-only mode turns on automatically — no other keys needed.
+              Paste the values inside <strong className="text-[var(--k-t1)]">AI Studio → Settings → Secrets</strong> (or your server <span className="k-mono">.env</span>). Live mode (reads and draft writes) turns on automatically — no other keys needed.
             </span>
           </li>
           <li className="flex items-start gap-2.5 rounded-xl border border-[var(--k-line)] bg-[var(--k-inset)] px-3.5 py-2.5">

@@ -51,7 +51,7 @@ export const ZohoKeySignInForm: React.FC<{
   const [clientSecret, setClientSecret] = useState('');
   const [refreshToken, setRefreshToken] = useState('');
   const [dc, setDc] = useState<ZohoKeySignInInput['dc']>(initialDc);
-  const [enableWrites, setEnableWrites] = useState(false);
+  const [enableWrites, setEnableWrites] = useState(true);
 
   const [showClientId, setShowClientId] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
@@ -259,7 +259,7 @@ export const ZohoKeySignInForm: React.FC<{
           onChange={(e) => setEnableWrites(e.target.checked)}
           className="h-3.5 w-3.5 accent-[#6e4ce0]"
         />
-        <span>Request draft-write capability (server requires separate owner-authorised write credentials; otherwise read-only mode remains active)</span>
+        <span>Enable live Zoho draft writes (uses your Zoho Books credentials; confirmation still required before saving)</span>
       </label>
 
       {error ? (

@@ -62,14 +62,14 @@ test('Zoho UI clearly distinguishes read connection from write approval', () => 
   const writeModal = readFileSync(new URL('../apps/web/src/app/components/money/ZohoWriteModal.tsx', import.meta.url), 'utf8');
   const zohoForm = readFileSync(new URL('../apps/web/src/app/components/ZohoKeySignInForm.tsx', import.meta.url), 'utf8');
   assert.match(writeModal, /Write approval required · server guard active/);
-  assert.match(zohoForm, /server requires separate owner-authorised write credentials/);
+  assert.match(zohoForm, /Enable live Zoho draft writes/);
   assert.doesNotMatch(writeModal, /Writes to live Zoho Books/);
 });
 
-test('connect-zoho reports effective write state rather than the browser request', () => {
+test('connect-zoho reports effective write state and enables writes by default with Zoho credentials', () => {
   const routes = readFileSync(new URL('../src/routes/business-os.ts', import.meta.url), 'utf8');
   const connect = routes.slice(routes.indexOf("router.post('/secrets/connect-zoho'"), routes.indexOf("router.post('/secrets/disconnect-zoho'"));
-  assert.match(connect, /process\.env\.ZOHO_WRITE_ENABLED = enableWrites && writeCredentialsDiffer \? 'true' : 'false'/);
+  assert.match(connect, /process\.env\.ZOHO_WRITE_ENABLED = enableWrites \? 'true' : 'false'/);
   assert.match(connect, /const effectiveWriteEnabled = process\.env\.ZOHO_WRITE_ENABLED === 'true'/);
   assert.match(connect, /writeEnabled: effectiveWriteEnabled/);
   assert.doesNotMatch(connect, /writeEnabled: Boolean\(enableWrites\)/);

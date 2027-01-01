@@ -264,7 +264,8 @@ app.get('/api/v1/health', async (c) => {
       mode: publicMode(),
       service: 'karm-proxy',
       authenticated: config.auth.required,
-      zohoConfigured: config.mode === 'live'
+      zohoConfigured: config.mode === 'live',
+      writeEnabled: config.mode === 'live' && config.env.ZOHO_WRITE_ENABLED === 'true'
     }
   });
 });
@@ -2388,7 +2389,7 @@ function syncRuntimeZohoConfig(env = process.env) {
   }
   return {
     mode: config.mode,
-    writeEnabled: env.ZOHO_WRITE_ENABLED === 'true',
+    writeEnabled: config.mode === 'live' && env.ZOHO_WRITE_ENABLED === 'true',
   };
 }
 
